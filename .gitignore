@@ -13,3 +13,6 @@ backend/**/target/
 backend/logs/
 backend/**/*.log
 *.iml
+
+# 前端构建产物（vite outDir）
+apps/SXDataTradeWebsite/SXDataTradeWebsite/

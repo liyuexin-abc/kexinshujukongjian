@@ -1,88 +1,62 @@
+<!--
+  标题：         Navbar.vue
+  功能：         管理端顶部导航栏（行业空间端 / 生态管理端共用）
+  说明：         左侧品牌 Logo；右侧：站内消息、「官网」按钮（回门户）、「工作台」按钮（在两端间切换）、用户菜单。
+                 视觉规格沿用一期 DataTradePlatform（高 50px、白底、灰底圆角切换按钮、首字头像）。
+  当前版本：     2.0
+  创建信息：     移植自一期 DataTradePlatform/Navbar.vue，去除 4A 登出 / 工作台 SSO / 身份认证相关逻辑
+  修改记录：
+    - 2026-12-11：二期初始化（AI研发）
+-->
 <template>
   <div class="navbar" :class="'nav' + navType">
-    <hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggle-click="toggleSideBar" />
+    <div v-if="navType == NavTypeEnum.LEFT && showLogo" class="navbar-brand">
+      <img :src="logoTitle" class="sidebarLogoTitle" alt="logo" />
+    </div>
 
-    <breadcrumb v-if="navType == NavTypeEnum.LEFT" id="breadcrumb-container" class="breadcrumb-container" />
     <top-nav v-if="navType == NavTypeEnum.MIX" id="topmenu-container" class="topmenu-container" />
 
-    <template v-if="navType == NavTypeEnum.TOP">
-      <logo v-show="showLogo" :collapse="false"></logo>
-      <top-bar id="topbar-container" class="topbar-container" />
-    </template>
     <div class="right-menu flex align-center">
-      <template v-if="appStore.device !== 'mobile'">
-        <el-select
-          v-if="userId === 1 && tenantEnabled"
-          v-model="companyName"
-          class="min-w-244px mr-2"
-          clearable
-          filterable
-          reserve-keyword
-          :placeholder="proxy.$t('navbar.selectTenant')"
-          @change="dynamicTenantEvent"
-          @clear="dynamicClearEvent"
-        >
-          <el-option v-for="item in tenantList" :key="item.tenantId" :label="item.companyName" :value="item.tenantId"> </el-option>
-          <template #prefix><svg-icon icon-class="company" class="el-input__icon input-icon" /></template>
-        </el-select>
+      <!-- 站内消息 -->
+      <el-tooltip content="消息中心" effect="dark" placement="bottom">
+        <el-badge :value="unreadCount > 0 ? unreadCount : ''" :max="99" class="message-badge">
+          <div class="right-menu-item hover-effect" @click="goMessageCenter"><svg-icon icon-class="message" /></div>
+        </el-badge>
+      </el-tooltip>
 
-        <search-menu ref="searchMenuRef" />
-        <el-tooltip content="搜索" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openSearchMenu">
-            <svg-icon class-name="search-icon" icon-class="search" />
-          </div>
-        </el-tooltip>
-        <!-- 消息 -->
-        <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
-          <div style="display:flex;align-items:center">
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
-              <template #reference>
-                <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
-                  <div class="right-menu-item hover-effect"><svg-icon icon-class="message" /></div>
-                </el-badge>
-              </template>
-              <template #default>
-                <notice></notice>
-              </template>
-            </el-popover>
-          </div>
-        </el-tooltip>
-        <el-tooltip content="Github" effect="dark" placement="bottom">
-          <ruo-yi-git id="ruoyi-git" class="right-menu-item hover-effect" />
-        </el-tooltip>
+      <el-button class="portal-switch-btn" @click="handleBackToPortal"> 官网 </el-button>
 
-        <el-tooltip :content="proxy.$t('navbar.document')" effect="dark" placement="bottom">
-          <ruo-yi-doc id="ruoyi-doc" class="right-menu-item hover-effect" />
-        </el-tooltip>
+      <el-dropdown v-if="switchableEnds.length > 0" trigger="click" @command="handleSwitchEnd">
+        <el-button class="portal-switch-btn portal-switch-btn--with-icon">
+          工作台
+          <el-icon class="portal-switch-btn__icon"><arrow-down /></el-icon>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="end in switchableEnds" :key="end.code" :command="end.workbenchPath" :disabled="end.code === currentEnd?.code">
+              {{ end.title }}<span v-if="end.code === currentEnd?.code" class="current-tag">（当前）</span>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
 
-        <el-tooltip :content="proxy.$t('navbar.full')" effect="dark" placement="bottom">
-          <screenfull id="screenfull" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="proxy.$t('navbar.language')" effect="dark" placement="bottom">
-          <lang-select id="lang-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="proxy.$t('navbar.layoutSize')" effect="dark" placement="bottom">
-          <size-select id="size-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-      </template>
       <div class="avatar-container">
-        <el-dropdown class="right-menu-item hover-effect" trigger="click" @command="handleCommand">
+        <el-dropdown trigger="click" @command="handleCommand">
           <div class="avatar-wrapper">
-            <img :src="userStore.avatar" class="user-avatar" />
-            <el-icon><caret-bottom /></el-icon>
+            <div class="user-avatar">{{ avatarText }}</div>
+            <span class="user-name">{{ displayName }}</span>
+            <el-icon class="dropdown-icon"><arrow-down /></el-icon>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
-              <router-link v-if="!dynamic" to="/user/profile">
-                <el-dropdown-item>{{ proxy.$t('navbar.personalCenter') }}</el-dropdown-item>
+              <router-link to="/user/profile">
+                <el-dropdown-item>个人中心</el-dropdown-item>
               </router-link>
               <el-dropdown-item v-if="settingsStore.showSettings" command="setLayout">
-                <span>{{ proxy.$t('navbar.layoutSetting') }}</span>
+                <span>布局设置</span>
               </el-dropdown-item>
               <el-dropdown-item divided command="logout">
-                <span>{{ proxy.$t('navbar.logout') }}</span>
+                <span>退出登录</span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -93,80 +67,53 @@
 </template>
 
 <script setup lang="ts">
-import SearchMenu from './TopBar/search.vue';
-import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
-import { useNoticeStore } from '@/store/modules/notice';
-import { getTenantList } from '@/api/login';
-import { dynamicClear, dynamicTenant } from '@/api/system/tenant';
-import { TenantVO } from '@/api/types';
-import notice from './notice/index.vue';
-import router from '@/router';
 import { ElMessageBoxOptions } from 'element-plus/es/components/message-box/src/message-box.type';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
-import Logo from "@/layout/components/Sidebar/Logo.vue";
-import TopBar from './TopBar'
+import logoTitle from '@/assets/logo/logoTitle.png';
+import { accessibleAdminEnds, resolveAdminEnd } from '@/utils/trustspace/adminEnd';
+import { useTsMessageStore } from '@/store/modules/tsMessage';
 
-const appStore = useAppStore();
+const route = useRoute();
+const router = useRouter();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
-const noticeStore = storeToRefs(useNoticeStore());
-const newNotice = ref(<number>0);
+const messageStore = useTsMessageStore();
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const userId = ref(userStore.userId);
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);
+const displayName = computed(() => userStore.nickname || '');
+const avatarText = computed(() => {
+  const name = displayName.value;
+  return name ? name.charAt(0) : '';
+});
+const unreadCount = computed(() => messageStore.unreadCount);
 
-const companyName = ref(undefined);
-const tenantList = ref<TenantVO[]>([]);
-// 是否切换了租户
-const dynamic = ref(false);
-// 租户开关
-const tenantEnabled = ref(true);
-// 搜索菜单
-const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
+const currentEnd = computed(() => resolveAdminEnd(route.path));
+const switchableEnds = computed(() => accessibleAdminEnds(userStore.permissions));
 
-const openSearchMenu = () => {
-  searchMenuRef.value?.openSearch();
-};
-
-// 动态切换
-const dynamicTenantEvent = async (tenantId: string) => {
-  if (companyName.value != null && companyName.value !== '') {
-    await dynamicTenant(tenantId);
-    dynamic.value = true;
-    await proxy?.$router.push('/');
-    await proxy?.$tab.closeAllPage();
-    await proxy?.$tab.refreshPage();
-  }
-};
-
-const dynamicClearEvent = async () => {
-  await dynamicClear();
-  dynamic.value = false;
-  await proxy?.$router.push('/');
-  await proxy?.$tab.closeAllPage();
-  await proxy?.$tab.refreshPage();
-};
-
-/** 租户列表 */
-const initTenantList = async () => {
-  const { data } = await getTenantList(true);
-  tenantEnabled.value = data.tenantEnabled === undefined ? true : data.tenantEnabled;
-  if (tenantEnabled.value) {
-    tenantList.value = data.voList;
-  }
-};
-
-defineExpose({
-  initTenantList
+onMounted(() => {
+  messageStore.refreshUnread();
 });
 
-const toggleSideBar = () => {
-  appStore.toggleSideBar(false);
+/** 回门户官网（首页） */
+const handleBackToPortal = () => {
+  router.push('/portal/home');
+};
+
+/** 在行业空间端 / 生态管理端之间切换 */
+const handleSwitchEnd = (path: string) => {
+  if (path && path !== route.path) {
+    router.push(path);
+  }
+};
+
+const goMessageCenter = () => {
+  const end = currentEnd.value;
+  router.push(end?.code === 'ECO' ? '/eco-admin/workbench?tab=message' : '/space-admin/eco/message');
 };
 
 const logout = async () => {
@@ -175,55 +122,27 @@ const logout = async () => {
     cancelButtonText: '取消',
     type: 'warning'
   } as ElMessageBoxOptions);
-  userStore.logout().then(() => {
-    // 不带 redirect，再次登录进默认页
-    router.replace({
-      path: '/login'
-    });
-    proxy?.$tab.closeAllPage();
-  });
+  await userStore.logout();
+  proxy?.$tab.closeAllPage();
+  window.location.href = import.meta.env.VITE_APP_CONTEXT_PATH + 'portal/home';
 };
 
 const emits = defineEmits(['setLayout']);
 const setLayout = () => {
   emits('setLayout');
 };
-// 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {
   setLayout,
   logout
 };
 const handleCommand = (command: string) => {
-  // 判断是否存在该方法
   if (commandMap[command]) {
     commandMap[command]();
   }
 };
-//用深度监听 消息
-watch(
-  () => noticeStore.state.value.notices,
-  (newVal) => {
-    newNotice.value = newVal.filter((item: any) => !item.read).length;
-  },
-  { deep: true }
-);
 </script>
 
 <style lang="scss" scoped>
-.navbar.navtop {
-  .hamburger-container {
-    display: none !important;
-  }
-}
-
-:deep(.el-select .el-input__wrapper) {
-  height: 30px;
-}
-
-:deep(.el-badge__content.is-fixed) {
-  top: 12px;
-}
-
 .flex {
   display: flex;
 }
@@ -237,53 +156,32 @@ watch(
   overflow: hidden;
   position: relative;
   background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  border-bottom: none;
   box-shadow: none;
   display: flex;
   align-items: center;
-  // padding: 0 8px;
+  padding: 0 16px;
   box-sizing: border-box;
 
-  .hamburger-container {
-    line-height: 46px;
-    height: 100%;
-    //float: left;
-    cursor: pointer;
-    transition: background 0.3s;
-    -webkit-tap-highlight-color: transparent;
+  .navbar-brand {
     display: flex;
     align-items: center;
+    gap: 10px;
     flex-shrink: 0;
-    margin-right: 8px;
+    margin-right: 12px;
+    cursor: default;
+    user-select: none;
 
-    &:hover {
-      background: var(--el-fill-color-lighter);
+    .sidebarLogoTitle {
+      height: 28px;
+      width: auto;
+      display: block;
     }
-  }
-
-  .breadcrumb-container {
-    //float: left;
-    flex-shrink: 0;
   }
 
   .topmenu-container {
     position: absolute;
     left: 50px;
-  }
-
-  .topbar-container {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-    margin-left: 8px;
-  }
-
-
-  .errLog-container {
-    display: inline-block;
-    vertical-align: top;
   }
 
   .right-menu {
@@ -294,6 +192,14 @@ watch(
 
     &:focus {
       outline: none;
+    }
+
+    .message-badge {
+      margin-right: 16px;
+      :deep(.el-badge__content.is-fixed) {
+        top: 6px;
+        right: 12px;
+      }
     }
 
     .right-menu-item {
@@ -308,7 +214,9 @@ watch(
 
       &.hover-effect {
         cursor: pointer;
-        transition: background 0.2s ease, color 0.2s ease;
+        transition:
+          background 0.2s ease,
+          color 0.2s ease;
 
         &:hover {
           background: var(--el-fill-color-light);
@@ -317,31 +225,109 @@ watch(
       }
     }
 
+    .portal-switch-btn.el-button {
+      --el-button-size: 26px;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      min-height: 26px;
+      max-height: 26px;
+      line-height: 26px;
+      padding: 0 16px;
+      align-self: center;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: #f5f5f5;
+      font-size: 14px;
+      font-weight: 400;
+      color: #999999;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-left: 0;
+      margin-right: 16px;
+      box-shadow: none;
+      transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        background: #ebebeb;
+        color: #666666;
+        border-color: transparent;
+        box-shadow: none;
+        outline: none;
+      }
+
+      :deep(span) {
+        line-height: 1;
+      }
+
+      &--with-icon {
+        gap: 4px;
+        padding-right: 12px;
+      }
+
+      &__icon {
+        margin-left: 2px;
+        font-size: 12px;
+        color: inherit;
+      }
+    }
+
     .avatar-container {
-      margin-right: 40px;
+      margin-right: 8px;
 
       .avatar-wrapper {
-        margin-top: 0;
-        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        padding: 4px 8px;
+        border-radius: var(--app-radius-md);
+        transition: background 0.2s ease;
 
-        .user-avatar {
-          cursor: pointer;
-          width: 40px;
-          height: 40px;
-          border-radius: var(--app-radius-md);
-          margin-top: 0;
-          display: block;
+        &:hover {
+          background: var(--el-fill-color-light);
         }
 
-        i {
-          cursor: pointer;
-          position: absolute;
-          right: -20px;
-          top: 25px;
+        .user-avatar {
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: var(--el-color-primary);
+          color: #fff;
+          font-size: 14px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .user-name {
+          font-size: 14px;
+          color: #262626;
+          max-width: 120px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .dropdown-icon {
           font-size: 12px;
+          color: #999;
         }
       }
     }
   }
+}
+
+.current-tag {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 </style>

@@ -154,7 +154,9 @@ export const loadView = (view: any, name: string) => {
       return res;
     }
   }
-  return res;
+  // 二期：视图文件尚未交付时使用占位页，保证菜单可点、不白屏
+  console.warn(`[router] 视图不存在，使用占位页：src/views/${view}.vue`);
+  return createCustomNameComponent(modules['./../../views/trustspace/common/Placeholder.vue'], { name });
 };
 
 // 非setup

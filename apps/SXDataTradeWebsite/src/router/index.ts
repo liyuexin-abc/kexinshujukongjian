@@ -2,6 +2,7 @@ import { createWebHistory, createRouter, RouteRecordRaw } from 'vue-router';
 /* Layout */
 import Layout from '@/layout/index.vue';
 import PortalLayout from '@/layout/PortalLayout.vue';
+import { moduleRoutes } from './modules';
 
 /**
  * Note: 路由配置项
@@ -164,7 +165,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [];
  */
 const router = createRouter({
   history: createWebHistory(import.meta.env.VITE_APP_CONTEXT_PATH),
-  routes: constantRoutes,
+  routes: [...constantRoutes, ...moduleRoutes],
   // 刷新时，滚动条位置还原
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
