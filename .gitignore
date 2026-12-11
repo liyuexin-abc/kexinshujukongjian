@@ -19,3 +19,4 @@ apps/SXDataTradeWebsite/SXDataTradeWebsite/
 
 # 浏览器联调截图
 backend/script/smoke/shots/
+__pycache__/
