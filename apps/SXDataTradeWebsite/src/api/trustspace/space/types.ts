@@ -30,6 +30,8 @@ export interface TsSpaceVo extends AuditFields {
   progressPortal?: '0' | '1';
   progressCenter?: '0' | '1';
   progressShelf?: '0' | '1';
+  /** 已开通项数 0–3（后端 TsSpaceVo.progressCount） */
+  progressCount?: number;
   effectiveTime?: string;
   disableTime?: string;
   sortNo?: number;
