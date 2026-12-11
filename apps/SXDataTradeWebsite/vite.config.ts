@@ -27,7 +27,9 @@ export default defineConfig(({ mode, command }) => {
     server: {
       host: '0.0.0.0',
       port: Number(env.VITE_APP_PORT),
-      open: true,
+      // 允许沙盒 / 内网穿透等任意 Host 访问开发服务器（Vite 6+ 默认仅放行 localhost）
+      allowedHosts: true,
+      open: false,
       proxy: {
         [env.VITE_APP_BASE_API]: {
           target: 'http://localhost:8080',
