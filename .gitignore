@@ -8,3 +8,8 @@ __MACOSX/
 node_modules/
 dist/
 target/
+# backend
+backend/**/target/
+backend/logs/
+backend/**/*.log
+*.iml
