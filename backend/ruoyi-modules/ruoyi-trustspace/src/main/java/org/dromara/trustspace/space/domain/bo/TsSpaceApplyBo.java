@@ -30,7 +30,7 @@ public class TsSpaceApplyBo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @NotNull(message = "申请 ID 不能为空", groups = EditGroup.class)
+    /** 申请 ID：新建提交时为空；编辑草稿/驳回后重新提交时携带（服务层按是否为空分支处理） */
     private Long applyId;
 
     @Xss(message = "空间名称不能包含脚本字符")
