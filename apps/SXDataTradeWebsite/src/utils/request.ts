@@ -46,6 +46,7 @@ service.interceptors.request.use(
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
     // 是否需要加密
     const isEncrypt = config.headers?.isEncrypt === 'true';
+    const isSilent = config.headers?.silent === 'true';
 
     if (getToken() && !isToken) {
       config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
@@ -163,7 +164,10 @@ service.interceptors.response.use(
       ElMessage({ message: msg, type: 'warning' });
       return Promise.reject(new Error(msg));
     } else if (code !== HttpStatus.SUCCESS) {
-      ElNotification.error({ title: msg });
+      // 二期：headers.silent === 'true' 的探测类请求（如未读数、未就绪接口）不弹通知，仅 reject 由调用方兜底
+      if (res.config.headers?.silent !== 'true') {
+        ElNotification.error({ title: msg });
+      }
       return Promise.reject('error');
     } else {
       return Promise.resolve(res.data);

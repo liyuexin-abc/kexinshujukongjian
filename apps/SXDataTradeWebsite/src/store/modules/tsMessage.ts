@@ -18,7 +18,7 @@ export const useTsMessageStore = defineStore('tsMessage', () => {
     if (!force && now - lastRefresh.value < 30_000) return;
     lastRefresh.value = now;
     try {
-      const res: any = await request({ url: '/trustspace/message/unreadCount', method: 'get' });
+      const res: any = await request({ url: '/trustspace/message/unreadCount', method: 'get', headers: { silent: 'true' } });
       unreadCount.value = Number(res?.data ?? 0) || 0;
     } catch {
       unreadCount.value = 0;

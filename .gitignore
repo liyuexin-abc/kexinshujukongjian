@@ -16,3 +16,6 @@ backend/**/*.log
 
 # 前端构建产物（vite outDir）
 apps/SXDataTradeWebsite/SXDataTradeWebsite/
+
+# 浏览器联调截图
+backend/script/smoke/shots/

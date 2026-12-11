@@ -174,6 +174,8 @@ def gen_base():
         LINES.append(f"delete from sys_dept where dept_id = {did};")
         ins('sys_dept', dept_id=did, tenant_id='000000', parent_id=pid, ancestors=f'0,{pid}', dept_name=name, dept_category=None,
             order_num=order, leader=None, phone=None, email=None, status='0', del_flag='0', **audit(1, 103, days_ago(120)))
+    # RuoYi 自带演示账号 test / test1 停用，避免出现在选人下拉（admin 保留）
+    LINES.append("update sys_user set status = '1', remark = '演示账号已停用（二期）' where user_id in (3, 4);")
     LINES.append("delete from sys_user_role where user_id between 1001 and 1099;")
     LINES.append("delete from sys_user where user_id between 1001 and 1099;")
     for uid, uname, nick, role, dept, ph in USERS:

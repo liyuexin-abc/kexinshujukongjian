@@ -169,8 +169,8 @@ import type { TsSpaceApplyBo, TsSpaceApplyQuery, TsSpaceApplyVo, TsSpaceTemplate
 import { SpaceApplyStatus, pillClass } from '@/enums/trustspace';
 import { usePageList, useConfirmAction } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
-import { listUser } from '@/api/system/user';
-import type { UserVO } from '@/api/system/user/types';
+import { searchUserOptions } from '@/api/trustspace/common';
+import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { useUserStore } from '@/store/modules/user';
 import type { FormInstance, FormRules } from 'element-plus';
 
@@ -196,13 +196,13 @@ onMounted(async () => {
   templates.value = (await listSpaceTemplates()).data || [];
   if (route.query.action === 'create') openForm();
 });
-const userOptions = ref<UserVO[]>([]);
+const userOptions = ref<TsUserOptionVo[]>([]);
 const userLoading = ref(false);
 const searchUsers = async (kw: string) => {
   userLoading.value = true;
   try {
-    const res = await listUser({ nickName: kw, pageNum: 1, pageSize: 20 } as any);
-    userOptions.value = res.rows || [];
+    const res = await searchUserOptions({ keyword: kw, withPhone: true, limit: 20 });
+    userOptions.value = res.data || [];
   } finally {
     userLoading.value = false;
   }
@@ -241,9 +241,9 @@ const openForm = async (row?: TsSpaceApplyVo) => {
     const d = (await getSpaceApply(row.applyId)).data;
     form.data = { ...d, attachmentOssIds: (d.attachments || []).map((a) => a.ossId) } as TsSpaceApplyBo;
     form.attachments = (d.attachments || []).map((a) => a.ossId).join(',');
-    if (d.ownerUserId) userOptions.value = [{ userId: d.ownerUserId, nickName: d.ownerName || '', userName: '' } as UserVO];
+    if (d.ownerUserId) userOptions.value = [{ userId: d.ownerUserId, nickName: d.ownerName || '', userName: '' }];
   } else {
-    userOptions.value = [{ userId: userStore.userId, nickName: userStore.nickname, userName: '' } as UserVO];
+    userOptions.value = [{ userId: userStore.userId, nickName: userStore.nickname, userName: '' }];
   }
   form.visible = true;
 };

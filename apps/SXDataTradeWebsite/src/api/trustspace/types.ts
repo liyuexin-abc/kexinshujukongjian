@@ -93,3 +93,15 @@ export interface TimeRangeQuery {
   beginTime?: string;
   endTime?: string;
 }
+
+/** 人员选项（/trustspace/common/user/options，仅登录即可） */
+export interface TsUserOptionVo {
+  userId: number | string;
+  userName: string;
+  nickName: string;
+  deptId?: number | string;
+  deptName?: string;
+  phoneMasked?: string;
+  /** 仅 withPhone=true 且有运营权限时返回 */
+  phonenumber?: string;
+}
