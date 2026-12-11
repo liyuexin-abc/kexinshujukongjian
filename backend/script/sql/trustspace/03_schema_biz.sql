@@ -127,7 +127,7 @@ create table ts_customer_profile (
     type_preference  varchar(200),
     budget_range     varchar(20),
     activity_level   varchar(10),
-    profile_tag      varchar(10),
+    profile_tag      varchar(20),
     demand_count     int4          default 0,
     demand_amount    numeric(18,2) default 0,
     deal_count       int4          default 0,

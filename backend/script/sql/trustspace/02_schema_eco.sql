@@ -37,7 +37,7 @@ create table ts_partner_apply (
     recommender_name  varchar(60),
     recommend_dept_id int8,
     join_desc         varchar(500),
-    audit_status      varchar(10)   not null default 'PENDING',
+    audit_status      varchar(20)   not null default 'PENDING',
     audit_user_id     int8,
     audit_user_name   varchar(60),
     audit_time        timestamp,
