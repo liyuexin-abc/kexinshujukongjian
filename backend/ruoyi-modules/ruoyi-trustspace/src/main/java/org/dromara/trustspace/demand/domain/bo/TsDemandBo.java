@@ -54,11 +54,11 @@ public class TsDemandBo implements Serializable {
 
     private String urgency;
 
-    @DecimalMin(value = "0", message = "预期价值不能为负")
+    @DecimalMin(value = "0", message = "预期价值不能为负", groups = {AddGroup.class, EditGroup.class})
     private BigDecimal expectedValue;
-    @DecimalMin(value = "0", message = "预算下限不能为负")
+    @DecimalMin(value = "0", message = "预算下限不能为负", groups = {AddGroup.class, EditGroup.class})
     private BigDecimal budgetMin;
-    @DecimalMin(value = "0", message = "预算上限不能为负")
+    @DecimalMin(value = "0", message = "预算上限不能为负", groups = {AddGroup.class, EditGroup.class})
     private BigDecimal budgetMax;
 
     @NotBlank(message = "需求描述不能为空", groups = {AddGroup.class, EditGroup.class})
@@ -70,13 +70,13 @@ public class TsDemandBo implements Serializable {
     /** 归属部门（待认领队列按此分发）；为空取当前登录人部门 */
     private Long ownerDeptId;
 
-    @Size(max = 200, message = "标签总长不超过 200 字")
+    @Size(max = 200, message = "标签总长不超过 200 字", groups = {AddGroup.class, EditGroup.class})
     private String tags;
 
-    @Size(max = 30, message = "联系人不超过 30 字")
+    @Size(max = 30, message = "联系人不超过 30 字", groups = {AddGroup.class, EditGroup.class})
     private String contactName;
 
-    @Pattern(regexp = "^$|^1\\d{10}$", message = "联系电话须为 11 位手机号")
+    @Pattern(regexp = "^$|^1\\d{10}$", message = "联系电话须为 11 位手机号", groups = {AddGroup.class, EditGroup.class})
     private String contactPhone;
 
     /** 附件 ossId 列表 */
