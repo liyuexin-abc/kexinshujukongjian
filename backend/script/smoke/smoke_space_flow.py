@@ -81,7 +81,8 @@ class Client:
         if not r.get('data', {}).get('captchaEnabled', True):
             return None, None
         uuid = r['data']['uuid']
-        code = subprocess.run(['redis-cli', '-a', self.redis_pwd, '--no-auth-warning', 'get', f'global:captcha_codes:{uuid}'],
+        auth = ['-a', self.redis_pwd, '--no-auth-warning'] if self.redis_pwd else []
+        code = subprocess.run(['redis-cli', *auth, 'get', f'global:captcha_codes:{uuid}'],
                               capture_output=True, text=True).stdout.strip().strip('"')
         return uuid, code
 

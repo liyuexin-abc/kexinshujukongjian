@@ -1,0 +1,30 @@
+# 山西（太原）可信数据空间 · 二期 — CI 前端检查（composite action）
+# 版本 v2.0.0-m0 · 2026-12-11
+# 步骤：pnpm install（锁定 lockfile）→ 生产构建（顺带生成 auto-imports.d.ts）→ vue-tsc（新代码 0 错误，一期遗留过滤）
+name: trustspace-frontend-ci
+description: 前端安装/构建/类型检查
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with: { version: 10 }
+    - uses: actions/setup-node@v4
+      with: { node-version: 20, cache: pnpm }
+
+    - name: Install
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Build (also generates auto-imports / components dts)
+      shell: bash
+      run: pnpm --filter sx-data-trade-website build
+
+    - name: Typecheck (new code must be clean; phase-1 legacy filtered until cleanup round)
+      shell: bash
+      run: |
+        cd apps/SXDataTradeWebsite
+        npx vue-tsc --noEmit 2>&1 | tee tsc.log || true
+        if grep -E "^src/" tsc.log | grep -vE "DictTag|FileUpload|Process/|Settings/index|TagsView|store/modules/settings|register.vue|router/index.ts\(47"; then
+          echo "::error::new type errors found"; exit 1
+        fi
+        echo "typecheck OK (legacy errors filtered: $(grep -cE '^src/' tsc.log || true))"
