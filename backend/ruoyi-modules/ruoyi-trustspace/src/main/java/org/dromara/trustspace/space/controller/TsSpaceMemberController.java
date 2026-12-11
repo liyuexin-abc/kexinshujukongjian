@@ -40,7 +40,7 @@ public class TsSpaceMemberController extends BaseController {
     }
 
     /** 成员列表（不分页）；keyword 按姓名右模糊；memberRole=SPACE_ADMIN|OPERATOR|VIEWER */
-    @SaCheckPermission("ts:opCenter:member")
+    @SaCheckPermission("ts:opCenter:query")
     @GetMapping("/member/list")
     public R<List<TsSpaceMemberVo>> list(@RequestParam(required = false) Long spaceId,
                                          @RequestParam(required = false) String keyword,
