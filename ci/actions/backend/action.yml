@@ -1,7 +1,6 @@
 # 山西（太原）可信数据空间 · 二期 — CI 后端检查（composite action）
 # 版本 v2.0.0-m0 · 2026-12-11
-# 前置：工作流已提供 PostgreSQL(localhost:5432, trustspace/trustspace123) 与 Redis(localhost:6379, 密码 trustspace123)
-# 步骤：全量 SQL 执行 → 生成物一致性 → mvn package → 启动 + 接口冒烟（32 项）
+# 步骤：docker 启动 PG16 + Redis7（带密码，与 dev 配置一致）→ 全量 SQL → 生成物一致性 → mvn package → 启动 + 接口冒烟 32 项
 name: trustspace-backend-ci
 description: 后端 SQL/生成物/构建/冒烟
 runs:
@@ -10,16 +9,28 @@ runs:
     - uses: actions/setup-java@v4
       with: { distribution: temurin, java-version: '17', cache: maven }
 
+    - name: Start PostgreSQL 16 + Redis 7 (docker)
+      shell: bash
+      run: |
+        set -e
+        docker run -d --name ts-pg -p 5432:5432 \
+          -e POSTGRES_DB=trustspace -e POSTGRES_USER=trustspace -e POSTGRES_PASSWORD=trustspace123 \
+          postgres:16-alpine
+        docker run -d --name ts-redis -p 6379:6379 redis:7-alpine redis-server --requirepass trustspace123
+        for i in $(seq 1 30); do docker exec ts-pg pg_isready -U trustspace -q && break; sleep 2; done
+        docker exec ts-pg pg_isready -U trustspace
+        docker exec ts-redis redis-cli -a trustspace123 --no-auth-warning ping
+
     - name: Install tools (psql / redis-cli / python deps)
       shell: bash
       run: |
         sudo apt-get update -q >/dev/null
         sudo apt-get install -y -q postgresql-client redis-tools >/dev/null
-        pip install -q requests cryptography
+        python3 -m pip install -q requests cryptography 2>/dev/null || python3 -m pip install -q --break-system-packages requests cryptography
 
     - name: Init SQL (RuoYi + 01–06 + modules)
       shell: bash
-      env: { PGPASSWORD: trustspace123 }
+      env: { PGPASSWORD: trustspace123, PGCLIENTENCODING: UTF8 }
       run: |
         set -e
         P="psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f"

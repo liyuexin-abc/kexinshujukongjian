@@ -1,13 +1,12 @@
 # 山西（太原）可信数据空间 · 二期 — CI 前端检查（composite action）
 # 版本 v2.0.0-m0 · 2026-12-11
-# 步骤：pnpm install（锁定 lockfile）→ 生产构建（顺带生成 auto-imports.d.ts）→ vue-tsc（新代码 0 错误，一期遗留过滤）
+# 步骤：pnpm（版本取自根 package.json 的 packageManager，不得再传 version）→ install（锁定 lockfile）→ 生产构建 → vue-tsc
 name: trustspace-frontend-ci
 description: 前端安装/构建/类型检查
 runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@v4
-      with: { version: 10 }
     - uses: actions/setup-node@v4
       with: { node-version: 20, cache: pnpm }
 

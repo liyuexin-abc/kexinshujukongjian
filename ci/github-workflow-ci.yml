@@ -1,8 +1,7 @@
-# 山西（太原）可信数据空间 · 二期 — CI 入口（薄壳）
+# 山西（太原）可信数据空间 · 二期 — CI 入口（薄壳，保持稳定）
 # 版本 v2.0.0-m0 · 2026-12-11
-# 说明：本文件需由仓库 owner 复制到 .github/workflows/ci.yml（自动化凭据无 workflows 权限）。
-#      具体检查步骤放在 ci/actions/backend 与 ci/actions/frontend（composite action），
-#      后续调整 CI 逻辑只改 ci/actions/*，本文件保持稳定、无需 owner 再次操作。
+# 说明：本文件由仓库 owner 复制到 .github/workflows/ci.yml。全部检查逻辑（含 PG/Redis 容器启动）
+#      都在 ci/actions/backend 与 ci/actions/frontend 内，后续只改 ci/actions/*，本文件无需再动。
 name: ci
 on:
   push:
@@ -12,24 +11,13 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env: { POSTGRES_DB: trustspace, POSTGRES_USER: trustspace, POSTGRES_PASSWORD: trustspace123 }
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U trustspace" --health-interval 5s --health-retries 10
-      redis:
-        image: bitnami/redis:7.2
-        env: { REDIS_PASSWORD: trustspace123 }
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli -a trustspace123 --no-auth-warning ping" --health-interval 5s --health-retries 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./ci/actions/backend
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: ./ci/actions/frontend
