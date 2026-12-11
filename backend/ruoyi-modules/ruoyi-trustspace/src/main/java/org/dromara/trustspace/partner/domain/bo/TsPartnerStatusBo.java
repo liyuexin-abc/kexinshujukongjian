@@ -1,7 +1,6 @@
 package org.dromara.trustspace.partner.domain.bo;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -20,7 +19,7 @@ public class TsPartnerStatusBo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @NotNull(message = "伙伴 ID 不能为空")
+    /** 由路径变量 /{partnerId} 注入，服务层校验 */
     private Long partnerId;
 
     @NotBlank(message = "目标状态不能为空")

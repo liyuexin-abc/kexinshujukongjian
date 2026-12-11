@@ -22,7 +22,7 @@ public class TsPartnerCoopLogBo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @NotNull(message = "伙伴 ID 不能为空")
+    /** 由路径变量 /{partnerId} 注入，服务层校验 */
     private Long partnerId;
 
     /** RATING 评级 / CONTRIBUTION 贡献 */

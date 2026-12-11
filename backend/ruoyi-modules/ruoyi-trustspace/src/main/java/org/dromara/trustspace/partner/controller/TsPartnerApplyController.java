@@ -4,7 +4,6 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
-import org.dromara.common.core.validate.AddGroup;
 import org.dromara.common.core.validate.EditGroup;
 import org.dromara.common.idempotent.annotation.RepeatSubmit;
 import org.dromara.common.log.annotation.Log;
@@ -66,12 +65,12 @@ public class TsPartnerApplyController extends BaseController {
         applyService.download(applyId, response);
     }
 
-    /** 代填保存为待提交（UNSUBMITTED） */
+    /** 代填保存为待提交（UNSUBMITTED；表结构要求主体信息全部必填，仅资质 / 唯一性校验推迟到提交） */
     @SaCheckPermission("ts:partnerApply:add")
     @Log(title = "入驻申请代填", businessType = BusinessType.INSERT)
     @RepeatSubmit
     @PostMapping("/save")
-    public R<Long> save(@Validated(AddGroup.class) @RequestBody TsPartnerApplyBo bo) {
+    public R<Long> save(@Validated(EditGroup.class) @RequestBody TsPartnerApplyBo bo) {
         return R.ok(applyService.save(bo));
     }
 

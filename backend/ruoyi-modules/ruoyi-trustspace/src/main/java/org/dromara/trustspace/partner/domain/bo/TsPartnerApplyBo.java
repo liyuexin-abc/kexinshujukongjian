@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * 入驻申请业务对象（P15 客户经理代填：招商 / 伙伴推荐渠道；保存 UNSUBMITTED 或直接提交 PENDING）
  * <p>
- * 校验分组：AddGroup=保存待提交（仅主体名称、信用代码必填）；EditGroup=正式提交（全部必填项）
+ * 校验分组：保存 / 提交均用 EditGroup（表结构主体字段 NOT NULL）；「至少 1 份营业执照」与唯一性校验仅在提交时做
  * 版本：v2.0.0-m1  创建：AI研发(W3)  日期：2026-12-11
  *
  * @author AI研发
