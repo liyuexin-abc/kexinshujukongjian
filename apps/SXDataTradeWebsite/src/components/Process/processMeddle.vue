@@ -52,7 +52,7 @@
 <script setup lang="ts">
 import { propTypes } from '@/utils/propTypes';
 import { FlowTaskVO, TaskOperationBo } from '@/api/workflow/task/types';
-import UserSelect from '@/components/UserSelect';
+import UserSelect from '@/components/UserSelect/index.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 import { getTask, taskOperation, currentTaskAllUser, terminationTask } from '@/api/workflow/task';
 const props = defineProps({
@@ -72,7 +72,7 @@ const deleteSignatureVisible = ref(false);
 //可减签的人员
 const deleteUserList = ref<any>([]);
 //任务
-const task = ref<FlowTaskVO>({
+const task = ref<FlowTaskVO>(<FlowTaskVO>(<unknown>{
   id: undefined,
   createTime: undefined,
   updateTime: undefined,
@@ -92,7 +92,7 @@ const task = ref<FlowTaskVO>({
   version: undefined,
   applyNode: undefined,
   buttonList: []
-});
+}));
 
 const open = (taskId: string) => {
   visible.value = true;

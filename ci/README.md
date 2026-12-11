@@ -3,7 +3,7 @@
 结构：
 - `github-workflow-ci.yml` — GitHub Actions 入口（薄壳）：只声明触发条件，步骤（含 docker 启动 PG/Redis）全部委托给下面两个 action。**需要 owner 复制到 `.github/workflows/ci.yml`**（自动化推送凭据没有 `workflows` 权限）。
 - `actions/backend/action.yml` — 后端：全量 SQL 执行 → 生成物一致性（菜单/字典 SQL、04/05/06 文档）→ `mvn package` → 启动 + 接口冒烟 32 项。
-- `actions/frontend/action.yml` — 前端：`pnpm install --frozen-lockfile` → 生产构建 → `vue-tsc`（新代码 0 错误，一期遗留过滤）。
+- `actions/frontend/action.yml` — 前端：`pnpm install --frozen-lockfile` → 生产构建 → `vue-tsc`（强制 0 错误）。
 
 后续调整 CI 逻辑只改 `actions/*`，入口文件保持稳定，owner 无需再次操作。
 

@@ -46,7 +46,6 @@ export const constantRoutes: RouteRecordRaw[] = [
   },
   {
     path: '/',
-    component: PortalLayout,
     redirect: '/portal/home',
     hidden: true
   },
