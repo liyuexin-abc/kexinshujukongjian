@@ -61,3 +61,4 @@ runs:
         for i in $(seq 1 60); do grep -q "Started DromaraApplication" boot.log && break; sleep 3; done
         grep -q "Started DromaraApplication" boot.log || { echo "::error::backend failed to start"; tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_space_flow.py || { tail -80 boot.log; exit 1; }
+        python3 script/smoke/smoke_reslib_workbench.py || { tail -80 boot.log; exit 1; }

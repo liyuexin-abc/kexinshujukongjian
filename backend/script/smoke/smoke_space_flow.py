@@ -77,7 +77,16 @@ class Client:
         return h
 
     def captcha(self):
-        r = self.s.get(self.base + '/auth/code', headers=self._h()).json()
+        # /auth/code 带 @RateLimiter，连续跑多个冒烟脚本时可能触发「Visit too frequently」，退避重试
+        import time
+        r = None
+        for i in range(8):
+            r = self.s.get(self.base + '/auth/code', headers=self._h()).json()
+            if r.get('code') == 200:
+                break
+            time.sleep(5)
+        if r is None or r.get('code') != 200:
+            raise RuntimeError(f'captcha failed: {r}')
         if not r.get('data', {}).get('captchaEnabled', True):
             return None, None
         uuid = r['data']['uuid']
