@@ -1,0 +1,67 @@
+# 山西（太原）可信数据空间 · 二期 — CI：后端编译 + SQL 全量执行 + 接口冒烟 + 前端类型/构建
+# 版本 v2.0.0-m0 · 2026-12-11
+name: ci
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_DB: trustspace, POSTGRES_USER: trustspace, POSTGRES_PASSWORD: trustspace123 }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U trustspace" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: maven }
+      - name: Init SQL (RuoYi + 01–06 + modules)
+        env: { PGPASSWORD: trustspace123 }
+        run: |
+          sudo apt-get install -y -q postgresql-client >/dev/null
+          cd backend/script/sql
+          psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f postgres/ry_vue_5.X.sql
+          cd trustspace
+          for f in 01_schema_core 02_schema_eco 03_schema_biz 04_menu_role 05_dict 06_seed; do psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f $f.sql; done
+          for f in modules/w*_*.sql; do [ -e "$f" ] && psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f "$f"; done; true
+      - name: Generated artifacts are up to date
+        run: |
+          cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py >/dev/null && python3 gen/gen_docs.py >/dev/null
+          git diff --exit-code -- 04_menu_role.sql 05_dict.sql ../../../../docs/04-权限矩阵.md ../../../../docs/05-数据字典.md ../../../../docs/06-接口契约总表.md
+      - name: Build
+        run: cd backend && mvn -B -q -DskipTests package -pl ruoyi-admin -am
+      - name: Boot + smoke
+        env: { TS_REDIS_PASSWORD: '' }
+        run: |
+          cd backend && (java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev --spring.data.redis.password= > boot.log 2>&1 &)
+          for i in $(seq 1 60); do grep -q "Started DromaraApplication" boot.log && break; sleep 3; done
+          grep -q "Started DromaraApplication" boot.log || (tail -50 boot.log; exit 1)
+          pip install -q requests cryptography redis
+          sudo apt-get install -y -q redis-tools >/dev/null
+          python3 script/smoke/smoke_space_flow.py --redis-pwd ''
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Build (generates auto-imports dts)
+        run: pnpm --filter SXDataTradeWebsite build
+      - name: Typecheck (new code must be clean; phase-1 legacy filtered until cleanup round)
+        run: |
+          cd apps/SXDataTradeWebsite
+          npx vue-tsc --noEmit 2>&1 | tee tsc.log || true
+          if grep -E "^src/" tsc.log | grep -vE "DictTag|FileUpload|Process/|Settings/index|TagsView|store/modules/settings|register.vue|router/index.ts\(47"; then echo "::error::new type errors"; exit 1; fi
