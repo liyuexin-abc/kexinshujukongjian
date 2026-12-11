@@ -8,6 +8,7 @@ import { isRelogin } from '@/utils/request';
 import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
+import { useSpaceStore } from '@/store/modules/space';
 import { ElMessage } from 'element-plus/es';
 
 NProgress.configure({ showSpinner: false });
@@ -55,6 +56,8 @@ router.beforeEach(async (to, from, next) => {
           next({ path: '/' });
         } else {
           isRelogin.show = false;
+          // 二期：登录后统一加载「我的空间」，保证管理端任意页面首个请求即携带 X-Space-Id（失败不阻断导航）
+          await tos(useSpaceStore().loadMySpaces());
           const accessRoutes = await usePermissionStore().generateRoutes();
           // 根据roles权限生成可访问的路由表
           accessRoutes.forEach((route) => {
