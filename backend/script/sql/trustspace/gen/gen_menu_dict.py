@@ -103,6 +103,7 @@ page(2012, '空间创建申请', 2010, 'apply', 'spaceAdmin/space/apply/index', 
          (8, '撤回申请', 'withdraw', ALL_STAFF),
          (9, '删除草稿', 'remove', ALL_STAFF),
      ])
+# ---- W1 负责：2013/2014/2101/2102（buttons 末尾追加，勿改已有编号） ----
 page(2013, '门户配置', 2010, 'portal-config', 'spaceAdmin/space/portalConfig/index', 'ts:portalConfig:list', 'edit', 3,
      ALL_STAFF, [
          (1, '查看门户配置项', 'query', ALL_STAFF),
@@ -145,6 +146,7 @@ page(2102, '上架管理', 2100, 'manage', 'spaceAdmin/shelf/manage/index', 'ts:
          (8, '上架数据需求', 'demandAdd', ALL_STAFF),
      ])
 
+# ---- 架构师负责：2200–2203 ----
 dir_menu(2200, '运营资源库', 2000, 'reslib', 'documentation', 4, ALL_STAFF)
 page(2201, '数据资源目录', 2200, 'resource', 'spaceAdmin/reslib/resource/index', 'ts:resource:list', 'table', 1,
      ALL_STAFF, [
@@ -170,6 +172,7 @@ page(2203, '场景解决方案', 2200, 'solution', 'spaceAdmin/reslib/solution/i
          (7, '删除草稿', 'remove', ALL_STAFF),
      ])
 
+# ---- W3 负责：2300–2306 ----
 dir_menu(2300, '生态管理', 2000, 'eco', 'peoples', 5, ALL_STAFF | SELLER_LIKE)
 page(2301, '入驻与资质审核', 2300, 'entry', 'spaceAdmin/eco/entry/index', 'ts:partnerApply:list', 'validCode', 1,
      ALL_STAFF, [
@@ -227,6 +230,7 @@ page(2306, '任务协同', 2300, 'task', 'spaceAdmin/eco/task/index', 'ts:task:l
          (10, '进入伙伴门户预览', 'preview', ADMIN_LIKE),
      ])
 
+# ---- W6 负责：2400–2404（波次 2） ----
 dir_menu(2400, '经营分析', 2000, 'analysis', 'chart', 6, ALL_STAFF)
 page(2401, '生态经营总览', 2400, 'cockpit', 'spaceAdmin/analysis/cockpit/index', 'ts:cockpit:list', 'dashboard', 1,
      ALL_STAFF, [
@@ -266,6 +270,7 @@ page(3001, '工作台', 3000, 'workbench', 'ecoAdmin/workbench/index', 'ts:ecoWo
          (5, '进入其他端', 'crossEnd', ALL_STAFF),
      ])
 
+# ---- W4 负责：3100–3104 ----
 dir_menu(3100, '需求域', 3000, 'demand', 'clipboard', 2, ALL_STAFF)
 page(3101, '需求库', 3100, 'library', 'ecoAdmin/demand/library/index', 'ts:demand:list', 'documentation', 1,
      ALL_STAFF, [
@@ -299,6 +304,7 @@ page(3104, '客户需求画像', 3100, 'customer', 'ecoAdmin/demand/customer/ind
          (3, '刷新画像', 'refresh', ADMIN_LIKE | {14}),
      ])
 
+# ---- W4 负责：3200–3202 ----
 dir_menu(3200, '支撑', 3000, 'support', 'tool', 3, ALL_STAFF)
 page(3201, '能力资源库', 3200, 'capability', 'ecoAdmin/support/capability/index', 'ts:capability:list', 'skill', 1,
      ALL_STAFF, [
@@ -320,6 +326,7 @@ page(3202, '知识体系支撑', 3200, 'knowledge', 'ecoAdmin/support/knowledge/
          (7, '下载附件', 'download', ALL_STAFF),
      ])
 
+# ---- W5 负责：3300–3307 ----
 dir_menu(3300, '商机管理', 3000, 'crm', 'money', 4, ALL_STAFF)
 page(3301, '线索管理', 3300, 'clue', 'ecoAdmin/crm/clue/index', 'ts:clue:list', 'guide', 1,
      ALL_STAFF, [
