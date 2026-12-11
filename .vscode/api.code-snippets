@@ -1,0 +1,20 @@
+{
+  "api快速生成模板": {
+    "prefix": "api",
+    "body": [
+      "/**",
+      " * @date $CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE",
+      " * @author yijun",
+      " * ${1:接口描述}",
+      " */",
+      "export const ${2:getList} = (${3:query?: any}): AxiosPromise<${4:DemoVO}[]> => {",
+      "\treturn request({",
+      "\t\turl: '${5:/system/config/list}',",
+      "\t\tmethod: '${6|get,post,put,delete|}',",
+      "\t\tparams: ${3:query}",
+      "\t})",
+      "}"
+    ],
+    "description": "api"
+  }
+}
