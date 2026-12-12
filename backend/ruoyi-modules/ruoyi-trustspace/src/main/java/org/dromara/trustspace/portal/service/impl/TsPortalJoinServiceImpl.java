@@ -13,10 +13,10 @@ import org.dromara.trustspace.common.service.AttachmentService;
 import org.dromara.trustspace.common.service.BizNoService;
 import org.dromara.trustspace.common.service.TodoService;
 import org.dromara.trustspace.common.util.MaskUtils;
-import org.dromara.trustspace.portal.domain.TsPortalJoinApply;
+import org.dromara.trustspace.partner.domain.TsPartnerApply;
+import org.dromara.trustspace.partner.mapper.TsPartnerApplyMapper;
 import org.dromara.trustspace.portal.domain.bo.TsPortalJoinBo;
 import org.dromara.trustspace.portal.domain.vo.TsPortalJoinVo;
-import org.dromara.trustspace.portal.mapper.TsPortalJoinApplyMapper;
 import org.dromara.trustspace.portal.service.ITsPortalJoinService;
 import org.dromara.trustspace.portal.service.support.PortalSupport;
 import org.dromara.trustspace.space.domain.TsSpace;
@@ -42,7 +42,7 @@ public class TsPortalJoinServiceImpl implements ITsPortalJoinService {
     private static final Set<String> SUBJECT_TYPES = Set.of("DATA_SERVICE", "DATA_TRADER", "THIRD_PARTY", "EXPERT");
     private static final Set<String> ROLES = Set.of("SELLER", "SERVICE_PROVIDER", "BUYER");
 
-    private final TsPortalJoinApplyMapper applyMapper;
+    private final TsPartnerApplyMapper applyMapper;
     private final PortalSupport support;
     private final BizNoService bizNoService;
     private final AttachmentService attachmentService;
@@ -67,15 +67,15 @@ public class TsPortalJoinServiceImpl implements ITsPortalJoinService {
         if (bo.getLicenseOssIds() == null || bo.getLicenseOssIds().isEmpty()) {
             throw new ServiceException("请上传营业执照");
         }
-        boolean dup = applyMapper.exists(Wrappers.<TsPortalJoinApply>lambdaQuery()
-            .eq(TsPortalJoinApply::getSpaceId, space.getSpaceId())
-            .eq(TsPortalJoinApply::getCreditCode, bo.getCreditCode())
-            .eq(TsPortalJoinApply::getAuditStatus, "PENDING"));
+        boolean dup = applyMapper.exists(Wrappers.<TsPartnerApply>lambdaQuery()
+            .eq(TsPartnerApply::getSpaceId, space.getSpaceId())
+            .eq(TsPartnerApply::getCreditCode, bo.getCreditCode())
+            .eq(TsPartnerApply::getAuditStatus, "PENDING"));
         if (dup) {
             throw new ServiceException("该主体在本空间已有待审核的入驻申请，请勿重复提交");
         }
         Long userId = LoginHelper.getUserId();
-        TsPortalJoinApply e = new TsPortalJoinApply();
+        TsPartnerApply e = new TsPartnerApply();
         e.setApplyNo(bizNoService.nextDaily(TsConstants.SeqKey.PARTNER_APPLY));
         e.setSpaceId(space.getSpaceId());
         e.setSubjectName(bo.getSubjectName().trim());
@@ -113,10 +113,10 @@ public class TsPortalJoinServiceImpl implements ITsPortalJoinService {
     public List<TsPortalJoinVo> mine(String slug) {
         TsSpace space = support.resolve(slug);
         Long userId = LoginHelper.getUserId();
-        List<TsPortalJoinApply> list = applyMapper.selectList(Wrappers.<TsPortalJoinApply>lambdaQuery()
-            .eq(TsPortalJoinApply::getSpaceId, space.getSpaceId())
-            .and(w -> w.eq(TsPortalJoinApply::getApplyUserId, userId).or().eq(TsPortalJoinApply::getCreateBy, userId))
-            .orderByDesc(TsPortalJoinApply::getApplyTime));
+        List<TsPartnerApply> list = applyMapper.selectList(Wrappers.<TsPartnerApply>lambdaQuery()
+            .eq(TsPartnerApply::getSpaceId, space.getSpaceId())
+            .and(w -> w.eq(TsPartnerApply::getApplyUserId, userId).or().eq(TsPartnerApply::getCreateBy, userId))
+            .orderByDesc(TsPartnerApply::getApplyTime));
         return list.stream().map(a -> {
             TsPortalJoinVo v = new TsPortalJoinVo();
             v.setApplyId(a.getApplyId());

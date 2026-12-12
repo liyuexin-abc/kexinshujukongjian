@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 门户产品客户评价 ts_portal_review
+ * 门户产品客户评价 ts_portal_review（W2 自有表实体）
  * <p>
  * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11
  *

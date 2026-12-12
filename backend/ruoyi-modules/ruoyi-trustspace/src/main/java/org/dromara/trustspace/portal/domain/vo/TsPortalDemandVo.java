@@ -32,7 +32,7 @@ public class TsPortalDemandVo implements Serializable {
     private BigDecimal budgetMin;
     private BigDecimal budgetMax;
     private String description;
-    private Date expectedDate;
+    private LocalDate expectedDate;
     private String demandStatus;
     private String tags;
     private String contactName;
