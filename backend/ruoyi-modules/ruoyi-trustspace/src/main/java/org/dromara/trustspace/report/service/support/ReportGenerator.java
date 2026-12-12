@@ -18,6 +18,7 @@ import org.dromara.trustspace.report.mapper.TsReportSectionMapper;
 import org.dromara.trustspace.report.mapper.TsReportTaskMapper;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -50,6 +51,7 @@ public class ReportGenerator {
     private final ITsSpaceService spaceService;
     private final ITsMessageService messageService;
     private final TodoService todoService;
+    private final JdbcTemplate jdbc;
 
     @Async
     public void generateAsync(Long taskId, Long operatorId, String operatorName) {
@@ -76,6 +78,8 @@ public class ReportGenerator {
         upd.setFailReason(null);
         taskMapper.updateById(upd);
 
+        // 本轮次号 = retry_count 快照：取消后立即重试会开启新线程，旧线程凭此感知并退出，避免两线程并行产出
+        final int runNo = task.getRetryCount() == null ? 0 : task.getRetryCount();
         Long reportId = null;
         try {
             List<String> codes = Arrays.stream(task.getSections().split(",")).map(String::trim).filter(StringUtils::isNotBlank).toList();
@@ -111,7 +115,7 @@ public class ReportGenerator {
             List<Map<String, Object>> structure = new ArrayList<>();
             List<SimplePdfWriter.Section> pdfSections = new ArrayList<>();
             for (int i = 0; i < codes.size(); i++) {
-                ensureRunning(taskId);
+                ensureRunning(taskId, runNo);
                 ReportSectionBuilder.Built b = sectionBuilder.build(codes.get(i), ctx);
                 TsReportSection sec = new TsReportSection();
                 sec.setReportId(reportId);
@@ -128,11 +132,11 @@ public class ReportGenerator {
                 st.put("sectionId", sec.getSectionId());
                 structure.add(st);
                 pdfSections.add(new SimplePdfWriter.Section((i + 1) + "、" + b.title(), SimplePdfWriter.htmlToText(b.html())));
-                progress(taskId, (int) Math.floor(5 + 85.0 * (i + 1) / codes.size()));
+                progress(taskId, (int) Math.floor(5 + 85.0 * (i + 1) / codes.size()), runNo);
             }
 
             // 4) 产出文件（占位：零依赖 PDF；架构师批准 openhtmltopdf 后替换为 HTML→PDF）
-            ensureRunning(taskId);
+            ensureRunning(taskId, runNo);
             String sub = "统计周期：" + range[0] + " 至 " + range[1] + "　范围：" + scopeName + "　生成人：" + (operatorName == null ? "系统" : operatorName)
                 + "　生成时间：" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date());
             SimplePdfWriter.Result pdf = SimplePdfWriter.render(task.getReportTitle(), sub, pdfSections);
@@ -160,8 +164,11 @@ public class ReportGenerator {
             done.setReportId(reportId);
             done.setEndTime(new Date());
             done.setFailReason(null);
-            taskMapper.update(done, Wrappers.<TsReportTask>lambdaUpdate().eq(TsReportTask::getTaskId, taskId)
-                .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()));
+            int n = taskMapper.update(done, Wrappers.<TsReportTask>lambdaUpdate().eq(TsReportTask::getTaskId, taskId)
+                .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()).eq(TsReportTask::getRetryCount, runNo));
+            if (n == 0) {
+                throw new CanceledException();
+            }
             todoService.done(TsConstants.TodoBiz.REPORT, taskId);
             notify(task, operatorId, true, null);
             log.info("[W7] 报告任务 {} 生成成功 reportId={} pages={}", task.getTaskNo(), reportId, pdf.pageCount());
@@ -177,7 +184,7 @@ public class ReportGenerator {
             fail.setEndTime(new Date());
             fail.setFailReason(StringUtils.substring(StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()), 0, 500));
             taskMapper.update(fail, Wrappers.<TsReportTask>lambdaUpdate().eq(TsReportTask::getTaskId, taskId)
-                .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()));
+                .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()).eq(TsReportTask::getRetryCount, runNo));
             todoService.createForUser(TsConstants.EndType.SPACE, task.getSpaceId(), TsConstants.TodoBiz.REPORT,
                 "报告「" + task.getReportTitle() + "」生成失败，请重试", TsConstants.TodoBiz.REPORT, taskId, task.getTaskNo(),
                 ROUTE, "ts:report:retry", task.getCreateBy(), task.getCreateBy());
@@ -194,19 +201,20 @@ public class ReportGenerator {
         return CANCEL_REASON;
     }
 
-    private void ensureRunning(Long taskId) {
+    private void ensureRunning(Long taskId, int runNo) {
         TsReportTask t = taskMapper.selectById(taskId);
-        if (t == null || !ReportTaskStatusEnum.RUNNING.getCode().equals(t.getTaskStatus())) {
+        if (t == null || !ReportTaskStatusEnum.RUNNING.getCode().equals(t.getTaskStatus())
+            || (t.getRetryCount() == null ? 0 : t.getRetryCount()) != runNo) {
             throw new CanceledException();
         }
     }
 
-    private void progress(Long taskId, int p) {
+    private void progress(Long taskId, int p, int runNo) {
         TsReportTask u = new TsReportTask();
         u.setTaskId(taskId);
         u.setProgress(Math.min(99, p));
         taskMapper.update(u, Wrappers.<TsReportTask>lambdaUpdate().eq(TsReportTask::getTaskId, taskId)
-            .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()));
+            .eq(TsReportTask::getTaskStatus, ReportTaskStatusEnum.RUNNING.getCode()).eq(TsReportTask::getRetryCount, runNo));
     }
 
     /** 失败 / 取消时清理半成品 */
@@ -215,8 +223,9 @@ public class ReportGenerator {
             return;
         }
         try {
-            sectionMapper.delete(Wrappers.<TsReportSection>lambdaQuery().eq(TsReportSection::getReportId, reportId));
-            reportMapper.deleteById(reportId);
+            // 半成品物理删除（ts_report 带 @TableLogic，deleteById 只会置 del_flag，需直接 SQL）
+            jdbc.update("delete from ts_report_section where report_id = ?", reportId);
+            jdbc.update("delete from ts_report where report_id = ?", reportId);
             File f = fileStore.resolve(null, LocalReportFileStore.DIR.resolve(fileName(reportId)).toString());
             if (f != null) {
                 Files.deleteIfExists(f.toPath());
