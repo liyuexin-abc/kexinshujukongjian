@@ -69,9 +69,10 @@
             </el-form>
             <div v-if="!d.follows?.length" class="empty-tip">暂无跟进记录</div>
             <el-timeline v-else>
-              <el-timeline-item v-for="f in d.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top" :type="f.followType === 'SYSTEM' ? 'info' : 'primary'" :hollow="f.followType === 'SYSTEM'">
+              <el-timeline-item v-for="f in d.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top" :type="followTagType(f.followType)" :hollow="f.followType === 'SYSTEM'">
                 <div class="flex items-center gap-2">
-                  <el-tag size="small" :type="f.followType === 'SYSTEM' ? 'info' : 'primary'" effect="plain">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</el-tag>
+                  <!-- 跟进方式：后端按 FollowTypeEnum 回填 followTypeName（含字典外的 CONSULT 发起咨询 / SYSTEM 系统），字典 ts_follow_type 兜底 -->
+                  <el-tag size="small" :type="followTagType(f.followType)" effect="plain" class="follow-type">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</el-tag>
                   <b>{{ f.followUserName || '系统' }}</b>
                   <span v-if="f.nextTime" class="text-xs text-gray-400">下次：{{ fmtTime(f.nextTime) }}</span>
                 </div>
@@ -247,6 +248,11 @@ const { ts_demand_status, ts_demand_type, ts_demand_source, ts_urgency, ts_follo
   proxy?.useDict('ts_demand_status', 'ts_demand_type', 'ts_demand_source', 'ts_urgency', 'ts_follow_type', 'ts_proposer_type', 'ts_clue_level')
 );
 const dictLabel = (dict: any[], v?: string) => dict?.find((x) => x.value === v)?.label ?? v ?? '—';
+/** FollowTypeEnum → 标签色（PHONE/VISIT/WECHAT/EMAIL/MEETING 为人工跟进；CONSULT 匹配后发起咨询；SYSTEM 认领/释放等系统留痕） */
+const FOLLOW_TAG: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'danger'> = {
+  PHONE: 'primary', VISIT: 'success', WECHAT: 'success', EMAIL: 'primary', MEETING: 'warning', CONSULT: 'warning', SYSTEM: 'info'
+};
+const followTagType = (t?: string) => FOLLOW_TAG[t || ''] || 'primary';
 const shelfLabel = (s?: string) => ({ AUDITING: '审核中', ON: '在架', OFF: '已下架', EXPIRED: '已过期' } as Record<string, string>)[s || ''] || s || '—';
 const router = useRouter();
 
