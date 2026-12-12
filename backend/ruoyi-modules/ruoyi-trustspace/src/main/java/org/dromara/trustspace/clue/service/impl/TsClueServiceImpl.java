@@ -386,9 +386,9 @@ public class TsClueServiceImpl implements ITsClueService {
             return;
         }
         List<String> names = jdbcTemplate.queryForList(
-            "select partner_name from ts_partner where partner_id = ? and del_flag = '0'", String.class, bo.getReferrerPartnerId());
+            "select partner_name from ts_partner where partner_id = ? and del_flag = '0' and coop_status = 'ACTIVE'", String.class, bo.getReferrerPartnerId());
         if (names.isEmpty()) {
-            throw new ServiceException("推荐伙伴不存在");
+            throw new ServiceException("推荐伙伴不存在或已停用");
         }
         e.setReferrerPartnerId(bo.getReferrerPartnerId());
         e.setReferrerPartnerName(names.get(0));

@@ -167,6 +167,11 @@ def main():
     r = mgr.put(f'/trustspace/project/{p1}/milestone/sort', [ms_ids[2], ms_ids[1], ms_ids[0]])
     d = mgr.get(f'/trustspace/project/{p1}')['data']
     ok('里程碑排序生效', r.get('code') == 200 and [m['milestoneId'] for m in d['milestones']] == [ms_ids[2], ms_ids[1], ms_ids[0]], [m['milestoneId'] for m in d['milestones']])
+    r = mgr2.put(f'/trustspace/project/{p1}/milestone/sort', [ms_ids[0], ms_ids[1], ms_ids[2]])
+    d = mgr.get(f'/trustspace/project/{p1}')['data']
+    ok('负向：非项目成员排序里程碑被拒（越权）', r.get('code') != 200 and [m['milestoneId'] for m in d['milestones']] == [ms_ids[2], ms_ids[1], ms_ids[0]], r)
+    r = mgr.put(f'/trustspace/project/{p1}/milestone/sort', [ms_ids[0], 999999999])
+    ok('负向：排序 id 不属于本项目被拒', r.get('code') != 200, r)
     r = mgr.post('/trustspace/project/milestone', {'projectId': p1, 'milestoneName': '过期未完成', 'planDate': today(-3)})
     d = mgr.get(f'/trustspace/project/{p1}')['data']
     ok('过期未完成里程碑 overdue=true', any(m['milestoneName'] == '过期未完成' and m['overdue'] for m in d['milestones']), d['milestones'])
@@ -313,6 +318,13 @@ def main():
     ok('p2 PENDING → DELAYED / overdue=true / remainDays=-1', d['projectStatus'] == 'DELAYED' and d['overdue'] is True and d['remainDays'] == -1, d)
     ok('已结项 p1 不受超期任务影响', sql(f"select project_status from ts_project where project_id={p1}") == 'CLOSED')
     ok('库中无「过期且仍 PENDING/IN_PROGRESS」的项目', sql("select count(*) from ts_project where del_flag='0' and plan_end_date < current_date and project_status in ('PENDING','IN_PROGRESS')") == '0')
+    msg_q = f"select count(*) from ts_message where biz_type='PROJECT' and biz_id={p2} and title like '%超期%'"
+    ok('超期任务向负责人发送 1 条超期提醒', sql(msg_q) == '1', sql(msg_q))
+    before_msgs = sql("select count(*) from ts_message where biz_type='PROJECT' and title like '%超期%'")
+    r = admin.post('/trustspace/project/job/overdue')
+    ok('幂等：同日第二次触发超期任务返回 0 行', r.get('code') == 200 and r.get('data') == 0, r)
+    ok('幂等：第二次触发不重复发消息', sql("select count(*) from ts_message where biz_type='PROJECT' and title like '%超期%'") == before_msgs)
+    ok('幂等：p2 仍为 DELAYED', sql(f"select project_status from ts_project where project_id={p2}") == 'DELAYED')
     r = mgr.put('/trustspace/project/edit', {'projectId': p2, 'projectName': f'{TAG} 手建-延', 'customerName': 'c2', 'planStartDate': today(), 'planEndDate': today(30), 'deliveryContent': '改'})
     ok('延期项目调整计划结束到未来 → 恢复 IN_PROGRESS', r.get('code') == 200 and mgr.get(f'/trustspace/project/{p2}')['data']['projectStatus'] == 'IN_PROGRESS', r)
     r = mgr.post('/trustspace/project/acceptance/initiate', {'projectId': p2})
@@ -330,6 +342,15 @@ def main():
     ok('负向：终止后只读', r.get('code') != 200 and '只读' in r.get('msg', ''), r)
     r = admin.get('/trustspace/project/list', pageNum=1, pageSize=100, keyword=TAG, statusList='CLOSED,TERMINATED')
     ok('终态过滤命中 2 条', r.get('total') == 2, r.get('total'))
+
+    print('== 10. Excel 导出')
+    resp = admin.s.post(admin.base + '/trustspace/project/export', headers=admin._h(), params={'keyword': TAG})
+    ctype = resp.headers.get('Content-Type', '')
+    ok('项目导出 HTTP 200', resp.status_code == 200, resp.status_code)
+    ok('项目导出 content-type 为 xlsx', 'spreadsheetml' in ctype or 'octet-stream' in ctype, ctype)
+    ok('项目导出文件非空（xlsx zip 头 PK）', len(resp.content) > 1000 and resp.content[:2] == b'PK', len(resp.content))
+    resp = mgr.s.post(mgr.base + '/trustspace/project/export', headers=mgr._h(), params={'keyword': TAG})
+    ok('客户经理导出（SELF 范围）HTTP 200 且非空', resp.status_code == 200 and resp.content[:2] == b'PK', resp.status_code)
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     if not a.keep:

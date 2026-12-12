@@ -31,7 +31,7 @@ from smoke_space_flow import Client  # noqa: E402
 PASS = 0
 FAIL = 0
 TAG = 'SMKW5-' + ''.join(random.choices(string.ascii_uppercase, k=4))
-CREATED = {'clue': set(), 'opp': set(), 'proj': set()}
+CREATED = {'clue': set(), 'opp': set(), 'proj': set(), 'demand': set()}
 
 
 def ok(name, cond, detail=''):
@@ -76,6 +76,13 @@ def cleanup():
     sql(f"delete from ts_opportunity where opportunity_id in ({op})")
     sql(f"delete from ts_clue_follow where clue_id in ({cl})")
     sql(f"delete from ts_clue where clue_id in ({cl})")
+    dm = ','.join(str(i) for i in CREATED['demand']) or '0'
+    sql(f"delete from ts_clue where demand_id in ({dm})")
+    sql(f"delete from ts_match_log where demand_id in ({dm})")
+    sql(f"delete from ts_demand_claim where demand_id in ({dm})")
+    sql(f"delete from ts_demand_follow where demand_id in ({dm})")
+    sql(f"delete from ts_todo where biz_type='DEMAND' and biz_id in ({dm})")
+    sql(f"delete from ts_demand where demand_id in ({dm}) or demand_name like 'SMKW5-%'")
     # 兜底：按前缀清理历史残留
     sql(f"delete from ts_project where project_name like 'SMKW5-%'")
     sql(f"delete from ts_opportunity where opportunity_name like 'SMKW5-%'")
@@ -160,7 +167,16 @@ def main():
     ok('负向：PARTNER 须选推荐伙伴', r.get('code') != 200 and '伙伴' in r.get('msg', ''), r)
     r = mgr.post('/trustspace/clue/add', clue_body('伙伴不存在', clueSource='PARTNER', referrerPartnerId=1))
     ok('负向：推荐伙伴不存在', r.get('code') != 200, r)
-    pid, pname = sql("select partner_id||'|'||partner_name from ts_partner where del_flag='0' limit 1").split('|', 1)
+    paused = sql("select partner_id from ts_partner where del_flag='0' and coop_status <> 'ACTIVE' limit 1")
+    if paused:
+        r = mgr.post('/trustspace/clue/add', clue_body('伙伴已停用', clueSource='PARTNER', referrerPartnerId=int(paused)))
+        ok('跨包 W3：停用伙伴不可作为推荐伙伴', r.get('code') != 200 and '停用' in r.get('msg', ''), r)
+        r = mgr.get('/trustspace/clue/partners/options', keyword='')
+        ok('跨包 W3：partnerOptions 仅返回 ACTIVE 伙伴', r.get('code') == 200 and all(str(x.get('partnerId')) != paused for x in r.get('data') or []), str(r)[:200])
+    else:
+        ok('跨包 W3：库中无停用伙伴（跳过停用校验）', True)
+        ok('跨包 W3：partnerOptions 可用', mgr.get('/trustspace/clue/partners/options', keyword='').get('code') == 200)
+    pid, pname = sql("select partner_id||'|'||partner_name from ts_partner where del_flag='0' and coop_status='ACTIVE' limit 1").split('|', 1)
     r = mgr.post('/trustspace/clue/add', clue_body('伙伴线索', clueSource='PARTNER', referrerPartnerId=int(pid)))
     ok('登记线索（PARTNER）', r.get('code') == 200, r)
     c2 = r.get('data')
@@ -331,6 +347,9 @@ def main():
     ok('负向：非负责人赢单被拒', r.get('code') != 200, r)
     r = mgr.post('/trustspace/opportunity/win', {'opportunityId': o1, 'orderNo': free[0]['orderNo'], 'planStartDate': today(0), 'planEndDate': today(-1)})
     ok('负向：项目计划结束早于开始', r.get('code') != 200, r)
+    def eco_metric(cli, key):
+        return float(next(m['value'] for m in cli.get('/trustspace/workbench/eco', period='30D')['data']['metrics'] if m['key'] == key))
+    eco_before = {k: eco_metric(mgr, k) for k in ('signAmount', 'projectActive', 'won')}
     sign_date = today(0)
     r = mgr.post('/trustspace/opportunity/win', {'opportunityId': o1, 'orderNo': free[0]['orderNo'], 'signDate': sign_date,
                                                  'planEndDate': today(120), 'deliveryContent': '冒烟交付内容'})
@@ -349,6 +368,9 @@ def main():
     ok('项目待办发给负责人', sql(f"select count(*) from ts_todo where biz_type='PROJECT' and biz_id={p1} and status='PENDING'") == '1')
     ok('商机待办办结', sql(f"select count(*) from ts_todo where biz_type='OPPORTUNITY' and biz_id={o1} and status='PENDING'") == '0')
     ok('工作台口径：WON 可按 sign_date 统计到', sql(f"select count(*) from ts_opportunity where stage='WON' and sign_date='{sign_date}' and opportunity_id={o1}") == '1')
+    eco_after = {k: eco_metric(mgr, k) for k in ('signAmount', 'projectActive', 'won')}
+    ok('跨包 workbench/eco：签约金额 +订单金额（相对断言）', abs(eco_after['signAmount'] - eco_before['signAmount'] - float(free[0]['amount'])) < 0.01, (eco_before, eco_after))
+    ok('跨包 workbench/eco：在途项目 +1 / 赢单 +1（相对断言）', eco_after['projectActive'] == eco_before['projectActive'] + 1 and eco_after['won'] == eco_before['won'] + 1, (eco_before, eco_after))
     r = mgr.post('/trustspace/opportunity/win', {'opportunityId': o2, 'orderNo': free[0]['orderNo']})
     ok('负向：同一订单被第二个商机赢单占用', r.get('code') != 200 and '已被' in r.get('msg', ''), r)
     r = mgr.post('/trustspace/opportunity/linkOrder', {'opportunityId': o2, 'orderNo': free[0]['orderNo']})
@@ -365,6 +387,40 @@ def main():
     ok('负向：LOST 后不可关联订单', r.get('code') != 200, r)
     r = admin.get('/trustspace/opportunity/list', pageNum=1, pageSize=10, keyword=TAG, stageList='WON,LOST')
     ok('终态过滤命中 2 条', r.get('total') == 2, r.get('total'))
+
+    print('== 9. 跨包集成：W4 需求转线索 → P08 线索列表')
+    body = {'demandName': f'{TAG} W4需求', 'proposerType': 'CUSTOMER', 'proposerName': f'{TAG} 需求客户', 'industryCode': 'FIN',
+            'demandType': 'PURCHASE', 'urgency': 'HIGH', 'expectedValue': 500000, 'budgetMin': 50000, 'budgetMax': 200000,
+            'description': 'W5 冒烟：验证需求转线索落入线索池并回填 demand_id。', 'expectedDate': '2027-03-01',
+            'contactName': f'{TAG} 联系人', 'contactPhone': '13900000005', 'spaceId': 1001}
+    r = mgr.post('/trustspace/demand/add', body)
+    ok('跨包 W4：录入需求', r.get('code') == 200 and r.get('data'), str(r)[:200])
+    did = r.get('data')
+    if did:
+        CREATED['demand'].add(did)
+        r = mgr.post('/trustspace/demand/claim', {'demandId': did})
+        ok('跨包 W4：认领需求', r.get('code') == 200, str(r)[:200])
+        r = mgr.post('/trustspace/demand/toClue', {'demandId': did, 'clueLevel': 'B', 'contactTitle': '采购总监'})
+        ok('跨包 W4：需求转线索', r.get('code') == 200 and r.get('data'), str(r)[:200])
+        c_d = r.get('data')
+        if c_d:
+            CREATED['clue'].add(c_d)
+            r = mgr.get('/trustspace/clue/list', pageNum=1, pageSize=20, keyword=TAG)
+            row = next((x for x in r.get('rows', []) if x['clueId'] == c_d), None)
+            ok('跨包 W4：转出线索出现在 P08 线索列表（PENDING / B 级）', row is not None and row['clueStatus'] == 'PENDING' and row['clueLevel'] == 'B', row)
+            d = mgr.get(f'/trustspace/clue/{c_d}')['data']
+            ok('跨包 W4：demand_id 回填 / 来源 ∈ 字典（员工录入客户需求 → OTHER）', d.get('demandId') == did and d.get('clueSource') in ('PARTNER', 'WEBSITE', 'OTHER'), (d.get('demandId'), d.get('clueSource')))
+            ok('跨包 W4：联系人/负责人沿用需求（ts_manager1）', d.get('ownerUserId') == 1003 and d.get('contactName') == f'{TAG} 联系人', d)
+            r = mgr.post('/trustspace/clue/follow', {'clueId': c_d, 'followType': 'PHONE', 'content': '转线索后首次跟进'})
+            ok('跨包 W4：转出线索可正常跟进', r.get('code') == 200 and mgr.get(f'/trustspace/clue/{c_d}')['data']['clueStatus'] == 'FOLLOWING', r)
+
+    print('== 10. Excel 导出（线索 / 商机）')
+    for name, path, cli in (('线索', '/trustspace/clue/export', mgr), ('商机', '/trustspace/opportunity/export', admin)):
+        resp = cli.s.post(cli.base + path, headers=cli._h(), params={'keyword': TAG})
+        ctype = resp.headers.get('Content-Type', '')
+        ok(f'{name}导出 HTTP 200', resp.status_code == 200, resp.status_code)
+        ok(f'{name}导出 content-type 为 xlsx', 'spreadsheetml' in ctype or 'octet-stream' in ctype, ctype)
+        ok(f'{name}导出文件非空（xlsx zip 头 PK）', len(resp.content) > 1000 and resp.content[:2] == b'PK', len(resp.content))
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     if not a.keep:
