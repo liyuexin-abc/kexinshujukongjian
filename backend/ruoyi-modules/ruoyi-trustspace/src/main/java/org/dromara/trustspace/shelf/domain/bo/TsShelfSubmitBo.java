@@ -1,0 +1,32 @@
+package org.dromara.trustspace.shelf.domain.bo;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * 发起上架 / 下架（单个或批量）
+ * <p>
+ * 版本：v2.0.0-m1  创建：AI研发（W1）  日期：2026-12-11
+ *
+ * @author AI研发
+ */
+@Data
+public class TsShelfSubmitBo {
+    private Long spaceId;
+    @NotBlank(message = "对象类型不能为空")
+    @Pattern(regexp = "RESOURCE|PRODUCT", message = "对象类型取值非法")
+    private String objType;
+    @NotEmpty(message = "请选择对象")
+    @Size(max = 50, message = "单次最多 50 个")
+    private List<Long> objIds;
+    @NotBlank(message = "申请类型不能为空")
+    @Pattern(regexp = "ON|OFF", message = "申请类型取值非法")
+    private String applyType;
+    @Size(max = 300, message = "上架说明 ≤300 字")
+    private String shelfDesc;
+}

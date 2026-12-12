@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+山西（太原）可信数据空间 · 二期 — W1 接口冒烟（空间运营与上架：P04 门户配置 / P05 成员 / P06 上下架审批 / P07 上架管理）
+
+用途：
+  复用 smoke_space_flow.Client（RSA/AES 加密登录），覆盖 W1 后端核心流程与负向校验：
+    1. P07：候选检索（经 Gateway）→ ts_seller 发起产品上架（CP 前缀）→ 卖方只见本主体
+    2. P06：申请列表 / 详情 / 提交人不可自审 / 驳回无意见被拦截 / 批量通过 → 在架 +N → 待办办结 → 空间进度刷新
+    3. P06：驳回（在架记录回滚）/ 撤回（仅本人）/ 下架申请 → 审批 → item OFF
+    4. P06：需求上架审核 list / approve / reject / offline（种子无 PENDING，脚本先造 1 条）
+    5. P04：门户配置 GET / PUT（Banner ≤5、推荐 ≤6、停用空间只读）/ publish
+    6. P05：运营中心概览 / 成员 list / add（SPACE_ADMIN 授角色 11）/ toggle / remove / 负责人不可移除
+  计数类断言基于干净种子，跑过几轮后先重跑 06_seed.sql 还原。
+
+用法：python3 smoke_w1_shelf.py [--base http://localhost:8080] [--redis-pwd trustspace123]
+
+版本：v2.0.0-m1   创建：AI研发（W1）   日期：2026-12-11
+"""
+import argparse
+import os
+import random
+import string
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from smoke_space_flow import Client  # noqa: E402
+
+PASS = 0
+FAIL = 0
+FIN = 1001          # 金融空间
+CHEM = 1008         # 已停用空间
+SELLER_SUBJECT = 60001
+
+
+def ok(name, cond, detail=''):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f'  [PASS] {name}')
+    else:
+        FAIL += 1
+        print(f'  [FAIL] {name}  {detail}')
+
+
+def sql(q):
+    r = subprocess.run(['psql', '-h', 'localhost', '-U', 'trustspace', '-d', 'trustspace', '-tAc', q],
+                       env=dict(os.environ, PGPASSWORD='trustspace123'), capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+class SpaceClient(Client):
+    """携带 X-Space-Id 请求头"""
+
+    def __init__(self, base, redis_pwd, space_id=None):
+        super().__init__(base, redis_pwd)
+        self.space_id = space_id
+
+    def _h(self, extra=None):
+        h = super()._h(extra)
+        if self.space_id:
+            h['X-Space-Id'] = str(self.space_id)
+        return h
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--base', default=os.environ.get('TS_BASE', 'http://localhost:8080'))
+    ap.add_argument('--redis-pwd', default=os.environ.get('TS_REDIS_PASSWORD', 'trustspace123'))
+    a = ap.parse_args()
+    suffix = ''.join(random.choices(string.ascii_uppercase, k=4))
+
+    print('== 0. 登录')
+    admin = SpaceClient(a.base, a.redis_pwd, FIN)
+    admin.login('ts_admin', 'admin123')
+    seller = SpaceClient(a.base, a.redis_pwd, FIN)
+    seller.login('ts_seller', 'admin123')
+    mgr = SpaceClient(a.base, a.redis_pwd, FIN)
+    mgr.login('ts_manager1', 'admin123')   # FIN 空间负责人 / SPACE_ADMIN
+    ok('ts_admin / ts_seller / ts_manager1 登录', all([admin.token, seller.token, mgr.token]))
+
+    # ------------------------------------------------------------------ P07 候选 + 发起上架
+    print('== 1. P07 候选检索 → 卖方发起产品上架')
+    # 种子中卖方主体的产品在 FIN 均已在架：先把其中 1 个置为 OFF（模拟历史下架），保证存在可勾选候选
+    sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id=(select min(item_id) from ts_shelf_item "
+        f"where space_id={FIN} and obj_type='PRODUCT' and subject_id={SELLER_SUBJECT} and shelf_status='ON')")
+    r = seller.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=20)
+    ok('卖方候选产品仅本主体', r.get('code') == 200 and r.get('total', 0) > 0
+       and all(x.get('subjectId') == SELLER_SUBJECT for x in r.get('rows', [])), str(r)[:300])
+    cands = [x for x in r.get('rows', []) if x.get('selectable')]
+    ok('存在可勾选候选（未上架 / 已下架）', len(cands) > 0, str(r.get('rows'))[:300])
+    r2 = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=5, keyword='')
+    ok('管理员候选资源（Gateway 分页）', r2.get('code') == 200 and r2.get('total', 0) >= 5, str(r2)[:200])
+    on_before = int(sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON'"))
+
+    target = cands[0]
+    r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [target['objId']], 'applyType': 'ON',
+                                                         'shelfDesc': f'冒烟上架{suffix}'})
+    ok('卖方发起产品上架', r.get('code') == 200 and isinstance(r.get('data'), list) and len(r['data']) == 1, str(r)[:300])
+    apply_id = (r.get('data') or [None])[0]
+    d = seller.get(f'/trustspace/shelf/apply/{apply_id}')
+    ok('申请编号 CP 前缀', str(d.get('data', {}).get('applyNo', '')).startswith('CP'), str(d)[:200])
+    ok('申请状态 PENDING + 在架 AUDITING', d.get('data', {}).get('auditStatus') == 'PENDING'
+       and sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id={target['objId']}") == 'AUDITING')
+    ok('详情含一期对象快照', (d.get('data', {}).get('objSnapshot') or {}).get('productId') == target['objId'], str(d)[:200])
+    ok('详情 canWithdraw=true（本人）', d.get('data', {}).get('canWithdraw') is True)
+    r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [target['objId']], 'applyType': 'ON'})
+    ok('重复发起被拦截', r.get('code') != 200, str(r)[:200])
+    r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [999999], 'applyType': 'ON'})
+    ok('不存在的一期对象被拦截', r.get('code') != 200, str(r)[:200])
+    other = sql(f"select product_id from ts_p1_product where subject_id<>{SELLER_SUBJECT} and shelf_status='ON' limit 1")
+    r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [int(other)], 'applyType': 'ON'})
+    ok('卖方不能上架他人主体对象', r.get('code') != 200, str(r)[:200])
+    chem = SpaceClient(a.base, a.redis_pwd, CHEM)
+    chem.token = admin.token
+    r = chem.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [int(other)], 'applyType': 'ON'})
+    ok('停用空间拒绝上架申请', r.get('code') != 200 and '停用' in str(r.get('msg', '')), str(r)[:200])
+    r = seller.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=50)
+    ok('卖方申请列表仅本主体', r.get('code') == 200 and r.get('total', 0) >= 1
+       and all(x.get('subjectId') == SELLER_SUBJECT for x in r.get('rows', [])), str(r)[:300])
+    ok('列表手机号已脱敏', all('*' in (x.get('applicantPhone') or '*') for x in r.get('rows', [])))
+
+    # ------------------------------------------------------------------ P06 审批
+    print('== 2. P06 上下架审批')
+    r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=100, auditStatusList='PENDING', objType='PRODUCT')
+    ok('FIN 待审批产品申请 ≥ 2（1 种子 + 1 新）', r.get('code') == 200 and r.get('total', 0) >= 2, str(r)[:200])
+    pending_ids = [x['applyId'] for x in r.get('rows', [])]
+    ok('待审批优先排序（首条 PENDING）', (r.get('rows') or [{}])[0].get('auditStatus') == 'PENDING')
+    r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=500)
+    ok('分页上限 100', r.get('code') == 200 and len(r.get('rows', [])) <= 100)
+    r = seller.post('/trustspace/shelf/apply/approve', {'applyId': apply_id})
+    ok('卖方无审批权限（403/非 200）', r.get('code') != 200, str(r)[:200])
+    r = admin.post('/trustspace/shelf/apply/reject', {'applyId': apply_id})
+    ok('驳回无意见被拦截', r.get('code') != 200 and '必填' in str(r.get('msg', '')), str(r)[:200])
+    # 管理员自己提交一条资源上架，再自审 → 应失败
+    res_cand = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=50, selectableOnly='true')
+    rc = [x for x in res_cand.get('rows', []) if x.get('selectable')]
+    ok('管理员候选资源有可勾选项', len(rc) >= 2, str(res_cand)[:200])
+    r = admin.post('/trustspace/shelf/apply/submit', {'objType': 'RESOURCE', 'objIds': [rc[0]['objId'], rc[1]['objId']], 'applyType': 'ON',
+                                                        'shelfDesc': '批量上架'})
+    ok('管理员批量发起 2 条资源上架（SH 前缀）', r.get('code') == 200 and len(r.get('data', [])) == 2, str(r)[:300])
+    self_ids = r.get('data') or []
+    d = admin.get(f'/trustspace/shelf/apply/{self_ids[0]}')
+    ok('SH 前缀', str(d.get('data', {}).get('applyNo', '')).startswith('SH'))
+    r = admin.post('/trustspace/shelf/apply/approve', {'applyId': self_ids[0]})
+    ok('提交人不能审核自己', r.get('code') != 200, str(r)[:200])
+    # 待办
+    t = admin.get('/trustspace/todo/list', endType='SPACE', limit=50)
+    ok('待办含新上架申请', any(x.get('bizId') == apply_id for x in (t.get('data') or [])), str(t)[:200])
+
+    # 批量通过：卖方 1 条 + 种子待审 1 条产品 → 在架 +2（种子 AUDITING→ON）
+    batch = [i for i in pending_ids if i != apply_id][:1] + [apply_id]
+    r = admin.post('/trustspace/shelf/apply/batchApprove', {'applyIds': batch, 'remark': '批量通过'})
+    ok('批量通过 2 条', r.get('code') == 200 and r.get('data') == 2, str(r)[:300])
+    on_after = int(sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON'"))
+    ok(f'在架产品 +2（{on_before} → {on_after}）', on_after == on_before + 2)
+    d = admin.get(f'/trustspace/shelf/apply/{apply_id}')
+    ok('申请 APPROVED + 审核人', d.get('data', {}).get('auditStatus') == 'APPROVED' and d.get('data', {}).get('auditUserName') == '李明', str(d)[:200])
+    ok('流转日志含 APPROVE', any(l.get('action') == 'APPROVE' for l in d.get('data', {}).get('logs') or []))
+    ok('待办已办结', sql(f"select status from ts_todo where biz_type='SHELF_APPLY' and biz_id={apply_id}") == 'DONE')
+    ok('空间进度 progress_shelf=1', sql(f"select progress_shelf from ts_space where space_id={FIN}") == '1')
+    r = admin.post('/trustspace/shelf/apply/approve', {'applyId': apply_id})
+    ok('已审批不可重复审批', r.get('code') != 200)
+    # 在架列表（P07）
+    r = admin.get('/trustspace/shelf/item/list', pageNum=1, pageSize=20, objType='PRODUCT', shelfStatusList='ON', keyword=target['objName'][:4])
+    ok('在架列表可见刚上架产品', any(x.get('objId') == target['objId'] for x in r.get('rows', [])), str(r)[:300])
+    item_id = next((x['itemId'] for x in r.get('rows', []) if x.get('objId') == target['objId']), None)
+    r = seller.get('/trustspace/shelf/item/list', pageNum=1, pageSize=50)
+    ok('卖方在架列表仅本主体', r.get('code') == 200 and all(x.get('subjectId') == SELLER_SUBJECT for x in r.get('rows', [])), str(r)[:200])
+    d = seller.get(f'/trustspace/shelf/item/{item_id}')
+    ok('在架详情（快照 + 最近申请 + 日志 + canOff）', d.get('code') == 200 and d.get('data', {}).get('canOff') is True
+       and (d.get('data', {}).get('lastApply') or {}).get('applyId') == apply_id and len(d.get('data', {}).get('logs') or []) >= 2, str(d)[:300])
+    r = admin.get('/trustspace/shelf/item/list', pageNum=1, pageSize=10, orderByColumn='objName', isAsc='asc')
+    ok('排序白名单 objName', r.get('code') == 200)
+    r = admin.get('/trustspace/shelf/item/list', pageNum=1, pageSize=10, orderByColumn='item_id;drop', isAsc='asc')
+    ok('非白名单排序被忽略不报错', r.get('code') == 200)
+
+    # ------------------------------------------------------------------ 驳回 / 撤回 / 下架
+    print('== 3. 驳回 / 撤回 / 下架')
+    r = admin.post('/trustspace/shelf/apply/reject', {'applyId': self_ids[0], 'remark': '字段未脱敏'})
+    ok('驳回失败：提交人≠审核人（管理员自驳）', r.get('code') != 200)
+    mgr_adm = SpaceClient(a.base, a.redis_pwd, FIN)
+    mgr_adm.login('ts_operator', 'admin123')
+    r = mgr_adm.post('/trustspace/shelf/apply/reject', {'applyId': self_ids[0], 'remark': '字段未脱敏'})
+    ok('操作员驳回成功', r.get('code') == 200, str(r)[:200])
+    ok('驳回后从未上架过的在架记录已删除', sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={rc[0]['objId']}") == '0')
+    r = seller.put(f'/trustspace/shelf/apply/{self_ids[1]}/withdraw')
+    ok('非本人撤回失败', r.get('code') != 200)
+    r = admin.put(f'/trustspace/shelf/apply/{self_ids[1]}/withdraw')
+    ok('本人撤回成功', r.get('code') == 200, str(r)[:200])
+    ok('撤回后待办 CANCELED', sql(f"select status from ts_todo where biz_type='SHELF_APPLY' and biz_id={self_ids[1]}") == 'CANCELED')
+    # 下架
+    r = seller.put(f'/trustspace/shelf/item/{item_id}/off', reason='产品停售')
+    ok('卖方发起下架申请', r.get('code') == 200 and r.get('data'), str(r)[:200])
+    off_apply = r.get('data')
+    ok('下架期间在架记录仍为 ON', sql(f"select shelf_status from ts_shelf_item where item_id={item_id}") == 'ON')
+    r = seller.put(f'/trustspace/shelf/item/{item_id}/off')
+    ok('重复下架被拦截', r.get('code') != 200)
+    r = admin.post('/trustspace/shelf/apply/approve', {'applyId': off_apply})
+    ok('管理员通过下架', r.get('code') == 200, str(r)[:200])
+    ok('在架记录置 OFF', sql(f"select shelf_status from ts_shelf_item where item_id={item_id}") == 'OFF')
+    r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=10, applyType='OFF', auditStatusList='APPROVED')
+    ok('按 applyType=OFF 过滤', r.get('code') == 200 and all(x.get('applyType') == 'OFF' for x in r.get('rows', [])))
+    r = admin.s.post(admin.base + '/trustspace/shelf/apply/export', headers=admin._h(), params={'objType': 'PRODUCT'})
+    ok('导出审批清单（xlsx）', r.status_code == 200 and 'sheet' in r.headers.get('Content-Type', '') or r.headers.get('Content-Type', '').startswith('application/'), r.headers.get('Content-Type'))
+    r = admin.s.post(admin.base + '/trustspace/shelf/item/export', headers=admin._h(), params={'objType': 'PRODUCT'})
+    ok('导出在架清单（xlsx）', r.status_code == 200 and r.headers.get('Content-Type', '').startswith('application/'), r.headers.get('Content-Type'))
+
+    # ------------------------------------------------------------------ 需求上架审核
+    print('== 4. 需求超市上架审核')
+    did = sql(f"select demand_id from ts_demand where space_id={FIN} and del_flag='0' and demand_id not in (select demand_id from ts_demand_shelf) limit 1")
+    sql(f"insert into ts_demand_shelf(shelf_id,space_id,demand_id,sort_no,shelf_desc,audit_status,shelf_status,create_by,create_time) "
+        f"values(209001,{FIN},{did},100,'冒烟待审需求','PENDING','AUDITING',1003,now())")
+    r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=20, auditStatusList='PENDING')
+    ok('需求审核队列含待审 1 条（含需求摘要）', r.get('code') == 200 and r.get('total') == 1 and (r.get('rows') or [{}])[0].get('demandName'), str(r)[:300])
+    r = admin.post('/trustspace/shelf/demand/reject', {'shelfId': 209001})
+    ok('需求驳回无意见被拦截', r.get('code') != 200)
+    r = admin.post('/trustspace/shelf/demand/approve', {'shelfId': 209001, 'remark': '同意发布'})
+    ok('需求审核通过', r.get('code') == 200, str(r)[:200])
+    ok('需求 shelf=ON + publish_time', sql("select shelf_status from ts_demand_shelf where shelf_id=209001") == 'ON'
+       and sql("select publish_time is not null from ts_demand_shelf where shelf_id=209001") == 't')
+    r = admin.put('/trustspace/shelf/demand/209001/offline', reason='已满足')
+    ok('需求下架', r.get('code') == 200 and sql("select shelf_status from ts_demand_shelf where shelf_id=209001") == 'OFF')
+    r = admin.put('/trustspace/shelf/demand/209001/offline')
+    ok('非在架需求不可下架', r.get('code') != 200)
+    r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=50, keyword='小微')
+    ok('需求关键字检索', r.get('code') == 200)
+    sql("delete from ts_demand_shelf where shelf_id=209001")
+
+    # ------------------------------------------------------------------ P04 门户配置
+    print('== 5. P04 门户配置')
+    r = admin.get(f'/trustspace/space/portal/{FIN}')
+    ok('门户配置 GET（含 3 Banner / 3 推荐 / editable）', r.get('code') == 200 and len(r['data'].get('banners') or []) == 3
+       and len(r['data'].get('recommends') or []) == 3 and r['data'].get('editable') is True, str(r)[:300])
+    cfg = r['data']
+    partners = [x['partnerId'] for x in cfg['recommends']]
+    body = {'portalTitle': f'金融空间{suffix}', 'themeColor': '#2F54EB', 'slogan': '冒烟标语', 'intro': '冒烟简介', 'columnsJson': cfg.get('columnsJson'),
+            'banners': [{'ossId': b['ossId'], 'title': f"B{i}", 'linkUrl': '/space/fin/trade'} for i, b in enumerate(reversed(cfg['banners']))],
+            'recommendPartnerIds': partners[:2]}
+    r = admin.put(f'/trustspace/space/portal/{FIN}', body)
+    ok('门户配置保存（Banner 重排 + 推荐减 1）', r.get('code') == 200, str(r)[:300])
+    r = admin.get(f'/trustspace/space/portal/{FIN}')
+    ok('回显：标题 / Banner 顺序 / 推荐 2', r['data'].get('portalTitle') == f'金融空间{suffix}'
+       and r['data']['banners'][0]['ossId'] == cfg['banners'][-1]['ossId'] and len(r['data']['recommends']) == 2, str(r)[:300])
+    r = admin.put(f'/trustspace/space/portal/{FIN}', dict(body, banners=[{'ossId': 1}] * 6))
+    ok('Banner >5 被拦截', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/portal/{FIN}', dict(body, recommendPartnerIds=[1, 2, 3, 4, 5, 6, 7]))
+    ok('推荐 >6 被拦截', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/portal/{FIN}', dict(body, recommendPartnerIds=[99999]))
+    ok('推荐伙伴须本空间有效伙伴', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/portal/{FIN}', dict(body, themeColor='red'))
+    ok('主题色格式校验', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/portal/{FIN}', dict(body, portalTitle=''))
+    ok('标题必填', r.get('code') != 200)
+    r = admin.get(f'/trustspace/space/portal/{CHEM}')
+    ok('停用空间 editable=false', r.get('code') == 200 and r['data'].get('editable') is False, str(r)[:200])
+    r = admin.put(f'/trustspace/space/portal/{CHEM}', body)
+    ok('停用空间保存被拒绝', r.get('code') != 200 and '只读' in str(r.get('msg', '')), str(r)[:200])
+    r = admin.put(f'/trustspace/space/portal/{FIN}/publish')
+    ok('发布', r.get('code') == 200, str(r)[:200])
+    r = seller.get(f'/trustspace/space/portal/{FIN}')
+    ok('卖方无门户配置权限', r.get('code') != 200)
+    # 还原推荐
+    admin.put(f'/trustspace/space/portal/{FIN}', dict(body, recommendPartnerIds=partners, portalTitle=cfg['portalTitle']))
+
+    # ------------------------------------------------------------------ P05 成员 / 概览
+    print('== 6. P05 运营中心概览 / 成员管理')
+    r = admin.get('/trustspace/space/opcenter/overview')
+    ok('概览卡（X-Space-Id）', r.get('code') == 200 and r['data'].get('space', {}).get('spaceCode') == 'FIN'
+       and r['data'].get('memberCount') == 4 and r['data'].get('template', {}).get('templateCode') == 'FIN', str(r)[:300])
+    r = mgr.get('/trustspace/space/member/list')
+    ok('成员列表 4 人，负责人 owner=true 排首位', r.get('code') == 200 and len(r['data']) == 4 and r['data'][0].get('owner') is True
+       and r['data'][0].get('memberRole') == 'SPACE_ADMIN', str(r)[:300])
+    owner_mid = r['data'][0]['memberId']
+    ok('成员手机号脱敏', all('*' in (m.get('phone') or '*') for m in r['data']))
+    r = admin.post('/trustspace/space/member/add', {'userId': 1003, 'memberRole': 'OPERATOR'})
+    ok('重复成员被拦截', r.get('code') != 200)
+    r = admin.post('/trustspace/space/member/add', {'userId': 1010, 'memberRole': 'VIEWER'})
+    ok('新增 VIEWER 成员（吴刚）', r.get('code') == 200, str(r)[:200])
+    mid = r.get('data')
+    roles_before = sql("select count(1) from sys_user_role where user_id=1009 and role_id=11")
+    r = admin.post('/trustspace/space/member/add', {'userId': 1009, 'memberRole': 'SPACE_ADMIN'})
+    ok('新增 SPACE_ADMIN（陈晨）', r.get('code') == 200, str(r)[:200])
+    mid2 = r.get('data')
+    ok('SPACE_ADMIN 自动授予角色 11', sql("select count(1) from sys_user_role where user_id=1009 and role_id=11") == '1', roles_before)
+    m3 = SpaceClient(a.base, a.redis_pwd, FIN)
+    m3.login('ts_manager4', 'admin123')
+    r = m3.get('/trustspace/space/mine')
+    ok('新成员 ts_manager4 /mine 可见 FIN', r.get('code') == 200 and any(s.get('spaceId') == FIN for s in r.get('data') or []), str(r)[:200])
+    r = m3.post('/trustspace/space/member/add', {'userId': 1011, 'memberRole': 'VIEWER'})
+    ok('VIEWER 成员无成员维护权限', r.get('code') != 200)
+    r = mgr.post('/trustspace/space/member/add', {'userId': 1011, 'memberRole': 'VIEWER'})
+    ok('客户经理（空间负责人，无 member 按钮权限）新增被拒', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/member/{mid}/toggle', enable='false')
+    ok('停用成员', r.get('code') == 200)
+    r = m3.get('/trustspace/space/mine')
+    ok('停用后不再可见 FIN', not any(s.get('spaceId') == FIN for s in r.get('data') or []), str(r)[:200])
+    r = admin.put(f'/trustspace/space/member/{mid}/toggle', enable='true')
+    ok('启用成员', r.get('code') == 200)
+    r = admin.delete(f'/trustspace/space/member/remove/{owner_mid}')
+    ok('负责人不可移除', r.get('code') != 200)
+    r = admin.put(f'/trustspace/space/member/{owner_mid}/toggle', enable='false')
+    ok('负责人不可停用', r.get('code') != 200)
+    r = admin.delete(f'/trustspace/space/member/remove/{mid}')
+    ok('移除成员', r.get('code') == 200)
+    r = admin.delete(f'/trustspace/space/member/remove/{mid2}')
+    ok('移除 SPACE_ADMIN 成员', r.get('code') == 200)
+    r = mgr.get('/trustspace/space/member/list')
+    ok('成员恢复 4 人', len(r.get('data') or []) == 4)
+    r = seller.get('/trustspace/space/member/list')
+    ok('卖方无成员权限', r.get('code') != 200)
+    r = admin.get('/trustspace/space/member/list', spaceId=CHEM, keyword='吴')
+    ok('按姓名检索 + spaceId 参数', r.get('code') == 200)
+    sql("delete from sys_user_role where user_id=1009 and role_id=11")  # 还原种子
+
+    print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
+    sys.exit(1 if FAIL else 0)
+
+
+if __name__ == '__main__':
+    main()
