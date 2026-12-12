@@ -133,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { getCodeImg, getTenantList } from '@/api/login';
+import { getCodeImg, getTenantList, getInfo as fetchUserInfo } from '@/api/login';
 import { authRouterUrl } from '@/api/system/social/auth';
 import { useUserStore } from '@/store/modules/user';
 import { LoginData, TenantVO } from '@/api/types';
@@ -142,6 +142,7 @@ import { HttpStatus } from '@/enums/RespEnum';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { AgreementPreview } from '@trustspace/components';
+import { accessibleAdminEnds } from '@/utils/trustspace/adminEnd';
 
 /** 用户服务协议预览弹窗显隐 */
 const agreementPreviewVisible = ref(false);
@@ -286,7 +287,16 @@ const handleLogin = () => {
       // 调用action的登录方法
       const [err] = await to(userStore.login(loginForm.value));
       if (!err) {
-        const redirectUrl = redirect.value || '/';
+        let redirectUrl = redirect.value || '/';
+        // 二期：无显式回跳（或回跳到一期总门户根）时，按权限落到可进入的管理端工作台；无管理端权限（门户用户）仍回总门户
+        // 注意：直接调接口而不写 userStore，保持 roles 为空，让 permission.ts 首跳时正常走 getInfo + loadMySpaces + generateRoutes
+        if (redirectUrl === '/' || redirectUrl.startsWith('/portal')) {
+          const [infoErr, infoRes] = await to(fetchUserInfo());
+          if (!infoErr && infoRes) {
+            const ends = accessibleAdminEnds(infoRes.data.permissions || []);
+            if (ends.length > 0) redirectUrl = ends[0].workbenchPath;
+          }
+        }
         await router.push(redirectUrl);
         loading.value = false;
       } else {
