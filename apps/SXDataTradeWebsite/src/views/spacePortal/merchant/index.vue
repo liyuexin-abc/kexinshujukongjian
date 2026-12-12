@@ -4,7 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/merchant[/{id}]（匿名，联系方式后端已脱敏）；?id= 直接打开抽屉（首页推荐 / 产品详情跳入）。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页、抽屉全宽；打开数商主页抽屉调用 visit 埋点一次（PARTNER）
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页、抽屉全宽；打开数商主页抽屉调用 visit 埋点一次（PARTNER）；2026-12-12 第 5 轮：进入列表页埋点 COLUMN
 -->
 <template>
   <div class="sp-merchant">
@@ -108,7 +108,8 @@ import ConsultDialog from '../components/ConsultDialog.vue';
 import { PARTNER_LEVEL_LABEL, PARTNER_LEVEL_OPTIONS, PARTNER_ROLE_LABEL, PARTNER_ROLE_OPTIONS, SUBJECT_TYPE_LABEL, SUBJECT_TYPE_OPTIONS, label } from '../components/portalLabels';
 
 type Q = Omit<PortalPartnerQuery, 'pageNum' | 'pageSize'>;
-const { slug, space, route, router, loading, error, load, visit } = usePortal();
+const { slug, space, route, router, loading, error, load, visit, visitColumn } = usePortal();
+visitColumn('merchant');
 const pageSize = 12;
 const pageNum = ref(1);
 const total = ref(0);

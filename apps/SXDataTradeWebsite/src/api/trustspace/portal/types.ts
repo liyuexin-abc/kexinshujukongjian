@@ -5,6 +5,7 @@
  * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
  * 修改记录：   2026-12-12 AI研发（W2）PortalConsultBo.consultType（ORDER）；PortalAboutVo 联系人脱敏字段
+ *             2026-12-12 AI研发（W2）第 5 轮：PortalVisitBo COLUMN / objName；PortalKnowledgeVo（W4 公开知识）
  */
 import type { PageQuery, ApproveLogVo, AttachmentVo } from '../types';
 
@@ -295,8 +296,28 @@ export interface PortalConsultBo {
 }
 
 export interface PortalVisitBo {
-  objType: 'RESOURCE' | 'PRODUCT' | 'SOLUTION' | 'KNOWLEDGE' | 'PARTNER' | 'DEMAND';
+  /** COLUMN = 列表页 / 栏目级 PV（objId 为栏目序号 trade=2 / demand=3 / merchant=4，与 columns.sort 一致） */
+  objType: 'RESOURCE' | 'PRODUCT' | 'SOLUTION' | 'KNOWLEDGE' | 'PARTNER' | 'DEMAND' | 'COLUMN';
   objId: number | string;
+  objName?: string;
+}
+
+/** W4 门户公开知识（GET /trustspace/knowledge/public/{list,{id}}，与 TsKnowledgePublicVo 一致） */
+export interface PortalKnowledgeVo {
+  id: number | string;
+  category: string;
+  categoryName?: string;
+  title: string;
+  summary?: string;
+  source?: string;
+  effectiveDate?: string;
+  tags?: string;
+  topFlag?: string;
+  readCount?: number;
+  publishTime?: string;
+  /** 仅详情返回；后端已 sanitize（script / iframe / on* 事件 / javascript: 已剔除） */
+  content?: string;
+  attachments?: AttachmentVo[];
 }
 
 /** POST /trustspace/portal/join/submit（登录态） */

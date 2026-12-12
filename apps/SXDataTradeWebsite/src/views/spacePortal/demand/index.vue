@@ -4,7 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/demand（匿名，仅已上架需求，提出方 / 联系人已脱敏）；点击进入 /space/:code/demand/:id。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏加载更多
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏加载更多；2026-12-12 第 5 轮：进入列表页埋点 COLUMN
 -->
 <template>
   <div class="sp-demand">
@@ -54,7 +54,8 @@ import DemandCard from '../components/DemandCard.vue';
 import { DEMAND_TYPE_OPTIONS, URGENCY_OPTIONS } from '../components/portalLabels';
 
 type Q = Omit<PortalDemandQuery, 'pageNum' | 'pageSize'>;
-const { slug, space, loading, error, load } = usePortal();
+const { slug, space, loading, error, load, visitColumn } = usePortal();
+visitColumn('demand');
 const pageSize = 10;
 const pageNum = ref(1);
 const total = ref(0);

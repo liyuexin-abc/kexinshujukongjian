@@ -10,6 +10,7 @@
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
 import type {
+  PortalKnowledgeVo,
   PortalAboutVo,
   PortalConsultBo,
   PortalDemandQuery,
@@ -74,6 +75,15 @@ export const submitPortalConsult = (slug: string, data: PortalConsultBo): AxiosP
 /** 访问埋点（失败静默） */
 export const recordPortalVisit = (slug: string, data: PortalVisitBo): AxiosPromise<void> =>
   request({ url: `${base(slug)}/visit`, method: 'post', data, headers: SILENT });
+
+// ---------------------------------------------------------------- W4 公开知识（政策与公告区块，@SaIgnore）
+/** 公开知识列表：仅 PUBLISHED，不含正文，limit ≤20；category 空取全部 */
+export const listPortalKnowledge = (spaceId: number | string | undefined, category = 'POLICY', limit = 5): AxiosPromise<PortalKnowledgeVo[]> =>
+  request({ url: '/trustspace/knowledge/public/list', method: 'get', params: { spaceId, category, limit }, headers: SILENT });
+
+/** 公开知识详情：含正文（后端 sanitize）/ 附件；阅读量 +1 */
+export const getPortalKnowledge = (id: number | string, spaceId?: number | string): AxiosPromise<PortalKnowledgeVo> =>
+  request({ url: `/trustspace/knowledge/public/${id}`, method: 'get', params: spaceId ? { spaceId } : undefined, headers: SILENT });
 
 // ---------------------------------------------------------------- 入驻（登录态）
 export const submitPortalJoin = (data: PortalJoinBo): AxiosPromise<number> => request({ url: '/trustspace/portal/join/submit', method: 'post', data });
