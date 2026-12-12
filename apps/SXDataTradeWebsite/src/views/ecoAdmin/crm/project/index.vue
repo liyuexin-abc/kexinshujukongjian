@@ -16,6 +16,7 @@
         <div class="page-head__desc">商机赢单后自动生成待交付项目；制定里程碑计划、按周填报进度、上传交付物，验收通过后发起结项；超期自动标记延期。</div>
       </div>
       <div class="flex gap-2">
+        <el-button v-hasPermi="['ts:project:scan']" icon="AlarmClock" :loading="scanning" @click="handleOverdueScan">超期扫描</el-button>
         <el-button v-hasPermi="['ts:project:query']" icon="Download" @click="handleExport">导出</el-button>
         <el-button v-hasPermi="['ts:project:add']" type="primary" icon="Plus" @click="openForm()">新建项目</el-button>
       </div>
@@ -344,7 +345,7 @@
 </template>
 
 <script setup lang="ts" name="CrmProject">
-import { addDeliverable, addMinutes, addProject, editProject, getProject, initiateAcceptance, initiateClose, listProject, markRisk, removeDeliverable, removeMilestone, saveMilestone, saveWeekly, sortMilestones, terminateProject } from '@/api/trustspace/project';
+import { addDeliverable, addMinutes, addProject, editProject, getProject, initiateAcceptance, initiateClose, listProject, markRisk, removeDeliverable, removeMilestone, saveMilestone, overdueScan, saveWeekly, sortMilestones, terminateProject } from '@/api/trustspace/project';
 import { isProjectReadonly } from '@/api/trustspace/project/types';
 import type { ProjectQuick, TsProjectBo, TsProjectDeliverableBo, TsProjectDeliverableVo, TsProjectMilestoneBo, TsProjectMilestoneVo, TsProjectMinutesBo, TsProjectQuery, TsProjectVo, TsProjectWeeklyBo } from '@/api/trustspace/project/types';
 import { searchUserOptions } from '@/api/trustspace/common';
@@ -390,6 +391,16 @@ const load = () => { syncQuery(); return rawLoad(); };
 const search = () => { syncQuery(); return rawSearch(); };
 const handleReset = () => { dateRange.value = null; return reset(); };
 const toggleQuick = (v: ProjectQuick) => { query.quick = query.quick === v ? '' : v; search(); };
+/** 超期扫描（台账 W5-R4-4）：与定时任务同逻辑，同日幂等 */
+const scanning = ref(false);
+const handleOverdueScan = async () => {
+  scanning.value = true;
+  try {
+    const { data } = await overdueScan();
+    ElMessage.success(`扫描 ${data.scanned} 个超期项目，新置延期 ${data.marked} 个，已通知负责人 ${data.notified} 人${data.marked ? '：' + data.markedProjectNos.join('、') : ''}`);
+    if (data.marked) load();
+  } finally { scanning.value = false; }
+};
 const handleExport = () => proxy?.download('/trustspace/project/export', { ...query, pageNum: undefined, pageSize: undefined }, `项目_${new Date().getTime()}.xlsx`);
 
 // ---------------------------------------------------------------- 选人

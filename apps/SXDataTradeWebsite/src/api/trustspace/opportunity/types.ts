@@ -91,6 +91,8 @@ export interface TsOpportunityQuery extends PageQuery {
   industryCodes?: string[];
   stageList?: string[];
   ownerUserId?: number | string;
+  /** 区域（W7 P13 下钻口径：客户所属伙伴 region_city） */
+  region?: string;
   expectedSignFrom?: string;
   expectedSignTo?: string;
   quick?: OppQuick;

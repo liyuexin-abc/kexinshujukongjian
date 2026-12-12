@@ -14,6 +14,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.trustspace.project.domain.bo.*;
+import org.dromara.trustspace.project.domain.vo.TsProjectOverdueScanVo;
 import org.dromara.trustspace.project.domain.vo.TsProjectVo;
 import org.dromara.trustspace.project.service.ITsProjectService;
 import org.springframework.validation.annotation.Validated;
@@ -204,5 +205,13 @@ public class TsProjectController extends BaseController {
     @PostMapping("/job/overdue")
     public R<Integer> jobOverdue() {
         return R.ok(projectService.markOverdue());
+    }
+
+    /** 超期扫描（手动触发；定时任务每日 01:00 同逻辑）：PENDING/IN_PROGRESS 且计划结束日已过 → DELAYED + 提醒负责人一次，同日幂等 */
+    @SaCheckPermission("ts:project:scan")
+    @Log(title = "项目超期扫描", businessType = BusinessType.OTHER)
+    @PostMapping("/overdueScan")
+    public R<TsProjectOverdueScanVo> overdueScan() {
+        return R.ok(projectService.overdueScan());
     }
 }

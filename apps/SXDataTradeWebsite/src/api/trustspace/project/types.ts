@@ -207,3 +207,11 @@ export interface TsProjectTerminateBo {
   projectId: number | string;
   reason: string;
 }
+
+/** 超期扫描结果 */
+export interface TsProjectOverdueScanVo {
+  scanned: number;
+  marked: number;
+  notified: number;
+  markedProjectNos: string[];
+}

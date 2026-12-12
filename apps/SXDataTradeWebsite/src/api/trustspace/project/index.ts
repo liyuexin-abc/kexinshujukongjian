@@ -8,7 +8,7 @@ import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
 import { normalizeQuery } from '../clue';
 import type {
-  TsProjectAcceptBo, TsProjectBo, TsProjectDeliverableBo, TsProjectMilestoneBo, TsProjectMinutesBo, TsProjectQuery, TsProjectRiskBo, TsProjectTerminateBo, TsProjectVo, TsProjectWeeklyBo
+  TsProjectAcceptBo, TsProjectBo, TsProjectDeliverableBo, TsProjectMilestoneBo, TsProjectMinutesBo, TsProjectOverdueScanVo, TsProjectQuery, TsProjectRiskBo, TsProjectTerminateBo, TsProjectVo, TsProjectWeeklyBo
 } from './types';
 
 const BASE = '/trustspace/project';
@@ -34,3 +34,6 @@ export const initiateClose = (data: TsProjectAcceptBo): AxiosPromise<number> => 
 export const confirmClose = (data: TsProjectAcceptBo): AxiosPromise<void> => request({ url: `${BASE}/close/confirm`, method: 'post', data });
 export const terminateProject = (data: TsProjectTerminateBo): AxiosPromise<void> => request({ url: `${BASE}/terminate`, method: 'post', data });
 export const runOverdueJob = (): AxiosPromise<number> => request({ url: `${BASE}/job/overdue`, method: 'post' });
+
+/** 超期扫描（手动触发；与每日 01:00 定时任务同逻辑，同日幂等） */
+export const overdueScan = (): Promise<{ data: TsProjectOverdueScanVo }> => request({ url: `${BASE}/overdueScan`, method: 'post' });

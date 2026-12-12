@@ -55,6 +55,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TsProjectServiceImpl implements ITsProjectService {
 
+    /** 导出守卫（统一规则，台账 W5-R4-6）：超过上限不截断，直接提示缩小筛选范围 */
+    private static final int EXPORT_MAX_ROWS = 5000;
+    private static final String EXPORT_LIMIT_MSG = "导出结果超过 5000 行，请缩小筛选范围";
+
     public static final String ST_PENDING = "PENDING";
     public static final String ST_IN_PROGRESS = "IN_PROGRESS";
     public static final String ST_DELAYED = "DELAYED";
@@ -195,7 +199,10 @@ public class TsProjectServiceImpl implements ITsProjectService {
 
     @Override
     public List<TsProjectVo> listForExport(TsProjectQueryBo bo) {
-        List<TsProjectVo> list = projectMapper.selectVoList(buildWrapper(bo).orderByDesc(TsProject::getCreateTime).last("limit 5000"));
+        if (projectMapper.selectCount(buildWrapper(bo)) > EXPORT_MAX_ROWS) {
+            throw new ServiceException(EXPORT_LIMIT_MSG);
+        }
+        List<TsProjectVo> list = projectMapper.selectVoList(buildWrapper(bo).orderByDesc(TsProject::getCreateTime).last("limit " + EXPORT_MAX_ROWS));
         list.forEach(this::enrich);
         return list;
     }
@@ -518,19 +525,30 @@ public class TsProjectServiceImpl implements ITsProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int markOverdue() {
-        // 口径：DELAYED = plan_end_date < today 且 project_status ∈ {PENDING, IN_PROGRESS}；终态（CLOSED/TERMINATED）与已 DELAYED 的不重复处理
+        return overdueScan().getMarked();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TsProjectOverdueScanVo overdueScan() {
+        TsProjectOverdueScanVo vo = new TsProjectOverdueScanVo();
+        // 口径（W5.md 7.1）：DELAYED = plan_end_date < today 且 project_status ∈ {PENDING, IN_PROGRESS}；终态与已 DELAYED 的不重复处理
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
             "select project_id, project_no, project_name, owner_user_id from ts_project where del_flag = '0' and plan_end_date < current_date"
                 + " and project_status in ('PENDING','IN_PROGRESS') order by project_id");
+        vo.setScanned(rows.size());
         if (rows.isEmpty()) {
-            return 0;
+            return vo;
         }
         List<Long> ids = rows.stream().map(r -> ((Number) r.get("project_id")).longValue()).toList();
         int n = jdbcTemplate.update(
             "update ts_project set project_status = 'DELAYED', update_time = now() where del_flag = '0' and plan_end_date < current_date"
                 + " and project_status in ('PENDING','IN_PROGRESS') and project_id = any(?)", (Object) ids.toArray(new Long[0]));
+        vo.setMarked(n);
         // 幂等：仅对本次真正翻转为 DELAYED 的项目发一次提醒；第二次触发时上面查询为空，不会重复发消息
+        int notified = 0;
         for (Map<String, Object> r : rows) {
+            vo.getMarkedProjectNos().add(String.valueOf(r.get("project_no")));
             Object owner = r.get("owner_user_id");
             if (owner == null) {
                 continue;
@@ -539,8 +557,10 @@ public class TsProjectServiceImpl implements ITsProjectService {
             messageService.sendToUsers(MsgTypeEnum.TASK_REMIND.getCode(), null,
                 "项目「" + r.get("project_name") + "」已超期", "项目编号 " + r.get("project_no") + " 计划结束日期已过，状态置为“延期”，请及时处理",
                 BIZ, pid, ROUTE_PROJECT + "?projectId=" + pid, List.of(((Number) owner).longValue()));
+            notified++;
         }
-        return n;
+        vo.setNotified(notified);
+        return vo;
     }
 
     // ================================================================== private · 查询

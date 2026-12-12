@@ -27,6 +27,7 @@
     <el-card shadow="never" class="query-card mb-4">
       <div class="quick-bar mb-3">
         <el-check-tag v-for="q in QUICKS" :key="q.value" :checked="query.quick === q.value" class="mr-2" @change="toggleQuick(q.value)">{{ q.label }}</el-check-tag>
+        <el-tag v-for="t in drillTags" :key="t" closable size="small" type="info" class="mr-2 drill-tag" @close="clearDrill(t)">{{ t }}</el-tag>
         <span class="ml-auto text-sm text-gray-500">进行中加权金额合计：<b class="text-base">{{ fmtAmount(weightedSum) }}</b> 元</span>
       </div>
       <el-form :model="query" inline label-width="70px" @submit.prevent="refresh">
@@ -531,8 +532,31 @@ const doLose = async () => {
   } finally { lose.saving = false; }
 };
 
+/** 消费 W7 P13 业绩分析下钻参数（industryCodes / stageList 逗号分隔；ownerUserId / region 单值）——参数名以 W7 为准，勿改 */
+const applyDrillQuery = () => {
+  const q = route.query;
+  const splitCsv = (v: unknown) => String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (q.industryCodes) query.industryCodes = splitCsv(q.industryCodes);
+  if (q.stageList) query.stageList = splitCsv(q.stageList);
+  if (q.ownerUserId) query.ownerUserId = String(q.ownerUserId);
+  if (q.region) query.region = String(q.region);
+  if (q.stage && !q.stageList) query.stageList = splitCsv(q.stage); // 兼容工作台 ?stage=WON
+};
+const drillTags = computed(() => {
+  const tags: string[] = [];
+  if (query.ownerUserId) tags.push(`负责人 #${query.ownerUserId}`);
+  if (query.region) tags.push(`区域 ${query.region}`);
+  return tags;
+});
+const clearDrill = (tag: string) => {
+  if (tag.startsWith('负责人')) query.ownerUserId = undefined;
+  if (tag.startsWith('区域')) query.region = undefined;
+  refresh();
+};
+
 onMounted(async () => {
   if (route.query.view === 'board') view.value = 'board';
+  applyDrillQuery();
   await load();
   if (route.query.opportunityId) openDetail(String(route.query.opportunityId));
 });
