@@ -17,8 +17,17 @@ runs:
           -e POSTGRES_DB=trustspace -e POSTGRES_USER=trustspace -e POSTGRES_PASSWORD=trustspace123 \
           postgres:16-alpine
         docker run -d --name ts-redis -p 6379:6379 redis:7-alpine redis-server --requirepass trustspace123
-        for i in $(seq 1 30); do docker exec ts-pg pg_isready -U trustspace -q && break; sleep 2; done
-        docker exec ts-pg pg_isready -U trustspace
+        # PG 镜像初始化会先起临时实例再重启：要求连续 3 次 pg_isready 成功且 TCP 真查询通过，避免撞上重启窗口（2026-12-12 main 99ac0f5 抖动）
+        ok=0
+        for i in $(seq 1 60); do
+          if docker exec ts-pg pg_isready -h 127.0.0.1 -U trustspace -q && docker exec ts-pg psql -h 127.0.0.1 -U trustspace -d trustspace -tAc 'select 1' >/dev/null 2>&1; then
+            ok=$((ok+1)); [ "$ok" -ge 3 ] && break
+          else
+            ok=0
+          fi
+          sleep 2
+        done
+        docker exec ts-pg pg_isready -h 127.0.0.1 -U trustspace
         docker exec ts-redis redis-cli -a trustspace123 --no-auth-warning ping
 
     - name: Install tools (psql / redis-cli / python deps)
