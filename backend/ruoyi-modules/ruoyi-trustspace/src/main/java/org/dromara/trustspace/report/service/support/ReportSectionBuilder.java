@@ -3,25 +3,28 @@ package org.dromara.trustspace.report.service.support;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.json.utils.JsonUtils;
-import org.dromara.trustspace.common.enums.IndustryEnum;
-import org.dromara.trustspace.phase1.dto.P1OrderStatDTO;
-import org.dromara.trustspace.phase1.gateway.Phase1OrderGateway;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.dromara.trustspace.stat.domain.bo.TsStatQueryBo;
+import org.dromara.trustspace.stat.domain.vo.TsStatMetricVo;
+import org.dromara.trustspace.stat.domain.vo.TsStatOverviewVo;
+import org.dromara.trustspace.stat.domain.vo.TsStatTopItemVo;
+import org.dromara.trustspace.stat.domain.vo.TsStatTopicVo;
+import org.dromara.trustspace.stat.domain.vo.TsStatTrendPointVo;
+import org.dromara.trustspace.stat.service.ITsStatService;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
- * 报告章节构建器：按章节编码只读聚合 ts_stat_daily / ts_stat_dim_daily / W4 需求 / W3 伙伴 / W1 在架；一期订单经 Phase1OrderGateway
+ * 报告章节构建器：全部指标取自 W6 经营分析服务 {@link ITsStatService}（overview / trend / top / topic），与 P21–P23 页面同口径
  * <p>
- * 说明：W6（stat 包）合入后可切换为其 Service；SQL 遵守 08-金仓兼容清单（无 FILTER / 无 ::cast / 无 ILIKE）。
- * 版本：v2.0.0-m1  创建：AI研发(W7)  日期：2026-12-12
+ * 说明：ITsStatService 按登录态收敛空间范围，调用方（ReportGenerator）需在任务创建人的 Sa-Token 上下文中调用；
+ * 一期订单数据由 W6 经 Phase1OrderGateway 写入 ts_stat_daily，本类不直接触碰一期表。
+ * 版本：v2.0.0-m2  创建：AI研发(W7)  日期：2026-12-12
  *
  * @author AI研发
  */
@@ -31,18 +34,16 @@ public class ReportSectionBuilder {
 
     private static final DecimalFormat AMT = new DecimalFormat("#,##0");
 
-    private final JdbcTemplate jdbc;
-    private final Phase1OrderGateway orderGateway;
+    private final ITsStatService statService;
 
     /** 章节构建上下文 */
     @Data
     public static class Ctx {
+        /** null = 全部空间（W6 以 0 表示） */
         private Long spaceId;
         private String scopeName;
         private LocalDate start;
         private LocalDate end;
-        private LocalDate prevStart;
-        private LocalDate prevEnd;
         /** 跨章节共享指标（供「运营建议」使用） */
         private Map<String, Object> shared = new LinkedHashMap<>();
 
@@ -52,10 +53,11 @@ public class ReportSectionBuilder {
             c.scopeName = scopeName;
             c.start = start;
             c.end = end;
-            long days = ChronoUnit.DAYS.between(start, end) + 1;
-            c.prevEnd = start.minusDays(1);
-            c.prevStart = c.prevEnd.minusDays(days - 1);
             return c;
+        }
+
+        long days() {
+            return ChronoUnit.DAYS.between(start, end) + 1;
         }
     }
 
@@ -78,157 +80,176 @@ public class ReportSectionBuilder {
 
     // ------------------------------------------------------------------ 章节
 
+    /** 经营概览：W6 overview 七项指标 + 环比 */
     private Built summary(Ctx c) {
-        P1OrderStatDTO cur = orderGateway.sumStat(c.spaceId, c.start, c.end);
-        P1OrderStatDTO prev = orderGateway.sumStat(c.spaceId, c.prevStart, c.prevEnd);
-        long demands = count("select count(1) from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?" + sp(c, " and space_id = ?"), args(c, ts(c.start), ts(c.end.plusDays(1))));
-        long demandsP = count("select count(1) from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?" + sp(c, " and space_id = ?"), args(c, ts(c.prevStart), ts(c.prevEnd.plusDays(1))));
-        long partners = count("select count(1) from ts_partner where del_flag = '0' and coop_status = 'ACTIVE'" + sp(c, " and space_id = ?"), args(c));
-        long newPartners = count("select count(1) from ts_partner where del_flag = '0' and create_time >= ? and create_time < ?" + sp(c, " and space_id = ?"), args(c, ts(c.start), ts(c.end.plusDays(1))));
-        long products = count("select count(1) from ts_shelf_item where obj_type = 'PRODUCT' and shelf_status = 'ON'" + sp(c, " and space_id = ?"), args(c));
-        long resources = count("select count(1) from ts_shelf_item where obj_type = 'RESOURCE' and shelf_status = 'ON'" + sp(c, " and space_id = ?"), args(c));
-        long visits = count("select coalesce(sum(visit_count),0) from ts_stat_daily where stat_date >= ? and stat_date <= ?" + sp(c, " and space_id = ?"), args(c, c.start, c.end));
+        TsStatOverviewVo ov = statService.overview(query(c));
+        Map<String, TsStatMetricVo> mm = new LinkedHashMap<>();
+        ov.getMetrics().forEach(m -> mm.put(m.getKey(), m));
+        TsStatMetricVo oc = mm.get("orderCount");
+        TsStatMetricVo oa = mm.get("orderAmount");
+        TsStatMetricVo nd = mm.get("newDemands");
+        TsStatMetricVo np = mm.get("newPartners");
+        TsStatMetricVo ns = mm.get("newSolutions");
+        TsStatMetricVo au = mm.get("activeUsers");
+        TsStatMetricVo vc = mm.get("visitCount");
 
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("orderCount", cur.getOrderCount());
-        m.put("orderAmount", cur.getOrderAmount());
-        m.put("orderCountPrev", prev.getOrderCount());
-        m.put("orderAmountPrev", prev.getOrderAmount());
-        m.put("orderAmountRatio", ratio(cur.getOrderAmount(), prev.getOrderAmount()));
-        m.put("newDemands", demands);
-        m.put("newDemandsPrev", demandsP);
-        m.put("activePartners", partners);
-        m.put("newPartners", newPartners);
-        m.put("shelfProducts", products);
-        m.put("shelfResources", resources);
-        m.put("visitCount", visits);
+        for (TsStatMetricVo v : ov.getMetrics()) {
+            m.put(v.getKey(), v.getValue());
+            m.put(v.getKey() + "Prev", v.getPrevValue());
+            m.put(v.getKey() + "Ratio", v.getRatio());
+        }
+        m.put("lastStatDate", ov.getLastStatDate());
         c.shared.putAll(m);
 
         StringBuilder h = new StringBuilder();
         h.append("<h3>经营概览</h3>");
-        h.append("<p>").append(c.scopeName).append("在 ").append(c.start).append(" 至 ").append(c.end).append(" 期间，累计成交 <b>")
-            .append(cur.getOrderCount()).append("</b> 单、交易额 <b>").append(AMT.format(cur.getOrderAmount())).append("</b> 元，")
-            .append(trendText(cur.getOrderAmount(), prev.getOrderAmount(), "交易额")).append("；新增需求 <b>").append(demands).append("</b> 条，")
-            .append(trendText(BigDecimal.valueOf(demands), BigDecimal.valueOf(demandsP), "需求量")).append("；活跃伙伴 <b>").append(partners)
-            .append("</b> 家（期内新增 ").append(newPartners).append(" 家）；在架产品 ").append(products).append(" 个、在架资源 ").append(resources)
-            .append(" 个；门户访问量 ").append(visits).append(" 次。</p>");
-        h.append(table(List.of("指标", "本期", "上期", "环比"), List.of(
-            List.of("订单数", String.valueOf(cur.getOrderCount()), String.valueOf(prev.getOrderCount()), pct(ratio(BigDecimal.valueOf(cur.getOrderCount()), BigDecimal.valueOf(prev.getOrderCount())))),
-            List.of("交易额（元）", AMT.format(cur.getOrderAmount()), AMT.format(prev.getOrderAmount()), pct(ratio(cur.getOrderAmount(), prev.getOrderAmount()))),
-            List.of("新增需求", String.valueOf(demands), String.valueOf(demandsP), pct(ratio(BigDecimal.valueOf(demands), BigDecimal.valueOf(demandsP))))
-        )));
+        h.append("<p>").append(esc(c.scopeName)).append("在 ").append(c.start).append(" 至 ").append(c.end).append(" 期间，累计成交 <b>")
+            .append(num(oc)).append("</b> 单、交易额 <b>").append(amt(oa)).append("</b> 元，").append(trendText(oa, "交易额"))
+            .append("；新增需求 <b>").append(num(nd)).append("</b> 条，").append(trendText(nd, "需求量"))
+            .append("；新增伙伴 <b>").append(num(np)).append("</b> 家、新增解决方案 ").append(num(ns)).append(" 个；活跃用户 ").append(num(au))
+            .append(" 人，门户访问量 ").append(num(vc)).append(" 次。")
+            .append(ov.getLastStatDate() == null ? "" : "（日汇总截至 " + ov.getLastStatDate() + "）").append("</p>");
+        List<List<String>> rows = new ArrayList<>();
+        for (TsStatMetricVo v : ov.getMetrics()) {
+            boolean money = "AMOUNT".equals(v.getUnit());
+            rows.add(List.of(v.getLabel(), money ? amt(v) : num(v), money ? AMT.format(nz(v.getPrevValue())) : String.valueOf(nz(v.getPrevValue()).longValue()), pct(v.getRatio())));
+        }
+        h.append(table(List.of("指标", "本期", "上期", "环比"), rows));
         return new Built("summary", "经营概览", h.toString(), null, JsonUtils.toJsonString(m));
     }
 
+    /** 交易分析：W6 trend（粒度按周期长度） */
     private Built trade(Ctx c) {
-        List<P1OrderStatDTO> daily = orderGateway.dailyStat(c.spaceId, c.start, c.end);
-        Map<String, BigDecimal> amt = new LinkedHashMap<>();
-        Map<String, Long> cnt = new LinkedHashMap<>();
-        boolean byMonth = ChronoUnit.DAYS.between(c.start, c.end) > 62;
-        boolean byWeek = !byMonth && ChronoUnit.DAYS.between(c.start, c.end) > 14;
-        Map<LocalDate, P1OrderStatDTO> idx = new HashMap<>();
-        daily.forEach(d -> idx.put(d.getStatDate(), d));
-        for (LocalDate d = c.start; !d.isAfter(c.end); d = d.plusDays(1)) {
-            String key = byMonth ? d.toString().substring(0, 7) : byWeek ? "W" + ((ChronoUnit.DAYS.between(c.start, d) / 7) + 1) : d.toString().substring(5);
-            P1OrderStatDTO s = idx.get(d);
-            amt.merge(key, s == null ? BigDecimal.ZERO : s.getOrderAmount(), BigDecimal::add);
-            cnt.merge(key, s == null ? 0L : s.getOrderCount(), Long::sum);
+        TsStatQueryBo bo = query(c);
+        long days = c.days();
+        bo.setGranularity(days <= 31 ? "DAY" : days <= 120 ? "WEEK" : "MONTH");
+        List<TsStatTrendPointVo> pts = statService.trend(bo);
+        List<String> x = new ArrayList<>();
+        List<BigDecimal> amt = new ArrayList<>();
+        List<Long> cnt = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        long totalCnt = 0;
+        String peak = "-";
+        BigDecimal peakV = null;
+        for (TsStatTrendPointVo p : pts) {
+            String label = "DAY".equals(bo.getGranularity()) && p.getLabel() != null && p.getLabel().length() == 10 ? p.getLabel().substring(5) : p.getLabel();
+            x.add(label);
+            BigDecimal a = nz(p.getOrderAmount());
+            amt.add(a);
+            cnt.add(nz(p.getOrderCount()));
+            total = total.add(a);
+            totalCnt += nz(p.getOrderCount());
+            if (peakV == null || a.compareTo(peakV) > 0) {
+                peakV = a;
+                peak = p.getLabel();
+            }
         }
-        BigDecimal total = amt.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        long totalCnt = cnt.values().stream().mapToLong(Long::longValue).sum();
-        String peak = amt.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("-");
         Map<String, Object> chart = new LinkedHashMap<>();
         chart.put("type", "line");
-        chart.put("x", new ArrayList<>(amt.keySet()));
-        chart.put("series", List.of(Map.of("name", "交易额", "data", new ArrayList<>(amt.values())), Map.of("name", "订单数", "data", new ArrayList<>(cnt.values()))));
+        chart.put("x", x);
+        chart.put("series", List.of(Map.of("name", "交易额", "data", amt), Map.of("name", "订单数", "data", cnt)));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("orderAmount", total);
         m.put("orderCount", totalCnt);
         m.put("peak", peak);
+        m.put("granularity", bo.getGranularity());
         m.put("avgAmount", totalCnt == 0 ? BigDecimal.ZERO : total.divide(BigDecimal.valueOf(totalCnt), 2, RoundingMode.HALF_UP));
-        String h = "<h3>交易分析</h3><p>本期一期交易订单 <b>" + totalCnt + "</b> 单、交易额 <b>" + AMT.format(total) + "</b> 元，客单价 "
-            + AMT.format(m.get("avgAmount")) + " 元；交易峰值出现在 <b>" + peak + "</b>。</p>"
-            + table(List.of("周期", "交易额（元）", "订单数"), amt.keySet().stream().map(k -> List.of(k, AMT.format(amt.get(k)), String.valueOf(cnt.get(k)))).toList());
+        List<List<String>> rows = new ArrayList<>();
+        for (int i = 0; i < x.size(); i++) {
+            rows.add(List.of(x.get(i), AMT.format(amt.get(i)), String.valueOf(cnt.get(i))));
+        }
+        String h = "<h3>交易分析</h3><p>本期交易订单 <b>" + totalCnt + "</b> 单、交易额 <b>" + AMT.format(total) + "</b> 元，客单价 "
+            + AMT.format(m.get("avgAmount")) + " 元；" + (totalCnt == 0 ? "期内无成交。" : "交易峰值出现在 <b>" + esc(peak) + "</b>。") + "</p>"
+            + table(List.of("周期", "交易额（元）", "订单数"), rows);
         return new Built("trade", "交易分析", h, JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
     }
 
+    /** 需求分析：W6 topic DEMAND × TYPE（饼图）/ × INDUSTRY（表格） */
     private Built demand(Ctx c) {
-        List<Map<String, Object>> byType = jdbc.queryForList("select demand_type as k, count(1) as v from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?"
-            + sp(c, " and space_id = ?") + " group by demand_type order by v desc", args(c, ts(c.start), ts(c.end.plusDays(1))));
-        List<Map<String, Object>> byInd = jdbc.queryForList("select industry_code as k, count(1) as v, coalesce(sum(expected_value),0) as amt from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?"
-            + sp(c, " and space_id = ?") + " group by industry_code order by v desc", args(c, ts(c.start), ts(c.end.plusDays(1))));
-        long unclaimed = count("select count(1) from ts_demand where del_flag = '0' and demand_status = 'UNCLAIMED'" + sp(c, " and space_id = ?"), args(c));
-        long total = byType.stream().mapToLong(r -> ((Number) r.get("v")).longValue()).sum();
-        Map<String, String> typeLabel = Map.of("PURCHASE", "数据采购", "PROCESS", "数据加工", "CONSULT", "方案咨询", "INTEGRATE", "系统集成", "OTHER", "其他");
-        String hotInd = byInd.isEmpty() ? "-" : IndustryEnum.labelOf((String) byInd.get(0).get("k"));
+        TsStatTopicVo byType = statService.topic(topic(c, "DEMAND", "TYPE", 20));
+        TsStatTopicVo byInd = statService.topic(topic(c, "DEMAND", "INDUSTRY", 20));
+        long total = nz(byType.getTotalCount());
+        String hotInd = byInd.getRows().isEmpty() ? "-" : byInd.getRows().get(0).getObjName();
+        String hotType = byType.getRows().isEmpty() ? "-" : byType.getRows().get(0).getObjName();
         c.shared.put("hotIndustry", hotInd);
-        c.shared.put("unclaimedDemands", unclaimed);
+        c.shared.put("hotType", hotType);
         Map<String, Object> chart = new LinkedHashMap<>();
         chart.put("type", "pie");
-        chart.put("data", byType.stream().map(r -> Map.of("name", typeLabel.getOrDefault((String) r.get("k"), (String) r.get("k")), "value", r.get("v"))).toList());
+        chart.put("data", byType.getRows().stream().map(r -> Map.of("name", label(r), "value", nz(r.getDemandCount()))).toList());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("newDemands", total);
-        m.put("unclaimed", unclaimed);
         m.put("hotIndustry", hotInd);
-        String h = "<h3>需求分析</h3><p>本期新增需求 <b>" + total + "</b> 条，热门领域为 <b>" + hotInd + "</b>；当前待认领需求 " + unclaimed + " 条。</p>"
-            + table(List.of("行业", "需求数", "预期价值合计（元）"), byInd.stream().map(r -> List.of(IndustryEnum.labelOf((String) r.get("k")), String.valueOf(r.get("v")), AMT.format(r.get("amt")))).toList());
+        m.put("hotType", hotType);
+        m.put("industryCount", byInd.getRows().size());
+        String h = "<h3>需求分析</h3><p>本期新增需求 <b>" + total + "</b> 条，覆盖 " + byInd.getRows().size() + " 个行业，热门领域为 <b>" + esc(hotInd)
+            + "</b>，主要类型为 <b>" + esc(hotType) + "</b>。</p>"
+            + table(List.of("行业", "需求数", "占比"), byInd.getRows().stream().map(r -> List.of(label(r), String.valueOf(nz(r.getDemandCount())), pctPlain(r.getPercent()))).toList());
         return new Built("demand", "需求分析", h, JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
     }
 
+    /** 生态伙伴：W6 topic PARTNER × TYPE（新增入驻构成）+ top PARTNER（交易贡献） */
     private Built partner(Ctx c) {
-        long total = count("select count(1) from ts_partner where del_flag = '0'" + sp(c, " and space_id = ?"), args(c));
-        long active = count("select count(1) from ts_partner where del_flag = '0' and coop_status = 'ACTIVE'" + sp(c, " and space_id = ?"), args(c));
-        long added = count("select count(1) from ts_partner where del_flag = '0' and create_time >= ? and create_time < ?" + sp(c, " and space_id = ?"), args(c, ts(c.start), ts(c.end.plusDays(1))));
-        List<Map<String, Object>> top = jdbc.queryForList("select dim_name as k, sum(order_amount) as amt, sum(order_count) as cnt from ts_stat_dim_daily where dim_type = 'PARTNER' and stat_date >= ? and stat_date <= ?"
-            + sp(c, " and space_id = ?") + " group by dim_name order by amt desc", args(c, c.start, c.end));
-        if (top.size() > 5) {
-            top = top.subList(0, 5);
-        }
+        TsStatTopicVo added = statService.topic(topic(c, "PARTNER", "TYPE", 20));
+        TsStatQueryBo tb = query(c);
+        tb.setType("PARTNER");
+        tb.setLimit(5);
+        List<TsStatTopItemVo> top = statService.top(tb);
+        long addedCnt = nz(added.getTotalCount());
         Map<String, Object> chart = new LinkedHashMap<>();
         chart.put("type", "bar");
-        chart.put("x", top.stream().map(r -> r.get("k")).toList());
-        chart.put("series", List.of(Map.of("name", "交易额", "data", top.stream().map(r -> r.get("amt")).toList())));
+        chart.put("x", top.stream().map(TsStatTopItemVo::getObjName).toList());
+        chart.put("series", List.of(Map.of("name", "交易额", "data", top.stream().map(r -> nz(r.getOrderAmount())).toList())));
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("partnerTotal", total);
-        m.put("partnerActive", active);
-        m.put("partnerAdded", added);
-        c.shared.put("partnerAdded", added);
-        String h = "<h3>生态伙伴</h3><p>截至期末入驻伙伴 <b>" + total + "</b> 家，其中合作中 " + active + " 家；本期新增入驻 <b>" + added + "</b> 家。"
-            + (top.isEmpty() ? "" : "交易贡献最高的伙伴为 <b>" + top.get(0).get("k") + "</b>。") + "</p>"
-            + table(List.of("伙伴", "交易额（元）", "订单数"), top.stream().map(r -> List.of(String.valueOf(r.get("k")), AMT.format(r.get("amt")), String.valueOf(r.get("cnt")))).toList());
-        return new Built("partner", "生态伙伴", h, JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
+        m.put("partnerAdded", addedCnt);
+        m.put("topPartner", top.isEmpty() ? null : top.get(0).getObjName());
+        c.shared.put("partnerAdded", addedCnt);
+        StringBuilder h = new StringBuilder("<h3>生态伙伴</h3><p>本期新增入驻伙伴 <b>").append(addedCnt).append("</b> 家");
+        if (!added.getRows().isEmpty()) {
+            h.append("（");
+            for (int i = 0; i < added.getRows().size(); i++) {
+                TsStatTopItemVo r = added.getRows().get(i);
+                h.append(i > 0 ? "、" : "").append(esc(label(r))).append(" ").append(nz(r.getPartnerCount())).append(" 家");
+            }
+            h.append("）");
+        }
+        h.append("；").append(top.isEmpty() ? "期内伙伴暂无交易贡献。" : "交易贡献最高的伙伴为 <b>" + esc(top.get(0).getObjName()) + "</b>。").append("</p>");
+        h.append(table(List.of("排名", "伙伴", "交易额（元）", "订单数", "占比"), top.stream().map(r -> List.of(String.valueOf(r.getRank()), r.getObjName(), AMT.format(nz(r.getOrderAmount())), String.valueOf(nz(r.getOrderCount())), pctPlain(r.getPercent()))).toList()));
+        return new Built("partner", "生态伙伴", h.toString(), JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
     }
 
+    /** 产品热度：W6 top PRODUCT（Top10） */
     private Built product(Ctx c) {
-        List<Map<String, Object>> top = jdbc.queryForList("select dim_name as k, sum(order_amount) as amt, sum(order_count) as cnt from ts_stat_dim_daily where dim_type = 'PRODUCT' and stat_date >= ? and stat_date <= ?"
-            + sp(c, " and space_id = ?") + " group by dim_name order by amt desc", args(c, c.start, c.end));
-        if (top.size() > 10) {
-            top = top.subList(0, 10);
-        }
+        TsStatQueryBo tb = query(c);
+        tb.setType("PRODUCT");
+        tb.setLimit(10);
+        List<TsStatTopItemVo> top = statService.top(tb);
         Map<String, Object> chart = new LinkedHashMap<>();
         chart.put("type", "bar");
-        chart.put("x", top.stream().map(r -> r.get("k")).toList());
-        chart.put("series", List.of(Map.of("name", "交易额", "data", top.stream().map(r -> r.get("amt")).toList())));
+        chart.put("x", top.stream().map(TsStatTopItemVo::getObjName).toList());
+        chart.put("series", List.of(Map.of("name", "交易额", "data", top.stream().map(r -> nz(r.getOrderAmount())).toList())));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("topCount", top.size());
-        m.put("topProduct", top.isEmpty() ? null : top.get(0).get("k"));
+        m.put("topProduct", top.isEmpty() ? null : top.get(0).getObjName());
+        m.put("top3Share", top.stream().limit(3).map(TsStatTopItemVo::getPercent).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
         c.shared.put("topProduct", m.get("topProduct"));
-        String h = "<h3>产品热度</h3><p>本期交易额 Top" + top.size() + " 产品如下" + (top.isEmpty() ? "（期内无成交）" : "，榜首为 <b>" + top.get(0).get("k") + "</b>") + "。</p>"
-            + table(List.of("排名", "产品", "交易额（元）", "订单数"), rank(top));
+        String h = "<h3>产品热度</h3><p>本期交易额 Top" + top.size() + " 产品如下" + (top.isEmpty() ? "（期内无成交）" : "，榜首为 <b>" + esc(top.get(0).getObjName()) + "</b>，前三名合计占比 " + m.get("top3Share") + "%") + "。</p>"
+            + table(List.of("排名", "产品", "所属空间", "交易额（元）", "订单数", "占比"), top.stream().map(r -> List.of(String.valueOf(r.getRank()), r.getObjName(), nvl(r.getSpaceName()), AMT.format(nz(r.getOrderAmount())), String.valueOf(nz(r.getOrderCount())), pctPlain(r.getPercent()))).toList());
         return new Built("product", "产品热度", h, JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
     }
 
+    /** 区域分布：W6 topic TRADE × REGION */
     private Built region(Ctx c) {
-        List<Map<String, Object>> rows = jdbc.queryForList("select dim_name as k, sum(order_count) as cnt, sum(order_amount) as amt from ts_stat_dim_daily where dim_type = 'REGION' and stat_date >= ? and stat_date <= ?"
-            + sp(c, " and space_id = ?") + " group by dim_name order by cnt desc", args(c, c.start, c.end));
+        TsStatTopicVo t = statService.topic(topic(c, "TRADE", "REGION", 30));
+        List<TsStatTopItemVo> rows = t.getRows();
         Map<String, Object> chart = new LinkedHashMap<>();
         chart.put("type", "pie");
-        chart.put("data", rows.stream().map(r -> Map.of("name", String.valueOf(r.get("k")), "value", r.get("cnt"))).toList());
+        chart.put("data", rows.stream().map(r -> Map.of("name", r.getObjName(), "value", nz(r.getOrderAmount()))).toList());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("regionCount", rows.size());
-        m.put("topRegion", rows.isEmpty() ? null : rows.get(0).get("k"));
-        String h = "<h3>区域分布</h3><p>本期订单覆盖 <b>" + rows.size() + "</b> 个地市" + (rows.isEmpty() ? "" : "，订单最多的为 <b>" + rows.get(0).get("k") + "</b>") + "。</p>"
-            + table(List.of("地市", "订单数", "交易额（元）"), rows.stream().map(r -> List.of(String.valueOf(r.get("k")), String.valueOf(r.get("cnt")), AMT.format(r.get("amt")))).toList());
+        m.put("topRegion", rows.isEmpty() ? null : rows.get(0).getObjName());
+        String h = "<h3>区域分布</h3><p>本期交易覆盖 <b>" + rows.size() + "</b> 个地市" + (rows.isEmpty() ? "" : "，交易额最高的为 <b>" + esc(rows.get(0).getObjName()) + "</b>（占比 " + pctPlain(rows.get(0).getPercent()) + "）") + "。</p>"
+            + table(List.of("地市", "交易额（元）", "订单数", "占比"), rows.stream().map(r -> List.of(r.getObjName(), AMT.format(nz(r.getOrderAmount())), String.valueOf(nz(r.getOrderCount())), pctPlain(r.getPercent()))).toList());
         return new Built("region", "区域分布", h, JsonUtils.toJsonString(chart), JsonUtils.toJsonString(m));
     }
 
@@ -244,12 +265,14 @@ public class ReportSectionBuilder {
             } else {
                 tips.add("交易额环比基本平稳（" + r + "%），建议持续关注新增需求的转化。");
             }
+        } else if (c.shared.containsKey("orderAmount")) {
+            tips.add("上期无可比交易数据，建议以本期为基线持续跟踪交易额与订单数。");
         }
-        Object unclaimed = c.shared.get("unclaimedDemands");
-        if (unclaimed instanceof Number n && n.longValue() > 0) {
-            tips.add("当前有 " + n + " 条需求待认领，建议客户经理一部 / 二部在 3 个工作日内完成认领与首次跟进。");
+        Object dr = c.shared.get("newDemandsRatio");
+        if (dr instanceof BigDecimal r && r.compareTo(BigDecimal.valueOf(15)) > 0) {
+            tips.add("新增需求环比增长 " + r + "%，建议客户经理一部 / 二部加快认领与首次跟进，避免需求积压。");
         }
-        if (c.shared.get("hotIndustry") != null) {
+        if (c.shared.get("hotIndustry") != null && !"-".equals(c.shared.get("hotIndustry"))) {
             tips.add("需求热门领域为「" + c.shared.get("hotIndustry") + "」，建议优先补充该领域在架产品与解决方案。");
         }
         Object added = c.shared.get("partnerAdded");
@@ -263,7 +286,7 @@ public class ReportSectionBuilder {
             tips.add("本期各项指标平稳，建议保持现有运营节奏并关注需求转化。");
         }
         StringBuilder h = new StringBuilder("<h3>运营建议</h3><ol>");
-        tips.forEach(t -> h.append("<li>").append(t).append("</li>"));
+        tips.forEach(t -> h.append("<li>").append(esc(t)).append("</li>"));
         h.append("</ol>");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("tipCount", tips.size());
@@ -272,42 +295,57 @@ public class ReportSectionBuilder {
 
     // ------------------------------------------------------------------ helpers
 
-    private String sp(Ctx c, String clause) {
-        return c.spaceId == null ? "" : clause;
+    private static TsStatQueryBo query(Ctx c) {
+        TsStatQueryBo bo = new TsStatQueryBo();
+        bo.setSpaceId(c.spaceId == null ? 0L : c.spaceId);
+        bo.setPeriod("CUSTOM");
+        bo.setStart(c.start);
+        bo.setEnd(c.end);
+        return bo;
     }
 
-    private Object[] args(Ctx c, Object... base) {
-        if (c.spaceId == null) {
-            return base;
-        }
-        Object[] out = Arrays.copyOf(base, base.length + 1);
-        out[base.length] = c.spaceId;
-        return out;
+    private static TsStatQueryBo topic(Ctx c, String topic, String dim, int limit) {
+        TsStatQueryBo bo = query(c);
+        bo.setTopic(topic);
+        bo.setDim(dim);
+        bo.setLimit(limit);
+        return bo;
     }
 
-    private static Timestamp ts(LocalDate d) {
-        return Timestamp.valueOf(d.atStartOfDay());
+    private static String label(TsStatTopItemVo r) {
+        return r.getObjName() == null || r.getObjName().isBlank() ? nvl(r.getObjId()) : r.getObjName();
     }
 
-    private long count(String sql, Object... args) {
-        Long v = jdbc.queryForObject(sql, Long.class, args);
+    private static String nvl(String s) {
+        return s == null ? "-" : s;
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static long nz(Long v) {
         return v == null ? 0L : v;
     }
 
-    /** 环比 %（上期为 0 → null） */
-    public static BigDecimal ratio(BigDecimal cur, BigDecimal prev) {
-        if (prev == null || prev.signum() == 0 || cur == null) {
-            return null;
-        }
-        return cur.subtract(prev).multiply(BigDecimal.valueOf(100)).divide(prev, 1, RoundingMode.HALF_UP);
+    private static String num(TsStatMetricVo v) {
+        return v == null ? "0" : String.valueOf(nz(v.getValue()).longValue());
+    }
+
+    private static String amt(TsStatMetricVo v) {
+        return v == null ? "0" : AMT.format(nz(v.getValue()));
     }
 
     private static String pct(BigDecimal r) {
         return r == null ? "-" : (r.signum() > 0 ? "+" : "") + r + "%";
     }
 
-    private static String trendText(BigDecimal cur, BigDecimal prev, String name) {
-        BigDecimal r = ratio(cur, prev);
+    private static String pctPlain(BigDecimal r) {
+        return r == null ? "-" : r + "%";
+    }
+
+    private static String trendText(TsStatMetricVo v, String name) {
+        BigDecimal r = v == null ? null : v.getRatio();
         if (r == null) {
             return name + "无上期可比数据";
         }
@@ -315,15 +353,6 @@ public class ReportSectionBuilder {
             return name + "环比持平";
         }
         return name + "环比" + (r.signum() > 0 ? "上升 " : "下降 ") + r.abs() + "%";
-    }
-
-    private static List<List<String>> rank(List<Map<String, Object>> rows) {
-        List<List<String>> out = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++) {
-            Map<String, Object> r = rows.get(i);
-            out.add(List.of(String.valueOf(i + 1), String.valueOf(r.get("k")), AMT.format(r.get("amt")), String.valueOf(r.get("cnt"))));
-        }
-        return out;
     }
 
     private static String table(List<String> heads, List<List<String>> rows) {

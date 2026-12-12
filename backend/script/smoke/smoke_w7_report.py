@@ -193,7 +193,11 @@ def main():
     # 部门负责人 ts_leader2 自建一个 7 章节任务（较慢）立即取消
     r = leader.post('/trustspace/report/task/create', {'templateCode': 'DAILY', 'periodValue': dt.date.today().isoformat(), 'spaceScope': 'ALL',
                                                        'sections': ALL_SECTIONS, 'reportTitle': f'{TAG} leader 日报'})
-    ok('ts_leader2（部门负责人）创建日报', r.get('code') == 200, r)
+    ok('ts_leader2 不能生成「全部空间」报告（与 W6 口径一致）', r.get('code') != 200 and '指定子空间' in r.get('msg', ''), r)
+    leader_space = sql("select min(space_id) from ts_space_member m join sys_user u on u.user_id=m.user_id where u.user_name='ts_leader2' and m.status='0'")
+    r = leader.post('/trustspace/report/task/create', {'templateCode': 'DAILY', 'periodValue': dt.date.today().isoformat(), 'spaceScope': 'SPACE', 'spaceId': int(leader_space),
+                                                       'sections': ALL_SECTIONS, 'reportTitle': f'{TAG} leader 日报'})
+    ok('ts_leader2（部门负责人）创建本空间日报', r.get('code') == 200, r)
     tid2 = r.get('data')
     r = mgr2.post(f'/trustspace/report/task/{tid2}/cancel')
     ok('ts_manager2 不能 cancel 部门负责人任务', r.get('code') != 200, r)
