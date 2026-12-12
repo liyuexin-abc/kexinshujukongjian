@@ -466,6 +466,52 @@ def main():
         sql(f"delete from ts_shelf_apply where apply_id={ap_}")
     sql(f"delete from ts_shelf_item where item_id={item_id}")
 
+    # ------------------------------------------------------------------ 8. P07 批量上架 + 导出对账（R4）
+    print('== 8. P07 批量上架（≥2 候选）→ P06 batchApprove → 全部 ON；导出 Excel 行数 = 列表 total、中文表头')
+    import io as _io
+    from openpyxl import load_workbook as _lwb
+    cand = opr.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=50, selectableOnly='true')
+    pc = [x for x in cand.get('rows') or [] if x.get('selectable')]
+    ok('8 FIN 可批量上架产品候选 ≥ 2', len(pc) >= 2, str(cand)[:200])
+    pick = [x['objId'] for x in pc[:2]]
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': pick, 'applyType': 'ON', 'shelfDesc': 'R4 批量上架'})
+    b_ids = r.get('data') or []
+    ok('8 批量提交 2 条产品上架（CP 前缀、AUDITING 在架）', r.get('code') == 200 and len(b_ids) == 2
+       and sql(f"select count(1) from ts_shelf_apply where apply_id in ({b_ids[0]},{b_ids[1]}) and apply_no like 'CP%' and audit_status='PENDING'") == '2'
+       and sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id in ({pick[0]},{pick[1]}) and shelf_status='AUDITING'") == '2', str(r)[:200])
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': pick, 'applyType': 'ON'})
+    ok('8 重复上架幂等拦截（已有待审 / 在架）', r.get('code') != 200 or not r.get('data'), str(r)[:200])
+    on_before = int(sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON'"))
+    r = admin.post('/trustspace/shelf/apply/batchApprove', {'applyIds': b_ids, 'remark': 'R4 批量通过'})
+    ok('8 P06 批量通过 2 条', r.get('code') == 200, str(r)[:200])
+    ok('8 全部 ON（在架 +2，申请 APPROVED，待办办结）',
+       int(sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON'")) == on_before + 2
+       and sql(f"select count(1) from ts_shelf_apply where apply_id in ({b_ids[0]},{b_ids[1]}) and audit_status='APPROVED'") == '2'
+       and sql(f"select count(1) from ts_todo where biz_type='SHELF_APPLY' and biz_id in ({b_ids[0]},{b_ids[1]}) and status='PENDING'") == '0')
+    # 导出对账：在架清单（PRODUCT）行数 = 列表 total；审批清单（PENDING）行数 = 列表 total；表头中文齐全
+    lst = admin.get('/trustspace/shelf/item/list', pageNum=1, pageSize=1, objType='PRODUCT')
+    rr = admin.s.post(admin.base + '/trustspace/shelf/item/export', headers=admin._h(), params={'objType': 'PRODUCT'})
+    ws = _lwb(_io.BytesIO(rr.content), read_only=True).active
+    rows_x = list(ws.iter_rows(values_only=True))
+    header = [str(c) for c in rows_x[0]] if rows_x else []
+    ok('8 在架清单导出：xlsx 200，行数 = 列表 total', rr.status_code == 200 and len(rows_x) - 1 == lst.get('total'), f'{len(rows_x) - 1} vs {lst.get("total")}')
+    ok('8 在架清单表头中文齐全（对象类型/对象名称/提供方主体/在架状态/上架时间/上架人）', {'对象类型', '对象名称', '提供方主体', '在架状态', '上架时间', '上架人'} <= set(header), header)
+    ok('8 在架清单字典列转中文（在架 / 下架 …）', any(str(x[header.index('在架状态')]) in ('在架', '下架', '审批中', '已过期') for x in rows_x[1:2]), str(rows_x[1:2])[:200])
+    lst = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=1, auditStatusList='APPROVED', objType='PRODUCT')
+    rr = admin.s.post(admin.base + '/trustspace/shelf/apply/export', headers=admin._h(), params={'auditStatusList': 'APPROVED', 'objType': 'PRODUCT'})
+    ws = _lwb(_io.BytesIO(rr.content), read_only=True).active
+    rows_x = list(ws.iter_rows(values_only=True))
+    header = [str(c) for c in rows_x[0]] if rows_x else []
+    ok('8 审批清单导出：行数 = 列表 total（导出即当前视图）', rr.status_code == 200 and len(rows_x) - 1 == lst.get('total'), f'{len(rows_x) - 1} vs {lst.get("total")}')
+    ok('8 审批清单表头中文齐全（申请单号/对象名称/申请类型/审批状态/审批人/审批意见/申请时间）', {'申请单号', '对象名称', '申请类型', '审批状态', '审批人', '审批意见', '申请时间'} <= set(header), header)
+    ok('8 卖方无导出权限', seller.s.post(seller.base + '/trustspace/shelf/item/export', headers=seller._h(), params={'objType': 'PRODUCT'}).headers.get('Content-Type', '').startswith('application/json'))
+    # 清理
+    for ap_ in b_ids:
+        sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_shelf_apply where apply_id={ap_}")
+    sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id in ({pick[0]},{pick[1]}) and last_apply_id in ({b_ids[0]},{b_ids[1]})")
+
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)
 
