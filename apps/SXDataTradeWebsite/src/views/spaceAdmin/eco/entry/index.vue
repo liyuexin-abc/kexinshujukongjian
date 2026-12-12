@@ -145,10 +145,10 @@
           <el-table-column label="证书编号" width="140"><template #default="{ row }"><el-input v-model="row.certNo" size="small" maxlength="60" /></template></el-table-column>
           <el-table-column label="发证机构" width="150"><template #default="{ row }"><el-input v-model="row.issuer" size="small" maxlength="100" /></template></el-table-column>
           <el-table-column label="有效期止" width="150"><template #default="{ row }"><el-date-picker v-model="row.validUntil" type="date" value-format="YYYY-MM-DD" size="small" style="width: 100%" /></template></el-table-column>
-          <el-table-column label="文件" width="110">
-            <template #default="{ row }">
-              <el-tag v-if="row.ossId" size="small" type="success">已上传</el-tag>
-              <span v-else class="text-gray-400">未上传</span>
+          <el-table-column label="关联文件" width="150">
+            <template #default="{ $index }">
+              <el-tooltip v-if="qualFileName($index)" :content="qualFileName($index)"><el-tag size="small" type="success" class="file-tag">{{ qualFileName($index) }}</el-tag></el-tooltip>
+              <span v-else class="text-gray-400">第 {{ $index + 1 }} 个上传文件</span>
             </template>
           </el-table-column>
           <el-table-column label="" width="60" align="center">
@@ -277,6 +277,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { useUserStore } from '@/store/modules/user';
+import { listByIds } from '@/api/system/oss';
 import type { FormInstance, FormRules } from 'element-plus';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -333,8 +334,8 @@ const emptyForm = (): TsPartnerApplyBo => ({
   subjectName: '', creditCode: '', subjectType: '', applyRole: '', industryCodes: '', legalPerson: '', contactName: '', contactPhone: '', contactEmail: '',
   joinChannel: 'INVEST', qualifications: [emptyQual()], attachmentOssIds: []
 });
-const form = reactive<{ visible: boolean; saving: boolean; data: TsPartnerApplyBo; industries: string[]; attachments: string }>({
-  visible: false, saving: false, data: emptyForm(), industries: [], attachments: ''
+const form = reactive<{ visible: boolean; saving: boolean; data: TsPartnerApplyBo; industries: string[]; attachments: string; savedFiles: Record<string, string> }>({
+  visible: false, saving: false, data: emptyForm(), industries: [], attachments: '', savedFiles: {}
 });
 const rules: FormRules = {
   subjectName: [{ required: true, message: '请输入主体名称', trigger: 'blur' }, { max: 100, message: '不超过 100 字', trigger: 'blur' }],
@@ -350,12 +351,26 @@ const rules: FormRules = {
   recommenderId: [{ validator: (_r, v, cb) => (form.data.joinChannel === 'REFERRAL' && !v ? cb(new Error('请选择推荐伙伴')) : cb()), trigger: 'change' }]
 };
 const addQual = () => form.data.qualifications.push({ qualType: 'CERT', qualName: '', certNo: '', issuer: '' });
+/** 第 i 个资质行关联到的文件名：按上传顺序取第 i 个 ossId（文件名经 listByIds 解析缓存到 savedFiles） */
+const uploadedIds = computed(() => (form.attachments ? form.attachments.split(',').filter(Boolean) : []));
+const qualFileName = (i: number): string => {
+  const id = uploadedIds.value[i] ?? form.data.qualifications[i]?.ossId;
+  return id ? form.savedFiles[String(id)] || `文件#${id}` : '';
+};
+watch(uploadedIds, async (ids) => {
+  const missing = ids.filter((id) => !form.savedFiles[id]);
+  if (!missing.length) return;
+  const res = await listByIds(missing.join(','));
+  (res.data || []).forEach((o) => (form.savedFiles[String(o.ossId)] = o.originalName));
+});
 const openForm = async (row?: TsPartnerApplyVo) => {
   form.data = emptyForm();
   form.industries = [];
   form.attachments = '';
+  form.savedFiles = {};
   if (row) {
     const d = (await getPartnerApply(row.applyId)).data;
+    (d.qualifications || []).forEach((q) => q.ossId && (form.savedFiles[String(q.ossId)] = q.fileName || ''));
     form.data = {
       ...d,
       qualifications: (d.qualifications || []).map((q) => ({ qualId: q.qualId, qualType: q.qualType, qualName: q.qualName, certNo: q.certNo, issuer: q.issuer, validFrom: q.validFrom, validUntil: q.validUntil, ossId: q.ossId })),
@@ -477,4 +492,5 @@ onMounted(() => {
 .font-600 { font-weight: 600; }
 .text-12px { font-size: 12px; }
 .audit-form { background: #fafafa; padding: 12px 12px 0; border-radius: 4px; }
+.file-tag { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 </style>

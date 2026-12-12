@@ -9,8 +9,9 @@
     2. ts_admin 登录 → P14 列表看到待审核 → 审核弹窗：预览资质（留痕）→ 选初始分级 CORE → 审核通过
     3. 列表状态变「已通过」→ 详情显示伙伴编号 HB-FIN-xxxxx
     4. 回到 ts_manager1：顶栏消息角标未读 ≥ 1（审核结果 AUDIT_RESULT 站内消息）
+    5. 任务协同（第 3 轮）：ts_admin P20 创建并分派给 ACTIVE 伙伴「山西省融资担保集团」→ ts_provider /eco-admin/task/my 受理 →
+       交付（沙箱无 MinIO，交付步骤用页面内 fetch 调 /task/deliver 带种子 ossId）→ ts_admin P20 验收通过（评分）→ 列表状态「已完成」
   每步截图到 shots/w3/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
-  （任务协同 P20 部分待第 2 轮后端落地后追加）
 用法：python3 e2e_w3_eco.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
 
@@ -38,19 +39,29 @@ def captcha_code(redis_pwd, uuid):
 
 
 def login(page, base, redis_pwd, user, pwd):
-    page.goto(base + '/login')
-    page.wait_for_selector('input[placeholder*="账号"], input[placeholder*="用户名"], .login-form', timeout=20000)
+    """登录：监听器先于 goto 注册（每次登录仅取 1 次验证码）；/auth/code 限流 10 次/分钟/IP，拿不到 uuid 时退避重试"""
     uuid_holder = {}
 
     def on_resp(resp):
         if '/auth/code' in resp.url and resp.status == 200:
             try:
-                uuid_holder['uuid'] = resp.json()['data']['uuid']
+                body = resp.json()
+                if body.get('code') == 200:
+                    uuid_holder['uuid'] = body['data']['uuid']
+                else:
+                    uuid_holder['limited'] = body.get('msg')
             except Exception:
                 pass
     page.on('response', on_resp)
-    page.reload()
-    page.wait_for_timeout(1500)
+    for attempt in range(5):
+        page.goto(base + '/login')
+        page.wait_for_selector('input[placeholder*="账号"], input[placeholder*="用户名"], .login-form', timeout=20000)
+        page.wait_for_timeout(1500)
+        if uuid_holder.get('uuid'):
+            break
+        print(f'   验证码限流/未就绪（{uuid_holder.get("limited")}），{35}s 后重试 {attempt + 1}/5')
+        page.wait_for_timeout(35000)
+    page.remove_listener('response', on_resp)
     assert uuid_holder.get('uuid'), '未拿到验证码 uuid'
     code = captcha_code(redis_pwd, uuid_holder['uuid'])
     inputs = page.locator('.login-form input')
@@ -204,6 +215,125 @@ def main():
         api = page.evaluate("""async () => { const r = await fetch('/dev-api/trustspace/message/unreadCount', {headers: {Authorization: 'Bearer ' + JSON.parse(localStorage.getItem('Admin-Token') || 'null') || '', clientid: 'e5cd7e4891bf95d1d19206ce24a7b32e'}}); return (await r.json()).data; }""") if not unread else unread
         print('   未读数：', unread or api)
         assert (unread or api or 0) >= 1, '代填人未收到审核结果消息'
+
+        PHASE[0] = 'task-create'
+        print('== 5. 任务协同：ts_admin 创建分派')
+        task_title = f'E2E任务{suffix}'
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+        set_space(page)
+        page.goto(a.base + '/space-admin/eco/task')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(800)
+        shot(page, 'task_list')
+        page.locator('.page-head button', has_text='创建任务').click()
+        page.wait_for_selector('.el-dialog', timeout=10000)
+        page.wait_for_timeout(500)
+        tdlg = page.locator('.el-dialog').last
+        fill_item(tdlg, '任务标题', task_title)
+        select_item(page, tdlg, '任务类型', '资料补充')
+        select_item(page, tdlg, '优先级', '高')
+        tdlg.locator('.el-form-item', has_text='截止时间').locator('input').first.fill('2030-12-31 18:00:00')
+        page.keyboard.press('Enter')
+        tdlg.locator('.el-dialog__header').click()  # 收起日期面板（勿按 Escape：会关闭整个弹窗）
+        page.wait_for_timeout(300)
+        fill_item(tdlg, '任务说明', 'E2E 自动化联调任务，可删除。', 'textarea')
+        # 受理人选择器：伙伴下拉（仅 ACTIVE）
+        rp = tdlg.locator('.receiver-picker')
+        page.wait_for_timeout(800)  # 远程下拉首屏加载（仅 ACTIVE 伙伴）
+        rp_inp = rp.locator('.el-select input').first
+        rp_inp.click(force=True)
+        page.wait_for_timeout(300)
+        rp_inp.type('融资担保', delay=40)
+        page.wait_for_timeout(1200)
+        page.locator('.el-select-dropdown__item', has_text='山西省融资担保集团').first.click()
+        page.wait_for_timeout(400)
+        assert rp.locator('.el-tag', has_text='山西省融资担保集团').count() == 1, '受理人未加入'
+        shot(page, 'task_create_filled')
+        tdlg.locator('button', has_text='创建并分派').click()
+        page.wait_for_timeout(1800)
+        shot(page, 'task_created')
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert row.count(), 'P20 列表未出现新任务'
+        assert '待受理' in row.inner_text(), '新任务状态不是待受理'
+        print('   任务已分派:', task_title)
+
+        PHASE[0] = 'task-accept'
+        print('== 6. 伙伴 ts_provider 受理并交付')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_provider', 'admin123')
+        set_space(page)
+        page.goto(a.base + '/eco-admin/task/my')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(800)
+        shot(page, 'my_task_list')
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert row.count(), '伙伴侧我的任务未看到新任务'
+        row.locator('button', has_text='受理').click()
+        page.wait_for_timeout(400)
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_timeout(1500)
+        shot(page, 'my_task_accepted')
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert '进行中' in row.inner_text(), '受理后状态不是进行中'
+        row.locator('button', has_text='详情').click()
+        page.wait_for_selector('.el-drawer', timeout=10000)
+        page.wait_for_timeout(500)
+        shot(page, 'my_task_detail')
+        task_id = page.evaluate("""async (title) => { const raw = localStorage.getItem('Admin-Token') || ''; let tk = raw; try { tk = JSON.parse(raw); } catch (e) {} const h = {Authorization: 'Bearer ' + tk, clientid: 'e5cd7e4891bf95d1d19206ce24a7b32e', 'Content-Type': 'application/json', 'X-Space-Id': '1001'};
+            const l = await (await fetch('/dev-api/trustspace/task/my?pageNum=1&pageSize=50&keyword=' + encodeURIComponent(title), {headers: h})).json();
+            const t = (l.rows || [])[0]; if (!t) return null;
+            // 沙箱无 MinIO：交付物上传用种子 ossId 直调接口（版本累加 + 提交验收）
+            const d = await (await fetch('/dev-api/trustspace/task/deliver', {method: 'POST', headers: h, body: JSON.stringify({taskId: t.taskId, ossIds: [5003], opinion: 'E2E 交付 v1'})})).json();
+            return d.code === 200 ? t.taskId : 'ERR:' + d.msg; }""", task_title)
+        assert task_id and not str(task_id).startswith('ERR'), f'交付失败: {task_id}'
+        page.locator('.el-drawer__close-btn, .el-drawer__header button').first.click()
+        page.wait_for_timeout(300)
+        page.reload()
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        shot(page, 'my_task_submitted')
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert '待验收' in row.inner_text(), '交付后伙伴侧状态不是待验收'
+        print('   已受理并交付, taskId =', task_id)
+
+        PHASE[0] = 'task-acceptance'
+        print('== 7. ts_admin 验收通过')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+        set_space(page)
+        page.goto(a.base + '/space-admin/eco/task')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(800)
+        page.locator('.query-card input').first.fill(task_title)
+        page.locator('.query-card button', has_text='查询').click()
+        page.wait_for_timeout(1000)
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert '待验收' in row.inner_text(), '运营侧状态不是待验收'
+        row.locator('button', has_text='详情').click()
+        page.wait_for_selector('.el-drawer', timeout=10000)
+        page.wait_for_timeout(500)
+        page.locator('.el-drawer .el-tabs__item', has_text='交付物').click()
+        page.wait_for_timeout(400)
+        shot(page, 'task_deliverables')
+        assert page.locator('.el-drawer .el-table__row', has_text='v1').count() >= 1, '详情未显示 v1 交付物'
+        page.locator('.el-drawer__footer button', has_text='验收通过').click()
+        page.wait_for_selector('.el-dialog', timeout=10000)
+        page.wait_for_timeout(400)
+        adlg = page.locator('.el-dialog').last
+        adlg.locator('.el-rate__item').nth(4).click()
+        adlg.locator('textarea').fill('E2E 验收通过')
+        shot(page, 'task_acceptance_dialog')
+        adlg.locator('button', has_text='通过').click()
+        page.wait_for_timeout(1800)
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
+        page.locator('.query-card button', has_text='查询').click()
+        page.wait_for_timeout(1000)
+        shot(page, 'task_done')
+        row = page.locator('.el-table__row', has_text=task_title).first
+        assert '已完成' in row.inner_text(), '验收后状态不是已完成'
+        print('   任务已完成')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse')

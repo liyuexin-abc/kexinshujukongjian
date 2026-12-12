@@ -263,3 +263,37 @@ export interface TsPartnerCoopLogBo {
   result?: string;
   content?: string;
 }
+
+/** 一期订单（经 Phase1OrderGateway，字段与 P1OrderDTO 一致） */
+export interface P1OrderVo {
+  orderId: number | string;
+  orderNo: string;
+  spaceId?: number | string;
+  productId?: number | string;
+  productName?: string;
+  sellerSubject?: number | string;
+  buyerSubject?: number | string;
+  buyerName?: string;
+  amount?: number;
+  orderStatus?: string;
+  regionCity?: string;
+  industryCode?: string;
+  orderTime?: string;
+  payTime?: string;
+  finishTime?: string;
+}
+
+export interface TsPartnerContributionVo {
+  partnerId: number | string;
+  subjectId?: number | string;
+  orderCount: number;
+  orderAmount: number;
+  recentOrderCount: number;
+  recentOrderAmount: number;
+  recentOrders: P1OrderVo[];
+  manualContribution: number;
+  ratingCount: number;
+  ratingScore?: number;
+  taskAccepted: number;
+  taskTotal: number;
+}

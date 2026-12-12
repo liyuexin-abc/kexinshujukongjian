@@ -5,6 +5,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.trustspace.partner.domain.TsPartner;
 import org.dromara.trustspace.partner.domain.bo.*;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerContactVo;
+import org.dromara.trustspace.partner.domain.vo.TsPartnerContributionVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerCoopLogVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerVo;
 
@@ -41,6 +42,9 @@ public interface ITsPartnerService {
 
     /** 合作记录 / 贡献明细 */
     List<TsPartnerCoopLogVo> coopLogs(Long partnerId, String logType);
+
+    /** 贡献明细：订单经 Phase1OrderGateway 聚合 + 合作记录汇总 */
+    TsPartnerContributionVo contribution(Long partnerId);
 
     /** 录入评级 / 贡献 */
     Long addCoopLog(TsPartnerCoopLogBo bo);
