@@ -90,7 +90,8 @@ const pickPartner = ref<number | string | undefined>();
 const searchPartners = async (kw: string) => {
   partnerLoading.value = true;
   try {
-    partnerOptions.value = (await listPartner({ pageNum: 1, pageSize: 20, keyword: kw, coopStatusList: ['ACTIVE'] })).data || [];
+    const res: any = await listPartner({ pageNum: 1, pageSize: 20, keyword: kw, coopStatusList: ['ACTIVE'] });
+    partnerOptions.value = res?.rows || res?.data || [];
   } finally {
     partnerLoading.value = false;
   }
