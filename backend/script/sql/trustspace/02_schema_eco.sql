@@ -362,7 +362,7 @@ create table ts_task_log (
 );
 create index idx_ts_task_log on ts_task_log (task_id, operate_time);
 comment on table  ts_task_log        is '任务操作日志';
-comment on column ts_task_log.action is 'ASSIGN 分派 / TRANSFER 转交 / ACCEPT 受理 / UPLOAD 上传 / SUBMIT 提交验收 / PASS 验收通过 / REJECT 驳回 / VIEW 查看交付物';
+comment on column ts_task_log.action is 'ASSIGN 分派 / TRANSFER 转交 / ACCEPT 受理 / UPLOAD 上传 / SUBMIT 提交验收 / ACCEPTANCE_PASS 验收通过 / ACCEPTANCE_REJECT 验收驳回 / RATING 评分 / OVERDUE 逾期标记（以 task 包代码为准，2026-12-12 架构师对齐 W3-R4-8）';
 
 -- ---------------------------------------------------------------------
 -- 7. 运营资源库（二期补充表；资源 / 产品主数据走一期适配层）
