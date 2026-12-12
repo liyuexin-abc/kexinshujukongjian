@@ -35,6 +35,9 @@ export const retryReportTask = (taskId: number | string): AxiosPromise<void> => 
 
 export const cancelReportTask = (taskId: number | string): AxiosPromise<void> => request({ url: `${BASE}/task/${taskId}/cancel`, method: 'post' });
 
+/** 删除任务（仅管理员；生成中不可删；级联删除报告与文件） */
+export const removeReportTask = (taskId: number | string): AxiosPromise<void> => request({ url: `${BASE}/task/${taskId}`, method: 'delete' });
+
 export const getReport = (reportId: number | string): AxiosPromise<TsReportVo> => request({ url: `${BASE}/${reportId}`, method: 'get' });
 
 export const listReportSections = (reportId: number | string): AxiosPromise<TsReportSectionVo[]> =>

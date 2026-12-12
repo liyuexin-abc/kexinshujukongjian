@@ -14,12 +14,14 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.service.BizNoService;
 import org.dromara.trustspace.common.service.TodoService;
+import org.dromara.trustspace.report.domain.TsReport;
 import org.dromara.trustspace.report.domain.TsReportTask;
 import org.dromara.trustspace.report.domain.bo.TsReportTaskBo;
 import org.dromara.trustspace.report.domain.bo.TsReportTaskQueryBo;
 import org.dromara.trustspace.report.domain.vo.TsReportTaskVo;
 import org.dromara.trustspace.report.domain.vo.TsReportTemplateVo;
 import org.dromara.trustspace.report.enums.ReportTaskStatusEnum;
+import org.dromara.trustspace.report.mapper.TsReportMapper;
 import org.dromara.trustspace.report.mapper.TsReportTaskMapper;
 import org.dromara.trustspace.report.service.ITsReportTaskService;
 import org.dromara.trustspace.report.service.support.ReportGenerator;
@@ -51,6 +53,7 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     private static final Set<String> FORMATS = Set.of("PDF", "DOCX");
 
     private final TsReportTaskMapper taskMapper;
+    private final TsReportMapper reportMapper;
     private final ReportGenerator generator;
     private final BizNoService bizNoService;
     private final TodoService todoService;
@@ -228,6 +231,33 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
             throw new ServiceException("任务已结束，无法取消");
         }
         todoService.cancel(TsConstants.TodoBiz.REPORT, taskId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void remove(Long taskId) {
+        TsReportTask task = requireTask(taskId);
+        if (!isAdmin()) {
+            throw new ServiceException("仅管理员可删除报告任务");
+        }
+        if (ReportTaskStatusEnum.RUNNING.getCode().equals(task.getTaskStatus())) {
+            throw new ServiceException("任务正在生成中，请先取消再删除");
+        }
+        if (ReportTaskStatusEnum.QUEUED.getCode().equals(task.getTaskStatus())) {
+            // 排队中：先置取消，避免异步线程随后把它拉起
+            TsReportTask upd = new TsReportTask();
+            upd.setTaskId(taskId);
+            upd.setTaskStatus(ReportTaskStatusEnum.FAILED.getCode());
+            upd.setFailReason(ReportGenerator.cancelReason());
+            taskMapper.updateById(upd);
+        }
+        // 级联物理删除报告产物（ts_report 带 @TableLogic，复用 ReportGenerator.cleanup 的 JdbcTemplate 方式）
+        List<TsReport> reports = reportMapper.selectList(Wrappers.<TsReport>lambdaQuery().eq(TsReport::getTaskId, taskId));
+        for (TsReport r : reports) {
+            generator.cleanup(r.getReportId());
+        }
+        todoService.cancel(TsConstants.TodoBiz.REPORT, taskId);
+        taskMapper.deleteById(taskId);
     }
 
     @Override

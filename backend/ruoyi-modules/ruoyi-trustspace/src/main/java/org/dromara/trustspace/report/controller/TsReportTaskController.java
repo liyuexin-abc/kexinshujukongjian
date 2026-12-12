@@ -74,6 +74,15 @@ public class TsReportTaskController extends BaseController {
         return R.ok();
     }
 
+    /** 删除任务（仅管理员；生成中不可删；级联删除报告与文件） */
+    @SaCheckPermission("ts:report:remove")
+    @Log(title = "报告生成任务", businessType = BusinessType.DELETE)
+    @DeleteMapping("/task/{taskId}")
+    public R<Void> remove(@PathVariable Long taskId) {
+        taskService.remove(taskId);
+        return R.ok();
+    }
+
     /** 取消排队中 / 生成中的任务 */
     @SaCheckPermission("ts:report:retry")
     @Log(title = "报告生成任务", businessType = BusinessType.UPDATE)

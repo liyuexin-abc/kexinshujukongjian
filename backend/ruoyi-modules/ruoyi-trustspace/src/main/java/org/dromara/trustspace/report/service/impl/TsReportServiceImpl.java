@@ -9,6 +9,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.redis.utils.RedisUtils;
+import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.report.domain.TsReport;
 import org.dromara.trustspace.report.domain.TsReportSection;
 import org.dromara.trustspace.report.domain.TsReportTask;
@@ -21,6 +22,7 @@ import org.dromara.trustspace.report.service.ITsReportService;
 import org.dromara.trustspace.report.service.ITsReportTaskService;
 import org.dromara.trustspace.report.service.support.LocalReportFileStore;
 import org.dromara.trustspace.report.service.support.ReportFileStore;
+import org.dromara.trustspace.report.service.support.ReportDocxRenderer;
 import org.dromara.trustspace.report.service.support.ReportGenerator;
 import org.dromara.trustspace.report.service.support.ReportTemplateRegistry;
 import org.dromara.trustspace.space.domain.TsSpace;
@@ -126,8 +128,8 @@ public class TsReportServiceImpl implements ITsReportService {
             return;
         }
         TsReport report = reportMapper.selectById(reportId);
-        if (report == null) {
-            forbid(response, "报告不存在");
+        if (report == null || !TsConstants.DEL_NORMAL.equals(report.getDelFlag())) {
+            forbid(response, "报告不存在或已删除");
             return;
         }
         File f = resolveFile(report);
@@ -142,7 +144,7 @@ public class TsReportServiceImpl implements ITsReportService {
                 return;
             }
             response.reset();
-            response.setContentType("application/pdf");
+            response.setContentType(ReportGenerator.isDocx(report.getExportFormat()) ? ReportDocxRenderer.CONTENT_TYPE : "application/pdf");
             response.setContentLengthLong(f.length());
             String name = URLEncoder.encode(downloadName(report), StandardCharsets.UTF_8).replace("+", "%20");
             response.setHeader("Content-Disposition", (inline ? "inline" : "attachment") + "; filename*=UTF-8''" + name);
@@ -177,12 +179,12 @@ public class TsReportServiceImpl implements ITsReportService {
     }
 
     private File resolveFile(TsReport report) {
-        return fileStore.resolve(report.getOssId(), LocalReportFileStore.DIR.resolve(ReportGenerator.fileName(report.getReportId())).toString());
+        return fileStore.resolve(report.getOssId(), LocalReportFileStore.DIR.resolve(ReportGenerator.fileName(report.getReportId(), report.getExportFormat())).toString());
     }
 
     private static String downloadName(TsReport report) {
         String base = report.getReportTitle() == null ? "report" : report.getReportTitle().replaceAll("[\\\\/:*?\"<>|\\s]", "_");
-        return base + ".pdf";
+        return base + (ReportGenerator.isDocx(report.getExportFormat()) ? ".docx" : ".pdf");
     }
 
     private static void forbid(HttpServletResponse response, String msg) {

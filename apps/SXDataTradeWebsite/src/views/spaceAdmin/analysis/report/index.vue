@@ -103,13 +103,14 @@
         <el-table-column prop="createTime" label="创建时间" width="160" sortable="custom">
           <template #default="{ row }">{{ parseTime(row.createTime, '{y}-{m}-{d} {h}:{i}') || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="270" fixed="right">
           <template #default="{ row }">
             <el-button v-if="row.taskStatus === 'SUCCESS' && row.reportId" v-hasPermi="['ts:report:preview']" type="primary" link @click="openPreview(row)">预览</el-button>
             <el-button v-if="row.taskStatus === 'SUCCESS' && row.reportId" v-hasPermi="['ts:report:download']" type="primary" link @click="handleDownload(row.reportId)">下载</el-button>
             <el-button v-if="row.canRetry" v-hasPermi="['ts:report:retry']" type="warning" link @click="handleRetry(row)">重试</el-button>
             <el-button v-if="row.canCancel" v-hasPermi="['ts:report:retry']" type="danger" link @click="handleCancel(row)">取消</el-button>
             <el-button type="primary" link @click="openTaskDetail(row)">详情</el-button>
+            <el-button v-if="row.taskStatus !== 'RUNNING'" v-hasPermi="['ts:report:remove']" type="danger" link @click="handleRemove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -261,6 +262,7 @@ import * as echarts from 'echarts';
 import type { FormInstance, FormRules } from 'element-plus';
 import {
   cancelReportTask,
+  removeReportTask,
   createReportTask,
   getReport,
   getReportDownloadUrl,
@@ -444,6 +446,11 @@ const stepOf = (s: string) => ({ QUEUED: 0, RUNNING: 1, SUCCESS: 3, FAILED: 3 })
 const { run } = useConfirmAction();
 const handleRetry = (row: TsReportTaskVo) =>
   run({ message: `确定重试任务「${row.taskNo}」？（已重试 ${row.retryCount || 0} / 3 次）`, successText: '已重新排队' }, () => retryReportTask(row.taskId), async () => {
+    detail.visible = false;
+    await load();
+  });
+const handleRemove = (row: TsReportTaskVo) =>
+  run({ message: `确定删除任务「${row.taskNo}」？将同时删除已生成的报告文件，不可恢复。`, successText: '已删除' }, () => removeReportTask(row.taskId), async () => {
     detail.visible = false;
     await load();
   });

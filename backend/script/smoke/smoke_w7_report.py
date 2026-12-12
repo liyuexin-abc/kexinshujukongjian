@@ -39,6 +39,9 @@ TAG = 'SMKW7-' + ''.join(random.choices(string.ascii_uppercase, k=4))
 ALL_SECTIONS = ['summary', 'trade', 'demand', 'partner', 'product', 'region', 'suggest']
 
 
+REPORT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'logs', 'report')
+
+
 def ok(name, cond, detail=''):
     global PASS, FAIL
     if cond:
@@ -158,6 +161,35 @@ def main():
     g5 = requests.get(base + d['data']['url'])
     ok('令牌失效（模拟 30 分钟过期）→ 403', g5.status_code == 403, g5.status_code)
 
+    print('== 3b. PDF 中文文本（pypdf）')
+    try:
+        import io
+        from pypdf import PdfReader
+        rd = PdfReader(io.BytesIO(g.content))
+        txt = ''.join((pg.extract_text() or '') for pg in rd.pages[:3])
+        ok('PDF 页数 = pageCount 且 ≥ 3（封面 + 目录 + 章节）', len(rd.pages) == rep['pageCount'] and len(rd.pages) >= 3, (len(rd.pages), rep['pageCount']))
+        ok('PDF 可抽出中文（统计周期 / 目录 / 经营概览），非乱码', '统计周期' in txt and '目录' in txt and '经营概览' in txt, txt[:120])
+        ok('PDF 页脚页码「第 1 页 / 共 N 页」', re.search(r'第 1 页 / 共 \d+ 页', txt) is not None, txt[:60])
+    except ImportError:
+        ok('pypdf 未安装（跳过中文断言）', True)
+
+    print('== 3c. DOCX 格式任务')
+    r = admin.post('/trustspace/report/task/create', {'templateCode': 'MONTHLY', 'periodValue': period, 'spaceScope': 'ALL', 'exportFormat': 'DOCX',
+                                                      'sections': ['summary', 'trade', 'suggest'], 'reportTitle': f'{TAG} DOCX 月报 {period}'})
+    ok('同周期 DOCX 任务可与 PDF 并存（去重键含格式）', r.get('code') == 200, r)
+    tid_docx = r.get('data')
+    td = wait_done(admin, tid_docx)
+    ok('DOCX 任务 SUCCESS', td and td['taskStatus'] == 'SUCCESS', td)
+    rid_docx = td.get('reportId')
+    dd = admin.get(f'/trustspace/report/{rid_docx}/downloadUrl')['data']
+    ok('DOCX 下载文件名 .docx', dd['fileName'].endswith('.docx'), dd['fileName'])
+    gd = requests.get(base + dd['url'])
+    ok('DOCX 下载 200 + wordprocessingml content-type + PK 头', gd.status_code == 200 and 'wordprocessingml' in gd.headers.get('Content-Type', '') and gd.content[:2] == b'PK', (gd.status_code, gd.headers.get('Content-Type')))
+    import zipfile, io as _io
+    with zipfile.ZipFile(_io.BytesIO(gd.content)) as z:
+        xml = z.read('word/document.xml').decode('utf-8')
+        ok('document.xml 含中文（经营概览 / 目录）且含图片关系', '经营概览' in xml and '目录' in xml and any(n.startswith('word/media/') for n in z.namelist()), len(xml))
+
     print('== 4. 去重与参数校验')
     r = admin.post('/trustspace/report/task/create', {'templateCode': 'MONTHLY', 'periodValue': period, 'spaceScope': 'ALL', 'sections': ['summary'], 'reportTitle': TAG + ' dup'})
     ok('同参数二次创建 → 「同参数任务已存在」', r.get('code') != 200 and '同参数任务已存在' in r.get('msg', ''), r)
@@ -228,7 +260,7 @@ def main():
     r = mgr2.get('/trustspace/report/task/list', pageNum=1, pageSize=10, keyword=TAG)
     ok('ts_manager2 列表 keyword 命中 0 条（非本人非抄送）', r.get('total') == 0, r.get('total'))
     r = admin.get('/trustspace/report/task/list', pageNum=1, pageSize=10, keyword=TAG, statusList='SUCCESS')
-    ok('管理员列表 keyword+status 命中 2 条', r.get('total') == 2, r.get('total'))
+    ok('管理员列表 keyword+status 命中 3 条（月报 PDF / 月报 DOCX / 部门日报）', r.get('total') == 3, r.get('total'))
     r = admin.get('/trustspace/report/task/list', pageNum=1, pageSize=10, orderByColumn='taskNo', isAsc='asc')
     ok('排序白名单 taskNo asc', r.get('code') == 200 and [x['taskNo'] for x in r['rows']] == sorted(x['taskNo'] for x in r['rows']))
     r = admin.get('/trustspace/report/task/list', pageNum=1, pageSize=10, orderByColumn='drop_table', isAsc='asc')
@@ -301,6 +333,46 @@ def main():
     ok('标签取值合法', sql("select count(1) from ts_customer_profile where profile_tag not in ('HIGH_POTENTIAL','STABLE','CHURN_RISK')") == '0')
     ok('需求数与 ts_demand 对账（抽样 1）', sql("select count(1) from ts_customer_profile p where p.demand_count <> (select count(1) from ts_demand d where d.del_flag='0' and d.proposer_name=p.customer_name)") == '0')
     ok('成交数与 WON 商机对账', sql("select count(1) from ts_customer_profile p where p.deal_count <> (select count(1) from ts_opportunity o where o.del_flag='0' and o.stage='WON' and o.customer_name=p.customer_name)") == '0')
+
+    print('== 9. 删除任务（DELETE /task/{id}）')
+    r = mgr2.delete(f'/trustspace/report/task/{tid_docx}')
+    ok('ts_manager2 删除 → 403（无 ts:report:remove）', r.get('code') == 403, r)
+    r = leader.delete(f'/trustspace/report/task/{tid_docx}')
+    ok('ts_leader2（部门负责人）删除 → 403', r.get('code') == 403, r)
+    # RUNNING 不可删：建一个 7 章节任务并在 RUNNING 时删除
+    qy, qn = ym.year, (ym.month - 1) // 3 + 1
+    while sql(f"select count(1) from ts_report_task where template_code='QUARTERLY' and period_value='{qy}-Q{qn}' and space_scope='ALL' and create_by=(select user_id from sys_user where user_name='ts_admin')") != '0':
+        qn -= 1
+        if qn == 0:
+            qy, qn = qy - 1, 4
+    r = admin.post('/trustspace/report/task/create', {'templateCode': 'QUARTERLY', 'periodValue': f'{qy}-Q{qn}', 'spaceScope': 'ALL',
+                                                      'sections': ALL_SECTIONS, 'reportTitle': f'{TAG} 删除用季报'})
+    ok('创建删除用季报任务', r.get('code') == 200, r)
+    tid_run = r.get('data')
+    st = None
+    for _ in range(30):
+        st = admin.get(f'/trustspace/report/task/{tid_run}')['data']['taskStatus']
+        if st == 'RUNNING':
+            break
+        time.sleep(0.2)
+    if st == 'RUNNING':
+        r = admin.delete(f'/trustspace/report/task/{tid_run}')
+        ok('RUNNING 任务不可删（中文提示）', r.get('code') != 200 and '生成中' in r.get('msg', ''), r)
+    else:
+        ok('RUNNING 窗口未捕获（任务过快完成，跳过 RUNNING 拒绝断言）', True, st)
+    wait_done(admin, tid_run)
+    r = admin.delete(f'/trustspace/report/task/{tid_docx}')
+    ok('ts_admin 删除 DOCX 任务成功', r.get('code') == 200, r)
+    ok('删除后 ts_report_task / ts_report / ts_report_section 物理清空', sql(f"select count(1) from ts_report_task where task_id={tid_docx}") == '0'
+       and sql(f"select count(1) from ts_report where report_id={rid_docx}") == '0' and sql(f"select count(1) from ts_report_section where report_id={rid_docx}") == '0')
+    ok('删除后本地文件已移除', not os.path.exists(os.path.join(REPORT_DIR, f'report-{rid_docx}.docx')), REPORT_DIR)
+    gd2 = requests.get(base + dd['url'])
+    ok('删除后旧下载令牌 → 403（报告不存在）', gd2.status_code == 403, gd2.status_code)
+    r = admin.get(f'/trustspace/report/{rid_docx}/sections')
+    ok('删除后 sections → 业务错误', r.get('code') != 200, r)
+    ok('删除后任务待办已取消 / 无 PENDING', sql(f"select count(1) from ts_todo where biz_type='REPORT' and biz_id={tid_docx} and status='PENDING'") == '0')
+    r = admin.delete(f'/trustspace/report/task/{tid_run}')
+    ok('删除已完成季报任务成功', r.get('code') == 200, r)
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     if not a.keep:

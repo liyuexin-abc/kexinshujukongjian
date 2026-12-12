@@ -35,6 +35,9 @@ public interface ITsReportTaskService {
     void cancel(Long taskId);
 
     /** 当前登录人是否可查看该任务（管理员 / 创建人 / 收件人） */
+    /** 删除任务（仅管理员；RUNNING 不可删；级联物理删除 ts_report / ts_report_section / 文件） */
+    void remove(Long taskId);
+
     boolean canView(TsReportTask task);
 
     TsReportTask requireTask(Long taskId);
