@@ -58,6 +58,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '消息中心', activeMenu: '/space-admin/eco/message' }
       },
       {
+        path: 'eco/capability',
+        name: 'EcoCapability',
+        component: () => import('@/views/spaceAdmin/eco/capability/index.vue'),
+        meta: { title: '生态能力目录', activeMenu: '/space-admin/eco/capability' }
+      },
+      {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
         component: () => import('@/views/spaceAdmin/space/apply/detail.vue'),
