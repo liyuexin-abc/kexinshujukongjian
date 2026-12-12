@@ -38,6 +38,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/spaceAdmin/space/apply/index.vue'),
         meta: { title: '空间创建申请', activeMenu: '/space-admin/space/apply' }
       },
+      // ---- 生态管理（W3）：列表页由后端菜单下发，此处静态登记保证直达 ----
+      {
+        path: 'eco/entry',
+        name: 'EcoEntry',
+        component: () => import('@/views/spaceAdmin/eco/entry/index.vue'),
+        meta: { title: '入驻与资质审核', activeMenu: '/space-admin/eco/entry' }
+      },
       {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
