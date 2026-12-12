@@ -131,6 +131,25 @@
             </el-table>
           </el-tab-pane>
 
+          <!-- 关联方案（W3 方案库「引用方案到需求」） -->
+          <el-tab-pane name="solutions">
+            <template #label>关联方案 <el-badge v-if="d.refSolutions?.length" :value="d.refSolutions.length" type="primary" class="ml-1" /></template>
+            <div v-if="!d.refSolutions?.length" class="empty-tip">暂无关联方案；可在「需求匹配」中对方案点「引用方案」</div>
+            <el-table v-else :data="d.refSolutions" size="small" border class="ref-solutions">
+              <el-table-column prop="solutionNo" label="方案编号" width="170" />
+              <el-table-column label="方案名称" min-width="220">
+                <template #default="{ row }">
+                  <b>{{ row.solutionName || '（方案已删除）' }}</b>
+                  <div class="text-xs text-gray-400 truncate">{{ row.sceneSummary }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column prop="industryName" label="行业" width="90" />
+              <el-table-column prop="ownerName" label="方案负责人" width="110" />
+              <el-table-column prop="refUserName" label="引用人" width="110" />
+              <el-table-column label="引用时间" width="160"><template #default="{ row }">{{ fmtTime(row.refTime) }}</template></el-table-column>
+            </el-table>
+          </el-tab-pane>
+
           <!-- 附件 -->
           <el-tab-pane :label="`附件 (${d.attachments?.length || 0})`" name="files">
             <div v-if="!d.attachments?.length" class="empty-tip">暂无附件</div>

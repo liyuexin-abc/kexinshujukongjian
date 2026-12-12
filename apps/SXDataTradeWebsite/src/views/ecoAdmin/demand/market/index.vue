@@ -79,6 +79,11 @@
             <div v-if="row.tags" class="flex flex-wrap gap-1">
               <el-tag v-for="t in splitTags(row.tags)" :key="t" size="small" type="info" effect="plain">{{ t }}</el-tag>
             </div>
+            <div v-if="isRejected(row)" class="shelf-reject" :title="row.shelfAuditRemark">
+              <el-icon><WarningFilled /></el-icon> 需求超市发布被驳回：{{ row.shelfAuditRemark || '—' }}
+            </div>
+            <div v-else-if="row.shelfStatus === 'ON'" class="shelf-on"><el-icon><CircleCheckFilled /></el-icon> 已在需求超市上架</div>
+            <div v-else-if="row.shelfStatus === 'AUDITING'" class="shelf-auditing"><el-icon><Clock /></el-icon> 发布审核中</div>
             <div class="obj-card__foot">
               <span>
                 <dict-tag :options="ts_demand_source" :value="row.demandSource" />
@@ -90,6 +95,7 @@
                 <el-button v-if="row.canClaim" v-hasPermi="['ts:demandMarket:claim']" type="success" size="small" @click="doClaim(row)">认领</el-button>
                 <el-button v-if="row.canRelease" v-hasPermi="['ts:demandMarket:release']" type="warning" size="small" plain @click="doRelease(row)">释放</el-button>
                 <el-button v-if="row.canFollow" type="primary" size="small" link @click="goLibrary(row)">去跟进</el-button>
+                <el-button v-if="isRejected(row) && row.canPublish" v-hasPermi="['ts:demand:publish']" type="danger" size="small" plain @click="doRepublish(row)">重新发布</el-button>
               </span>
             </div>
           </div>
@@ -116,12 +122,23 @@
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.demandStatus)">{{ dictLabel(ts_demand_status, row.demandStatus) }}</span></template></el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="超市上架" width="130">
+            <template #default="{ row }">
+              <el-tooltip v-if="isRejected(row)" :content="`驳回原因：${row.shelfAuditRemark || '—'}`" placement="top">
+                <el-tag type="danger" size="small">已驳回</el-tag>
+              </el-tooltip>
+              <el-tag v-else-if="row.shelfStatus === 'ON'" type="success" size="small">已上架</el-tag>
+              <el-tag v-else-if="row.shelfStatus === 'AUDITING'" type="warning" size="small">审核中</el-tag>
+              <span v-else class="text-gray-400">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="260" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="openDetail(row)">详情</el-button>
               <el-button v-if="row.canClaim" v-hasPermi="['ts:demandMarket:claim']" type="success" link @click="doClaim(row)">认领</el-button>
               <el-button v-if="row.canRelease" v-hasPermi="['ts:demandMarket:release']" type="warning" link @click="doRelease(row)">释放</el-button>
               <el-button v-if="row.canFollow" type="primary" link @click="goLibrary(row)">去跟进</el-button>
+              <el-button v-if="isRejected(row) && row.canPublish" v-hasPermi="['ts:demand:publish']" type="danger" link @click="doRepublish(row)">重新发布</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -134,7 +151,8 @@
 </template>
 
 <script setup lang="ts" name="DemandMarket">
-import { claimDemand, listMarketDemand, releaseDemand } from '@/api/trustspace/demand';
+import { CircleCheckFilled, Clock, WarningFilled } from '@element-plus/icons-vue';
+import { claimDemand, listMarketDemand, publishDemand, releaseDemand } from '@/api/trustspace/demand';
 import type { MarketTab, TsDemandQuery, TsDemandVo } from '@/api/trustspace/demand/types';
 import { INDUSTRIES, industryOf, pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
@@ -200,6 +218,15 @@ const doRelease = async (row: TsDemandVo) => {
   refreshAll();
 };
 
+/** W1 P06 驳回：shelfAuditStatus=REJECTED 且 shelfStatus=OFF；复用同一 shelf 记录重新提交审核（后端 publish 会清空审核字段） */
+const isRejected = (row: TsDemandVo) => row.shelfAuditStatus === 'REJECTED' && row.shelfStatus === 'OFF';
+const doRepublish = (row: TsDemandVo) =>
+  run(
+    { message: `上次发布被驳回：「${row.shelfAuditRemark || '—'}」。确认按原内容重新提交需求超市审核？如需修改说明请到需求库详情操作。`, successText: '已重新提交审核' },
+    () => publishDemand({ demandId: row.demandId }),
+    refreshAll
+  );
+
 onMounted(async () => {
   await Promise.all([load(), loadCounts()]);
   if (route.query.demandId) { detail.id = String(route.query.demandId); detail.visible = true; }
@@ -208,5 +235,9 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .market-tabs :deep(.el-tabs__header) { margin-bottom: 0; }
+.shelf-reject, .shelf-on, .shelf-auditing { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-reject { color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
+.shelf-on { color: var(--el-color-success); background: var(--el-color-success-light-9); }
+.shelf-auditing { color: var(--el-color-warning); background: var(--el-color-warning-light-9); }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
