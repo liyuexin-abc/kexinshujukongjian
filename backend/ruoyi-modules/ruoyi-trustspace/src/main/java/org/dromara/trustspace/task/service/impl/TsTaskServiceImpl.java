@@ -653,6 +653,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
         Map<Long, Long> delCount = deliverableMapper.selectList(Wrappers.<TsTaskDeliverable>lambdaQuery().select(TsTaskDeliverable::getTaskId).in(TsTaskDeliverable::getTaskId, ids))
             .stream().collect(Collectors.groupingBy(TsTaskDeliverable::getTaskId, Collectors.counting()));
         Map<Long, String> spaces = support.spaceNames(list.stream().map(TsTaskVo::getSpaceId).toList());
+        Map<Long, String> spaceCodes = support.spaceCodes(list.stream().map(TsTaskVo::getSpaceId).toList());
         List<Long> pids = recMap.values().stream().flatMap(List::stream).map(TsTaskReceiver::getPartnerId).filter(Objects::nonNull).distinct().toList();
         Map<Long, String> partnerNames = pids.isEmpty() ? Map.of() : partnerMapper.selectList(Wrappers.<TsPartner>lambdaQuery()
             .select(TsPartner::getPartnerId, TsPartner::getPartnerName).in(TsPartner::getPartnerId, pids)).stream().collect(Collectors.toMap(TsPartner::getPartnerId, TsPartner::getPartnerName, (a, b) -> a));
@@ -660,6 +661,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
             List<TsTaskReceiver> rs = recMap.getOrDefault(vo.getTaskId(), List.of());
             List<TsTaskReceiver> active = rs.stream().filter(r -> !R_TRANSFERRED.equals(r.getStatus())).toList();
             vo.setSpaceName(spaces.get(vo.getSpaceId()));
+            vo.setSpaceCode(spaceCodes.get(vo.getSpaceId()));
             vo.setReceiverNames(active.stream().map(TsTaskReceiver::getReceiverName).collect(Collectors.joining("、")));
             vo.setDeliverableCount(delCount.getOrDefault(vo.getTaskId(), 0L).intValue());
             boolean done = TaskStatusEnum.DONE.getCode().equals(vo.getTaskStatus());

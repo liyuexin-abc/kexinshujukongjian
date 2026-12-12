@@ -12,6 +12,7 @@
     5. 任务协同（第 3 轮）：ts_admin P20 创建并分派给 ACTIVE 伙伴「山西省融资担保集团」→ ts_provider /eco-admin/task/my 受理 →
        交付（沙箱无 MinIO，交付步骤用页面内 fetch 调 /task/deliver 带种子 ossId）→ ts_admin P20 验收通过（评分）→ 列表状态「已完成」
     6. 第 4 轮：P20「逾期扫描」→ P19 收件箱出现「任务已逾期」提醒并可打开 → P20 交付物「预览」抽屉（PDF iframe / 下载）
+    7. 第 5 轮：受理人页签「查看伙伴门户主页」→ 新标签 URL 含 /space/fin/merchant 与 partnerId=
   每步截图到 shots/w3/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 用法：python3 e2e_w3_eco.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
@@ -392,6 +393,24 @@ def main():
         assert 'license-3.pdf' in ptxt and ('PDF' in ptxt or '下载' in ptxt), f'预览抽屉内容不符: {ptxt[:120]}'
         assert pv.locator('.file-preview__iframe, .file-preview__img, .el-result').count() >= 1, '预览区域未渲染'
         print('   预览抽屉：PDF iframe / 下载按钮已渲染')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(400)
+
+        PHASE[0] = 'portal-preview'
+        print('== 11. 查看伙伴门户主页（受理人页签 → 新标签 /space/fin/merchant?partnerId=）')
+        page.locator('.el-drawer:visible .el-tabs__item', has_text='受理人').first.click()
+        page.wait_for_timeout(400)
+        btn = page.locator('.el-drawer:visible .btn-portal-preview').first
+        assert btn.count(), '受理人页签未显示「查看伙伴门户主页」按钮'
+        with ctx.expect_page(timeout=15000) as popup_info:
+            btn.click()
+        newp = popup_info.value
+        newp.wait_for_load_state('domcontentloaded', timeout=20000)
+        newp.wait_for_timeout(1500)
+        shot(newp, 'partner_portal_merchant')
+        assert '/space/fin/merchant' in newp.url and 'partnerId=' in newp.url, f'新页 URL 不符: {newp.url}'
+        print('   新页 URL:', newp.url)
+        newp.close()
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse')

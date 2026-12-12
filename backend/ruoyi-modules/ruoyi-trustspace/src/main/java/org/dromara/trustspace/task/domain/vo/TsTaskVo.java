@@ -26,6 +26,8 @@ public class TsTaskVo implements Serializable {
     private String taskNo;
     private Long spaceId;
     private String spaceName;
+    /** 所属空间编码（小写即门户 slug，供「查看伙伴门户主页」拼接 /space/{slug}/merchant） */
+    private String spaceCode;
     private String title;
     private String taskType;
     private String refType;
