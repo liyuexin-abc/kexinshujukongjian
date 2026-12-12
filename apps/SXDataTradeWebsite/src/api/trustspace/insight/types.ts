@@ -76,3 +76,133 @@ export interface TsInsightGapVo {
   gap: number;
   level: GapLevel;
 }
+
+// ---------------------------------------------------------------- P12 / P13 业绩分析（/trustspace/perf/**）
+export type PerfPeriod = 'THIS_MONTH' | 'THIS_QUARTER' | 'YEAR' | '30D' | '90D' | 'CUSTOM';
+export type PerfDim = 'INDUSTRY' | 'REGION' | 'STAGE' | 'OWNER';
+
+export interface TsPerfQuery {
+  period?: PerfPeriod;
+  start?: string;
+  end?: string;
+  dim?: PerfDim;
+  deptId?: number | string;
+  limit?: number;
+}
+
+export interface TsPerfRowVo {
+  rank?: number;
+  dimValue?: string;
+  dimName?: string;
+  color?: string | null;
+  memberCount: number;
+  clueCount: number;
+  oppCount: number;
+  wonCount: number;
+  lostCount: number;
+  oppAmount: number;
+  signAmount: number;
+  prevSignAmount: number;
+  ratio?: number | null;
+  convertRate?: number | null;
+  winRate?: number | null;
+  avgCycleDays?: number | null;
+  perCapita?: number | null;
+  targetAmount?: number | null;
+  attainRate?: number | null;
+  projectCount: number;
+}
+
+export interface TsPerfBoardVo {
+  scope: 'ALL' | 'DEPT' | 'SELF';
+  scopeName: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  total: TsPerfRowVo;
+  funnel: { name: string; value: number; percent: number; amount?: number }[];
+  dim: PerfDim;
+  rows: TsPerfRowVo[];
+  trend: { label: string; oppCount: number; wonCount: number; signAmount: number }[];
+  cross: Record<string, any>[];
+  targetAmount?: number | null;
+}
+
+// ---------------------------------------------------------------- P16 项目统计（/trustspace/project/stat/**）
+export type ProjectStatDim = 'INDUSTRY' | 'REGION' | 'PARTNER' | 'TIME';
+export interface TsProjectStatQuery {
+  period?: 'YEAR' | 'THIS_QUARTER' | 'THIS_MONTH' | '90D' | 'CUSTOM';
+  start?: string;
+  end?: string;
+  dim?: ProjectStatDim;
+  dimValue?: string;
+  riskType?: 'DELAYED' | 'RISK' | 'ALL' | 'ALL_RISK';
+  statusList?: string[];
+  keyword?: string;
+  limit?: number;
+}
+export interface TsProjectStatOverviewVo {
+  scope: string;
+  scopeName: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  projectCount: number;
+  signAmount: number;
+  prevProjectCount: number;
+  prevSignAmount: number;
+  activeCount: number;
+  deliveredCount: number;
+  onTimeCount: number;
+  onTimeRate?: number | null;
+  partnerShare?: number | null;
+  partnerProjectCount: number;
+  delayedCount: number;
+  riskCount: number;
+  healthyRate?: number | null;
+  statusDist: { status: string; name: string; count: number; amount: number }[];
+  onTimeTrend: { label: string; total: number; onTime: number; rate?: number | null }[];
+  delayRule: string;
+}
+export interface TsProjectStatDrillVo {
+  rank: number;
+  dimValue: string;
+  dimName: string;
+  color?: string | null;
+  projectCount: number;
+  signAmount: number;
+  activeCount: number;
+  deliveredCount: number;
+  onTimeCount: number;
+  onTimeRate?: number | null;
+  delayedCount: number;
+  riskCount: number;
+  percent?: number | null;
+}
+export interface TsProjectStatRowVo {
+  projectId: number | string;
+  projectNo: string;
+  projectName: string;
+  customerName: string;
+  orderNo?: string;
+  industryCode?: string;
+  industryName?: string;
+  regionCity?: string;
+  signAmount: number;
+  projectStatus: string;
+  projectStatusName?: string;
+  progress: number;
+  planStartDate?: string;
+  planEndDate?: string;
+  actualEndDate?: string | null;
+  overdueDays?: number | null;
+  delayed: boolean;
+  risk: boolean;
+  riskDesc?: string | null;
+  ownerUserId?: number | string;
+  ownerName?: string;
+  ownerDeptName?: string;
+  milestoneText?: string;
+  milestoneTotal?: number;
+  milestoneDone?: number;
+}

@@ -25,4 +25,7 @@ public class TsCustomerProfileQueryBo implements Serializable {
     private List<String> activityLevels;
     private String budgetRange;
     private String companyScale;
+    /** 需求数 / 成交数下限（P05 筛选） */
+    private Integer minDemandCount;
+    private Integer minDealCount;
 }

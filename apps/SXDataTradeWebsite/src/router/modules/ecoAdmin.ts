@@ -49,6 +49,31 @@ const routes: RouteRecordRaw[] = [
         name: 'DemandInsight',
         component: () => import('@/views/ecoAdmin/demand/insight/index.vue'),
         meta: { title: '需求洞察', activeMenu: '/eco-admin/demand/insight' }
+      },
+      // ---- W7 R3 追加（白名单例外：仅追加以下 4 条，不改既有项）----
+      {
+        path: 'demand/customer',
+        name: 'DemandCustomer',
+        component: () => import('@/views/ecoAdmin/demand/customer/index.vue'),
+        meta: { title: '客户需求画像', activeMenu: '/eco-admin/demand/customer' }
+      },
+      {
+        path: 'crm/performance',
+        name: 'CrmPerformance',
+        component: () => import('@/views/ecoAdmin/crm/performance/index.vue'),
+        meta: { title: '业绩分析', activeMenu: '/eco-admin/crm/performance' }
+      },
+      {
+        path: 'crm/dashboard',
+        name: 'CrmDashboard',
+        component: () => import('@/views/ecoAdmin/crm/dashboard/index.vue'),
+        meta: { title: '多维分析看板', activeMenu: '/eco-admin/crm/dashboard' }
+      },
+      {
+        path: 'crm/project-stat',
+        name: 'CrmProjectStat',
+        component: () => import('@/views/ecoAdmin/crm/projectStat/index.vue'),
+        meta: { title: '项目统计', activeMenu: '/eco-admin/crm/project-stat' }
       }
     ]
   }

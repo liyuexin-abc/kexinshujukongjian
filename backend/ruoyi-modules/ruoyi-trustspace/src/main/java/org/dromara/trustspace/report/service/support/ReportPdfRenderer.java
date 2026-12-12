@@ -96,6 +96,11 @@ public class ReportPdfRenderer {
         return fontSource;
     }
 
+    /** 供 DOCX 渲染器复用的图表字体（可能为 null） */
+    public java.awt.Font awtFont() {
+        return awtFont;
+    }
+
     /**
      * 渲染 PDF
      *

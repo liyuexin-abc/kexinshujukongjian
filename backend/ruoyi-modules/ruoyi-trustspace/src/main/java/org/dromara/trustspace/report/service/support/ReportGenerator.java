@@ -51,6 +51,7 @@ public class ReportGenerator {
     private final TsReportSectionMapper sectionMapper;
     private final ReportSectionBuilder sectionBuilder;
     private final ReportPdfRenderer pdfRenderer;
+    private final ReportDocxRenderer docxRenderer;
     private final ReportFileStore fileStore;
     private final ITsSpaceService spaceService;
     private final ITsMessageService messageService;
@@ -157,7 +158,12 @@ public class ReportGenerator {
             String meta = "生成人：" + (operatorName == null ? "系统" : operatorName) + "　生成时间：" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date());
             byte[] pdfBytes;
             int pageCount;
-            if (pdfRenderer.available()) {
+            boolean docx = isDocx(task.getExportFormat());
+            if (docx) {
+                ReportDocxRenderer.Result d = docxRenderer.render(task.getReportTitle(), scopeName, period, meta, pdfSections, true);
+                pdfBytes = d.bytes();
+                pageCount = d.pageCount();
+            } else if (pdfRenderer.available()) {
                 try {
                     ReportPdfRenderer.Result pdf = pdfRenderer.render(task.getReportTitle(), scopeName, period, meta, pdfSections, true);
                     pdfBytes = pdf.bytes();
@@ -175,11 +181,11 @@ public class ReportGenerator {
                 pageCount = pdf.pageCount();
             }
             progress(taskId, 92, runNo);
-            File tmp = Files.createTempFile("ts-report-", ".pdf").toFile();
+            File tmp = Files.createTempFile("ts-report-", docx ? ".docx" : ".pdf").toFile();
             Files.write(tmp.toPath(), pdfBytes);
             ReportFileStore.Stored stored;
             try {
-                stored = fileStore.save(tmp, fileName(reportId));
+                stored = fileStore.save(tmp, fileName(reportId, task.getExportFormat()));
             } finally {
                 Files.deleteIfExists(tmp.toPath());
             }
@@ -207,7 +213,7 @@ public class ReportGenerator {
             todoService.done(TsConstants.TodoBiz.REPORT, taskId);
             notify(task, operatorId, true, null);
             log.info("[W7] 报告任务 {} 生成成功 reportId={} pages={} renderer={}", task.getTaskNo(), reportId, pageCount,
-                pdfRenderer.available() ? "openhtmltopdf/" + pdfRenderer.fontSource() : "SimplePdfWriter");
+                docx ? "docx/poi" : pdfRenderer.available() ? "openhtmltopdf/" + pdfRenderer.fontSource() : "SimplePdfWriter");
         } catch (CanceledException ce) {
             cleanup(reportId);
             log.info("[W7] 报告任务 {} 已被取消", task.getTaskNo());
@@ -229,7 +235,16 @@ public class ReportGenerator {
     }
 
     public static String fileName(Long reportId) {
-        return "report-" + reportId + ".pdf";
+        return fileName(reportId, null);
+    }
+
+    /** 存储文件名：report-{id}.pdf / .docx */
+    public static String fileName(Long reportId, String exportFormat) {
+        return "report-" + reportId + (isDocx(exportFormat) ? ".docx" : ".pdf");
+    }
+
+    public static boolean isDocx(String exportFormat) {
+        return "DOCX".equalsIgnoreCase(exportFormat);
     }
 
     private static SimplePdfWriter.Result simple(String title, String sub, List<ReportPdfRenderer.Section> sections) {
@@ -271,9 +286,11 @@ public class ReportGenerator {
             // 半成品物理删除（ts_report 带 @TableLogic，deleteById 只会置 del_flag，需直接 SQL）
             jdbc.update("delete from ts_report_section where report_id = ?", reportId);
             jdbc.update("delete from ts_report where report_id = ?", reportId);
-            File f = fileStore.resolve(null, LocalReportFileStore.DIR.resolve(fileName(reportId)).toString());
-            if (f != null) {
-                Files.deleteIfExists(f.toPath());
+            for (String fmt : new String[]{"PDF", "DOCX"}) {
+                File f = fileStore.resolve(null, LocalReportFileStore.DIR.resolve(fileName(reportId, fmt)).toString());
+                if (f != null) {
+                    Files.deleteIfExists(f.toPath());
+                }
             }
         } catch (Exception ex) {
             log.warn("[W7] 清理报告半成品失败 reportId={}", reportId, ex);
