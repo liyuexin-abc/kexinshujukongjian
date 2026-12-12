@@ -225,7 +225,7 @@ public class TsCustomerProfileServiceImpl implements ITsCustomerProfileService {
             int touches30 = cnt(demAct.get(name)) + cnt(oppAct.get(name)) + cnt(folAct.get(name));
             String activity = touches30 >= ACT_HIGH ? "HIGH" : touches30 >= ACT_MEDIUM ? "MEDIUM" : "LOW";
             int touchesChurn = cnt(demChurn.get(name)) + cnt(oppChurn.get(name)) + cnt(folChurn.get(name));
-            long idle = last == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(last.toInstant(), now.toInstant());
+            long idle = last == null ? Long.MAX_VALUE : (now.getTime() - last.getTime()) / 86400000L;
             // 标签
             String tag;
             BigDecimal winAmount = amt(dWin).add(amt(open));
@@ -288,7 +288,7 @@ public class TsCustomerProfileServiceImpl implements ITsCustomerProfileService {
             vo.setTypePreferenceList(Arrays.asList(vo.getTypePreference().split(",")));
         }
         if (vo.getLastTouchTime() != null) {
-            vo.setIdleDays(ChronoUnit.DAYS.between(vo.getLastTouchTime().toInstant(), new Date().toInstant()));
+            vo.setIdleDays((System.currentTimeMillis() - vo.getLastTouchTime().getTime()) / 86400000L);
         }
         if (StringUtils.isNotBlank(vo.getContactsJson())) {
             try {
@@ -350,7 +350,7 @@ public class TsCustomerProfileServiceImpl implements ITsCustomerProfileService {
             return null;
         }
         Object o = r.get(k);
-        return o instanceof Date d ? d : null;
+        return o instanceof Date d ? new Date(d.getTime()) : null;
     }
 
     private static Date maxDate(Date... ds) {
