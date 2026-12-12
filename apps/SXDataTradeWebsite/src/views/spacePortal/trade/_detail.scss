@@ -3,6 +3,7 @@
  * 功能：      产品 / 资源详情页共用样式（只用 var(--sp-*) 取色）
  * 当前版本：   2.0
  * 创建信息：   AI研发（W2） 2026-12-11
+ * 修改记录：   2026-12-12 AI研发（W2）移动端断点
  */
 .sp-detail {
   max-width: 1200px;
@@ -32,3 +33,7 @@
 .related { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .fields { margin-top: 8px; }
 @media (max-width: 1024px) { .sp-detail__head { grid-template-columns: 1fr; } .sp-detail__side { padding-left: 0; border-left: none; } .related, .scene-list { grid-template-columns: 1fr; } }
+@media (max-width: 768px) {
+  .sp-detail { padding: 0 16px; &__head { padding: 16px; } &__title { font-size: 20px; } &__body { padding: 4px 12px 16px; } &__meta { gap: 4px 12px; } }
+  .sp-detail__side .el-button + .el-button { margin-left: 0; }
+}

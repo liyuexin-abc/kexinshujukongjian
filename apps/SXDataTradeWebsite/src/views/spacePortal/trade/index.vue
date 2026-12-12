@@ -5,6 +5,7 @@
               点击卡片进入 /space/:code/trade/product/:id 或 /trade/resource/:id。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页
 -->
 <template>
   <div class="sp-trade">
@@ -72,7 +73,7 @@
           </div>
           <div v-else-if="!loading" class="empty-tip">没有符合条件的在架对象，试试调整筛选条件</div>
         </div>
-        <div v-if="total > pageSize" class="list__page">
+        <div v-if="total > 0 && total > pageSize" class="list__page">
           <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="prev, pager, next, jumper" background @current-change="fetch" />
         </div>
       </main>
@@ -182,4 +183,13 @@ watch(slug, () => { pageNum.value = 1; fetch(); }, { immediate: true });
   &__page { display: flex; justify-content: center; margin-top: 24px; }
 }
 @media (max-width: 1024px) { .sp-trade__body { grid-template-columns: 1fr; } .filter { position: static; } .list__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) {
+  .sp-trade__banner-inner { padding: 24px 16px; h1 { font-size: 22px; } }
+  .sp-trade__body { padding: 0 16px; margin-top: 16px; }
+  .list__bar { flex-wrap: wrap; gap: 8px; }
+  .list__search { width: 100%; }
+  .list__sort { flex-wrap: wrap; }
+  .list__total { margin-left: 0; width: 100%; }
+  .list__grid { grid-template-columns: 1fr; }
+}
 </style>

@@ -38,10 +38,10 @@ const budget = computed(() => {
   display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #fff; border: 1px solid #eef0f4; border-radius: 10px; cursor: pointer;
   transition: box-shadow 0.2s, transform 0.2s;
   &:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); transform: translateY(-2px); }
-  &__top { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  &__top { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
   &__type { padding: 2px 8px; border-radius: 4px; background: var(--sp-primary-lighter); color: var(--sp-primary-dark); }
   &__urg { padding: 2px 8px; border-radius: 4px; background: #f5f5f5; color: #8c8c8c; &.is-urgent { background: #fff1f0; color: #f5222d; } &.is-high { background: #fff7e6; color: #d46b08; } }
-  &__no { margin-left: auto; color: #bfbfbf; }
+  &__no { margin-left: auto; color: #bfbfbf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__desc { font-size: 13px; color: #8c8c8c; line-height: 1.6; height: 42px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   &__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px dashed #f0f0f0; font-size: 12px; }

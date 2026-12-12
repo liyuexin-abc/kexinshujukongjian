@@ -4,6 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/demand（匿名，仅已上架需求，提出方 / 联系人已脱敏）；点击进入 /space/:code/demand/:id。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏加载更多
 -->
 <template>
   <div class="sp-demand">
@@ -37,7 +38,7 @@
         </div>
         <div v-else-if="!loading" class="empty-tip">暂无符合条件的需求</div>
       </div>
-      <div v-if="rows.length < total" class="more">
+      <div v-if="total > 0 && rows.length < total" class="more">
         <el-button class="more__btn" round :loading="loading" @click="loadMore">加载更多（已显示 {{ rows.length }} / {{ total }}）</el-button>
       </div>
     </div>
@@ -87,6 +88,14 @@ watch(slug, search, { immediate: true });
   &__total { margin-left: auto; font-size: 13px; color: #8c8c8c; b { color: var(--sp-primary); } }
 }
 .grid-wrap { min-height: 320px; }
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; > * { min-width: 0; } }
 .more { display: flex; justify-content: center; margin-top: 24px; &__btn.el-button { color: var(--sp-primary); border-color: var(--sp-primary-light); background: var(--sp-primary-lighter); padding: 0 32px; } }
+@media (max-width: 768px) {
+  .sp-demand__banner-inner { padding: 24px 16px; h1 { font-size: 22px; } }
+  .sp-demand__body { padding: 0 16px; margin-top: 16px; }
+}
+@media (max-width: 768px) {
+  .bar { padding: 6px 12px; &__label { width: 100%; padding-top: 4px; } &__search { flex-wrap: wrap; .el-input { width: 100%; } } &__total { margin-left: 0; } }
+  .grid { grid-template-columns: 1fr; }
+}
 </style>
