@@ -71,7 +71,7 @@
             <el-timeline v-else>
               <el-timeline-item v-for="f in d.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top" :type="f.followType === 'SYSTEM' ? 'info' : 'primary'" :hollow="f.followType === 'SYSTEM'">
                 <div class="flex items-center gap-2">
-                  <el-tag size="small" :type="f.followType === 'SYSTEM' ? 'info' : ''" effect="plain">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</el-tag>
+                  <el-tag size="small" :type="f.followType === 'SYSTEM' ? 'info' : 'primary'" effect="plain">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</el-tag>
                   <b>{{ f.followUserName || '系统' }}</b>
                   <span v-if="f.nextTime" class="text-xs text-gray-400">下次：{{ fmtTime(f.nextTime) }}</span>
                 </div>

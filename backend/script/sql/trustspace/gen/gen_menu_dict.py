@@ -277,7 +277,7 @@ page(3101, '需求库', 3100, 'library', 'ecoAdmin/demand/library/index', 'ts:de
          (1, '查看需求库', 'query', ALL_STAFF),
          (2, '录入客户需求', 'add', ALL_STAFF),
          (3, '编辑需求', 'edit', ALL_STAFF),
-         (4, '删除需求', 'remove', ADMIN_LIKE | {14}),
+         (4, '删除需求', 'remove', ALL_STAFF),  # 架构师 R2 决策：客户经理可删本人草稿，归属校验在 Service
          (5, '需求跟进', 'follow', ALL_STAFF),
          (6, '发布到需求超市', 'publish', ALL_STAFF),
          (7, '需求匹配', 'match', ALL_STAFF),
@@ -289,7 +289,7 @@ page(3102, '需求超市', 3100, 'market', 'ecoAdmin/demand/market/index', 'ts:d
      ALL_STAFF, [
          (1, '查看需求超市', 'query', ALL_STAFF),
          (2, '认领需求', 'claim', ALL_STAFF),
-         (3, '释放认领', 'release', ADMIN_LIKE | {14}),
+         (3, '释放认领', 'release', ALL_STAFF),  # 架构师 R2 决策：客户经理可释放本人认领，归属校验在 Service
      ])
 page(3103, '需求洞察', 3100, 'insight', 'ecoAdmin/demand/insight/index', 'ts:insight:list', 'chart', 3,
      ALL_STAFF, [

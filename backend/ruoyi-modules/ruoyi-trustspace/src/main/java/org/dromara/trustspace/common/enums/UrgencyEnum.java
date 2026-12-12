@@ -1,4 +1,4 @@
-package org.dromara.trustspace.demand.enums;
+package org.dromara.trustspace.common.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

@@ -215,7 +215,9 @@ def main():
     sql(f"insert into ts_demand_shelf(shelf_id,space_id,demand_id,sort_no,shelf_desc,audit_status,shelf_status,create_by,create_time) "
         f"values(209001,{FIN},{did},100,'冒烟待审需求','PENDING','AUDITING',1003,now())")
     r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=20, auditStatusList='PENDING')
-    ok('需求审核队列含待审 1 条（含需求摘要）', r.get('code') == 200 and r.get('total') == 1 and (r.get('rows') or [{}])[0].get('demandName'), str(r)[:300])
+    # W4 冒烟也会发布 PENDING 需求 → 不写死总数，只要求包含本脚本插入的 209001 且带需求摘要
+    mine = [x for x in (r.get('rows') or []) if str(x.get('shelfId')) == '209001']
+    ok('需求审核队列含待审（含需求摘要）', r.get('code') == 200 and r.get('total', 0) >= 1 and mine and mine[0].get('demandName'), str(r)[:300])
     r = admin.post('/trustspace/shelf/demand/reject', {'shelfId': 209001})
     ok('需求驳回无意见被拦截', r.get('code') != 200)
     r = admin.post('/trustspace/shelf/demand/approve', {'shelfId': 209001, 'remark': '同意发布'})

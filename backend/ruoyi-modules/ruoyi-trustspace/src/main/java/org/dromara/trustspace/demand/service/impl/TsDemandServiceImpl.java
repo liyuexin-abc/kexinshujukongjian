@@ -25,7 +25,7 @@ import org.dromara.trustspace.demand.domain.TsDemandFollow;
 import org.dromara.trustspace.demand.domain.TsMatchLog;
 import org.dromara.trustspace.demand.domain.bo.*;
 import org.dromara.trustspace.demand.domain.vo.*;
-import org.dromara.trustspace.demand.enums.*;
+import org.dromara.trustspace.common.enums.*;
 import org.dromara.trustspace.demand.mapper.TsDemandClaimMapper;
 import org.dromara.trustspace.demand.mapper.TsDemandFollowMapper;
 import org.dromara.trustspace.demand.mapper.TsDemandMapper;

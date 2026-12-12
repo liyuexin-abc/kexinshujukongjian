@@ -5,7 +5,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.trustspace.common.enums.IndustryEnum;
 import org.dromara.trustspace.demand.domain.TsDemand;
 import org.dromara.trustspace.demand.domain.vo.TsMatchResultVo;
-import org.dromara.trustspace.demand.enums.DemandTypeEnum;
+import org.dromara.trustspace.common.enums.DemandTypeEnum;
 import org.dromara.trustspace.phase1.dto.P1OrderDTO;
 import org.dromara.trustspace.phase1.dto.P1PageQuery;
 import org.dromara.trustspace.phase1.dto.P1ProductDTO;
