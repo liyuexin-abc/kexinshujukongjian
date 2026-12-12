@@ -23,6 +23,7 @@
 
 【分支与提交】
 - 只在分支 {{BRANCH}} 上开发：git fetch origin && git checkout {{BRANCH}}（分支已存在，不要重建）。
+- **开工自检（防串包）**：执行 git branch --show-current，结果必须等于 {{BRANCH}}，且本提示词第一行的工作包编号必须是 {{WN}}；任何一项不符 → 立即停止，回复「提示词与分支不匹配：我是 {{WN}}，收到的提示词是 …」，等用户重新下发。不得在他人分支上开发。
 - 开工前先 git merge origin/main（保持与主干同步），之后每天至少 merge 一次。
 - 小步提交，信息格式 feat({{SCOPE}}): …，无 Co-authored-by，文件头信息块齐全，UTF-8。
 - 只能改「目录白名单」内的文件。需要改公共件（trustspace/common、enums/trustspace、hooks/trustspace、layout、request.ts、gen_seed.py、01–03 DDL、06_seed.sql）→ 停下来，在回复中用【需架构师】标题写清原因和建议改法，等用户转达架构师决定；不得自行修改。

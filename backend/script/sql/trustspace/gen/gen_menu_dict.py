@@ -474,7 +474,7 @@ DICTS = [
     ('ts_project_status', '项目状态', [('PENDING', '待启动', 'info'), ('IN_PROGRESS', '进行中', 'primary'), ('DELAYED', '已延期', 'danger'),
                                       ('DELIVERED', '已交付', 'warning'), ('CLOSED', '已结项', 'success'), ('TERMINATED', '已终止', 'info')]),
     ('ts_project_deliverable_type', '项目交付物类型', [('DELIVERABLE', '交付物', ''), ('ACCEPTANCE', '验收单', ''), ('CLOSE', '结项报告', '')]),
-    ('ts_report_template', '报告模板', [('DAILY', '经营日报', ''), ('WEEKLY', '经营周报', ''), ('MONTHLY', '经营月报', ''), ('TOPIC', '专题报告', '')]),
+    ('ts_report_template', '报告模板', [('DAILY', '经营日报', ''), ('WEEKLY', '经营周报', ''), ('MONTHLY', '经营月报', ''), ('QUARTERLY', '经营季报', ''), ('TOPIC', '专题报告', '')]),  # QUARTERLY：种子 140005 与 W7 ReportTemplateRegistry 已用，架构师 2026-12-12 补齐字典
     ('ts_report_task_status', '报告任务状态', [('QUEUED', '排队中', 'info'), ('RUNNING', '生成中', 'primary'),
                                              ('SUCCESS', '成功', 'success'), ('FAILED', '失败', 'danger')]),
     ('ts_export_format', '导出格式', [('PDF', 'PDF', ''), ('DOCX', 'DOCX', '')]),
