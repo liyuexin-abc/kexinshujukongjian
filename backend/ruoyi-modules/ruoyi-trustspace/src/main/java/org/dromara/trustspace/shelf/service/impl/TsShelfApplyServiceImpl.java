@@ -14,6 +14,7 @@ import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.enums.ApproveActionEnum;
 import org.dromara.trustspace.common.enums.ShelfObjTypeEnum;
 import org.dromara.trustspace.common.service.ApproveLogService;
+import org.dromara.trustspace.common.service.AttachmentService;
 import org.dromara.trustspace.common.service.BizNoService;
 import org.dromara.trustspace.common.service.TodoService;
 import org.dromara.trustspace.common.util.MaskUtils;
@@ -64,6 +65,8 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     private static final String OFF = "OFF";
     private static final String AUDITING = "AUDITING";
     private static final int EXPORT_LIMIT = 5000;
+    private static final String ATTACH_FIELD = "PROOF";
+    private static final Set<String> ATTACH_SUFFIX = Set.of(".pdf", ".jpg", ".jpeg", ".png");
     private static final Set<String> ORDER_WHITELIST = Set.of("applyTime", "auditTime", "objName");
 
     private final TsShelfApplyMapper applyMapper;
@@ -72,8 +75,10 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     private final ShelfScopeSupport scope;
     private final BizNoService bizNoService;
     private final ApproveLogService approveLogService;
+    private final AttachmentService attachmentService;
     private final TodoService todoService;
     private final UserService userService;
+    private final org.dromara.common.core.service.OssService ossService;
     private final Phase1ResourceGateway resourceGateway;
     private final Phase1ProductGateway productGateway;
 
@@ -93,6 +98,10 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
 
     @Override
     public List<TsShelfApplyVo> listForExport(TsShelfApplyQueryBo bo) {
+        // R5 统一导出守卫（台账 W5-R4-6）：超过 5000 行不静默截断，提示缩小筛选范围
+        if (applyMapper.selectCount(buildWrapper(bo)) > EXPORT_LIMIT) {
+            throw new ServiceException("导出结果超过 5000 行，请缩小筛选范围");
+        }
         LambdaQueryWrapper<TsShelfApply> lqw = buildWrapper(bo).orderByDesc(TsShelfApply::getApplyTime);
         lqw.last("limit " + EXPORT_LIMIT);
         List<TsShelfApplyVo> list = applyMapper.selectVoList(lqw);
@@ -112,6 +121,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
         org.springframework.beans.BeanUtils.copyProperties(brief, vo);
         enrich(vo);
         vo.setLogs(approveLogService.list(BIZ, applyId));
+        vo.setAttachments(attachmentService.list(TsConstants.AttachBiz.SHELF_APPLY, applyId, ATTACH_FIELD));
         vo.setObjSnapshot(snapshot(apply.getObjType(), apply.getObjId()));
         boolean mine = Objects.equals(apply.getCreateBy(), LoginHelper.getUserId());
         vo.setCanAudit(PENDING.equals(apply.getAuditStatus()) && scope.isAuditor() && !mine);
@@ -129,11 +139,40 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
         ShelfObjTypeEnum type = ShelfObjTypeEnum.valueOf(bo.getObjType());
         boolean on = ON.equals(bo.getApplyType());
         List<Long> objIds = bo.getObjIds().stream().distinct().toList();
+        List<Long> ossIds = checkAttachments(bo.getOssIds());
         List<Long> result = new ArrayList<>(objIds.size());
         for (Long objId : objIds) {
-            result.add(submitOne(space, type, objId, on, bo.getShelfDesc()));
+            Long applyId = submitOne(space, type, objId, on, bo.getShelfDesc());
+            // 证明材料：批量提交时每张申请单各自绑定一份（ts_attachment biz=SHELF_APPLY/PROOF）
+            if (!ossIds.isEmpty()) {
+                attachmentService.replace(TsConstants.AttachBiz.SHELF_APPLY, applyId, ATTACH_FIELD, ossIds);
+            }
+            result.add(applyId);
         }
         return result;
+    }
+
+    /** 证明材料校验：≤5、去重、仅 pdf/jpg/png（按 sys_oss 后缀） */
+    private List<Long> checkAttachments(List<Long> ossIds) {
+        if (ossIds == null || ossIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = ossIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.size() > 5) {
+            throw new ServiceException("证明材料最多 5 个");
+        }
+        List<org.dromara.common.core.domain.dto.OssDTO> oss = ossService.selectByIds(
+            ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        if (oss == null || oss.size() != ids.size()) {
+            throw new ServiceException("证明材料文件不存在或已删除");
+        }
+        for (org.dromara.common.core.domain.dto.OssDTO o : oss) {
+            String suffix = StringUtils.lowerCase(StringUtils.defaultString(o.getFileSuffix()));
+            if (!ATTACH_SUFFIX.contains(suffix)) {
+                throw new ServiceException("证明材料仅支持 pdf / jpg / png：" + o.getOriginalName());
+            }
+        }
+        return ids;
     }
 
     private Long submitOne(TsSpace space, ShelfObjTypeEnum type, Long objId, boolean on, String shelfDesc) {

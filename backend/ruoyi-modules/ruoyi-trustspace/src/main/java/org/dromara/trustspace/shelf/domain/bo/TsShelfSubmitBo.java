@@ -29,4 +29,7 @@ public class TsShelfSubmitBo {
     private String applyType;
     @Size(max = 300, message = "上架说明 ≤300 字")
     private String shelfDesc;
+    /** 证明材料 sys_oss.oss_id（≤5，pdf/jpg/png；批量提交时按申请逐条绑定同一组附件）— R5 台账 W1-R4-3 */
+    @Size(max = 5, message = "证明材料最多 5 个")
+    private List<Long> ossIds;
 }

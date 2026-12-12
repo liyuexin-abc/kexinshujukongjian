@@ -35,6 +35,17 @@
           <el-descriptions-item label="申请时间">{{ fmtTime(d.applyTime) }}</el-descriptions-item>
           <el-descriptions-item label="上架说明" :span="2">{{ d.shelfDesc || '—' }}</el-descriptions-item>
           <el-descriptions-item v-if="d.auditRemark" label="审批意见" :span="2">{{ d.auditRemark }}</el-descriptions-item>
+          <!-- R5 台账 W1-R4-3：证明材料（文件名 + 下载） -->
+          <el-descriptions-item label="证明材料" :span="2">
+            <template v-if="d.attachments?.length">
+              <div class="proof-list">
+                <el-link v-for="a in d.attachments" :key="a.attachmentId" type="primary" :href="a.url" target="_blank" :underline="false" class="proof-item" icon="Document">
+                  {{ a.fileName }}<span v-if="a.fileSize" class="text-xs text-gray-400 ml-1">({{ fmtSize(a.fileSize) }})</span>
+                </el-link>
+              </div>
+            </template>
+            <span v-else class="text-gray-400">未提供</span>
+          </el-descriptions-item>
         </el-descriptions>
 
         <div class="mt-4 mb-2 font-600">一期对象快照</div>
@@ -172,8 +183,12 @@ const doWithdraw = async () => {
     audit.saving = false;
   }
 };
+
+const fmtSize = (n?: number) => (!n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 </script>
 
 <style lang="scss" scoped>
+.proof-list { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.proof-item { max-width: 100%; }
 .font-600 { font-weight: 600; }
 </style>

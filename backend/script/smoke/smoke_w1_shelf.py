@@ -11,6 +11,10 @@
     4. P06：需求上架审核 list / approve / reject / offline（种子无 PENDING，脚本先造 1 条）
     5. P04：门户配置 GET / PUT（Banner ≤5、推荐 ≤6、停用空间只读）/ publish
     6. P05：运营中心概览 / 成员 list / add（SPACE_ADMIN 授角色 11）/ toggle / remove / 负责人不可移除
+    7–8. R4：跨包集成（W4 需求→P06→W2 门户；reslib 预置→P06→W2 交易大厅；进度刷新；下架链路）/ 批量上架 + 导出对账
+    9. R5：上架申请证明材料（3 个 ossId → attachments=3；6 个 / docx 被拒；批量逐条绑定）
+    10. R5：P05 咨询/订购意向（W2 门户 ORDER → 列表脱敏 → 回复 REPLIED；ts_manager2 403；只改三列契约）
+    11. R5：导出守卫（造数 5001 行 → JSON 提示「超过 5000 行」；缩小筛选后正常 xlsx；自清理）
   计数类断言基于干净种子，跑过几轮后先重跑 06_seed.sql 还原。
 
 用法：python3 smoke_w1_shelf.py [--base http://localhost:8080] [--redis-pwd trustspace123]
@@ -520,6 +524,97 @@ def main():
         sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={ap_}")
         sql(f"delete from ts_shelf_apply where apply_id={ap_}")
     sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id in ({pick[0]},{pick[1]}) and last_apply_id in ({b_ids[0]},{b_ids[1]})")
+
+    # ------------------------------------------------------------------ R5 §9 证明材料附件（台账 W1-R4-3）
+    print('== 9. 上架申请证明材料：3 个 ossId → 详情 attachments=3；6 个被拒；非 pdf/jpg/png 被拒；批量提交逐条绑定')
+    cand = opr.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=50, selectableOnly='true')
+    pc = [x for x in cand.get('rows') or [] if x.get('selectable')]
+    ok('9 可上架产品候选 ≥ 2', len(pc) >= 2, str(cand)[:200])
+    a_pick = [x['objId'] for x in pc[:2]]
+    # 种子 sys_oss 5001–5099：5001 png / 5002 jpg / 5003 pdf / 5004 pdf / 5005 docx / 5006 png
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': a_pick, 'applyType': 'ON', 'shelfDesc': 'R5 带附件', 'ossIds': [5003, 5004, 5001]})
+    a_ids = r.get('data') or []
+    ok('9 带 3 个 ossId 批量提交 2 条成功', r.get('code') == 200 and len(a_ids) == 2, str(r)[:200])
+    if len(a_ids) == 2:
+        d1 = opr.get(f'/trustspace/shelf/apply/{a_ids[0]}')
+        d2 = admin.get(f'/trustspace/shelf/apply/{a_ids[1]}')
+        att1 = (d1.get('data') or {}).get('attachments') or []
+        att2 = (d2.get('data') or {}).get('attachments') or []
+        ok('9 详情 attachments 长度 = 3（申请人视角）', len(att1) == 3, str(d1)[:300])
+        ok('9 批量提交：第 2 张申请同样绑定 3 个附件（审核人视角，含 fileName/url）', len(att2) == 3 and all(x.get('fileName') and x.get('url') for x in att2), str(att2)[:300])
+        ok('9 SQL 对账 ts_attachment biz=SHELF_APPLY 共 6 行', sql(f"select count(1) from ts_attachment where biz_type='SHELF_APPLY' and biz_id in ({a_ids[0]},{a_ids[1]})") == '6')
+        ok('9 附件顺序按提交 ossIds（5003 在前）', str(att1[0].get('ossId')) == '5003' if att1 else False, str(att1[:1])[:200])
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [pc[2]['objId']] if len(pc) > 2 else a_pick, 'applyType': 'ON', 'ossIds': [5001, 5002, 5003, 5004, 5006, 5007]})
+    ok('9 6 个附件被拒（≤5）', r.get('code') != 200 and '5' in str(r.get('msg')), str(r)[:200])
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [pc[2]['objId']] if len(pc) > 2 else a_pick, 'applyType': 'ON', 'ossIds': [5005]})
+    ok('9 docx 附件被拒（仅 pdf/jpg/png）', r.get('code') != 200 and 'pdf' in str(r.get('msg')), str(r)[:200])
+    ok('9 被拒提交未落库', sql(f"select count(1) from ts_shelf_apply where space_id={FIN} and obj_type='PRODUCT' and audit_status='PENDING' and shelf_desc is null and apply_time > now() - interval '1 minute' and apply_id not in ({','.join(map(str, a_ids)) or '0'})") == '0')
+    # 清理
+    for ap_ in a_ids:
+        sql(f"delete from ts_attachment where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_shelf_apply where apply_id={ap_}")
+    if a_ids:
+        sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id in ({a_pick[0]},{a_pick[1]}) and last_apply_id in ({','.join(map(str, a_ids))})")
+
+    # ------------------------------------------------------------------ R5 §10 P05 咨询 / 订购意向（台账 W2-R4-6）
+    print('== 10. W2 门户提交 ORDER 意向 → P05 咨询页签可见（脱敏）→ 回复 → status=REPLIED；ts_manager2 403；只改三列')
+    portal = Client(a.base, a.redis_pwd)
+    portal.login('ts_portal', 'admin123')
+    sql("delete from ts_portal_consult where content like 'SMOKE_W1%'")
+    pid = sql(f"select obj_id from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON' order by item_id limit 1")
+    pend_before = admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=1, status='PENDING').get('total') or 0
+    r = portal.post('/trustspace/portal/fin/consult', {'objType': 'PRODUCT', 'objId': int(pid), 'content': 'SMOKE_W1 订购意向：希望按月订阅该产品', 'consultType': 'ORDER'})
+    cid = r.get('data')
+    ok('10 W2 门户登录用户提交 ORDER 意向', r.get('code') == 200 and cid, str(r)[:200])
+    lst = admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=20, status='PENDING', consultType='ORDER')
+    row = next((x for x in lst.get('rows') or [] if str(x.get('consultId')) == str(cid)), None)
+    ok('10 P05 咨询页签 PENDING total +1 且含该条', (admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=1, status='PENDING').get('total') or 0) == pend_before + 1 and row is not None, str(lst)[:300])
+    raw_phone = sql(f"select coalesce(consult_phone,'') from ts_portal_consult where consult_id={cid}")
+    ok('10 联系人手机号脱敏（含 * 或为空）', row is not None and (not raw_phone or (row.get('consultPhone') or '').count('*') >= 4 and row.get('consultPhone') != raw_phone), str(row)[:200])
+    ok('10 类型 ORDER / 对象名称 / 内容回显', row is not None and row.get('consultType') == 'ORDER' and row.get('objName') and 'SMOKE_W1' in row.get('content', ''))
+    r = admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=5, orderByColumn='createTime', isAsc='desc')
+    ok('10 排序白名单 createTime desc 生效', r.get('code') == 200 and len(r.get('rows') or []) >= 1, str(r)[:200])
+    r = admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=5, orderByColumn='consult_phone;drop', isAsc='desc')
+    ok('10 非白名单排序被忽略（200，走默认排序）', r.get('code') == 200)
+    r = pure.put(f'/trustspace/space/consult/{cid}/reply', {'replyContent': '越权'})
+    ok('10 ts_manager2 回复 403', r.get('code') == 403, str(r)[:200])
+    r = pure.get('/trustspace/space/consult/list', pageNum=1, pageSize=1)
+    ok('10 ts_manager2 列表 403', r.get('code') == 403, str(r)[:200])
+    r = admin.put(f'/trustspace/space/consult/{cid}/reply', {'replyContent': ''})
+    ok('10 空回复被拒', r.get('code') != 200)
+    snap = sql(f"select obj_type||'|'||obj_id||'|'||coalesce(obj_name,'')||'|'||consult_type||'|'||coalesce(consult_name,'')||'|'||coalesce(consult_phone,'')||'|'||content||'|'||coalesce(consult_user_id::text,'') from ts_portal_consult where consult_id={cid}")
+    r = admin.put(f'/trustspace/space/consult/{cid}/reply', {'replyContent': 'SMOKE_W1 回复：已安排客户经理联系'})
+    ok('10 回复成功', r.get('code') == 200, str(r)[:200])
+    ok('10 status=REPLIED + reply_content/reply_time 落库', sql(f"select status from ts_portal_consult where consult_id={cid}") == 'REPLIED'
+       and sql(f"select count(1) from ts_portal_consult where consult_id={cid} and reply_content like 'SMOKE_W1 回复%' and reply_time is not null") == '1')
+    snap2 = sql(f"select obj_type||'|'||obj_id||'|'||coalesce(obj_name,'')||'|'||consult_type||'|'||coalesce(consult_name,'')||'|'||coalesce(consult_phone,'')||'|'||content||'|'||coalesce(consult_user_id::text,'') from ts_portal_consult where consult_id={cid}")
+    ok('10 契约：除 reply_content/reply_time/status 外其余列未变', snap == snap2, f'{snap} vs {snap2}')
+    r = admin.put(f'/trustspace/space/consult/{cid}/reply', {'replyContent': '再回复'})
+    ok('10 已回复的不可再回复', r.get('code') != 200, str(r)[:200])
+    r = admin.get('/trustspace/space/consult/list', pageNum=1, pageSize=20, status='REPLIED')
+    ok('10 REPLIED 筛选可见该条（含 replyContent）', any(str(x.get('consultId')) == str(cid) and x.get('replyContent') for x in r.get('rows') or []))
+    sql(f"delete from ts_portal_consult where consult_id={cid}")
+
+    # ------------------------------------------------------------------ R5 §11 导出守卫（台账 W5-R4-6）
+    print('== 11. 导出守卫：> 5000 行抛「导出结果超过 5000 行，请缩小筛选范围」；≤ 5000 正常')
+    # 造数：向 ts_shelf_item 插入 5001 条 OFF 的临时行（marker obj_code=SMOKE_W1_GUARD），导出后删除
+    guard_n = 5001
+    sql(f"delete from ts_shelf_item where obj_code='SMOKE_W1_GUARD'")
+    sql(f"""insert into ts_shelf_item (item_id, space_id, obj_type, obj_id, obj_code, obj_name, subject_id, subject_name, shelf_status, off_time, create_time)
+            select 9900000000 + g, {FIN}, 'RESOURCE', 9900000000 + g, 'SMOKE_W1_GUARD', 'SMOKE_W1_GUARD_' || g, {SELLER_SUBJECT}, '冒烟', 'OFF', now(), now()
+            from generate_series(1, {guard_n}) g""")
+    ok(f'11 造数 {guard_n} 行 OFF 资源', sql("select count(1) from ts_shelf_item where obj_code='SMOKE_W1_GUARD'") == str(guard_n))
+    rr = admin.s.post(admin.base + '/trustspace/shelf/item/export', headers=admin._h(), params={'objType': 'RESOURCE', 'shelfStatusList': 'OFF'})
+    body = rr.text[:300]
+    ok('11 在架清单导出 > 5000 行 → 不静默截断，返回 JSON 提示', rr.headers.get('Content-Type', '').startswith('application/json') and '5000' in body and '缩小筛选范围' in body, body)
+    rr = admin.s.post(admin.base + '/trustspace/shelf/item/export', headers=admin._h(), params={'objType': 'RESOURCE', 'shelfStatusList': 'OFF', 'keyword': 'SMOKE_W1_GUARD_1'})
+    ok('11 缩小筛选后（≤ 5000）正常导出 xlsx', rr.status_code == 200 and not rr.headers.get('Content-Type', '').startswith('application/json'), rr.headers.get('Content-Type'))
+    sql("delete from ts_shelf_item where obj_code='SMOKE_W1_GUARD'")
+    ok('11 造数已清理', sql("select count(1) from ts_shelf_item where obj_code='SMOKE_W1_GUARD'") == '0')
+    rr = admin.s.post(admin.base + '/trustspace/shelf/apply/export', headers=admin._h(), params={'objType': 'PRODUCT'})
+    ok('11 审批清单导出（当前 ≤ 5000）正常 xlsx', rr.status_code == 200 and not rr.headers.get('Content-Type', '').startswith('application/json'))
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)

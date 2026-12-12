@@ -1,7 +1,7 @@
 <!--
   标题：      spaceAdmin/space/portalConfig/index.vue
   功能：      P04 门户配置：顶部空间切换（useSpaceStore.setCurrentSpace）→ 基本信息（标题 / Logo / 主题色（7 行业预设）/ 标语 / 简介 Editor）
-              → 栏目开关与排序（columnsJson）→ Banner ≤5（ImageUpload + 标题 + 链接，原生拖拽排序）→ 推荐伙伴 ≤6（穿梭框，候选 = 本空间 ACTIVE 伙伴）
+              → 栏目开关与排序（columnsJson）→ Banner ≤5（ImageUpload + 标题 + 链接，原生拖拽排序）→ 推荐数仓 ≤6（穿梭框，候选 = 本空间 ACTIVE 伙伴）
               → 保存 PUT（保存即生效）/ 发布 / 预览门户（新窗口 /space/{code}/home?preview=1）。停用空间整表单只读。
   说明：      数据来源 GET/PUT /trustspace/space/portal/{spaceId}、PUT /publish；伙伴候选 GET /trustspace/partner/list（W3，只读）。
   当前版本：   2.0
@@ -12,7 +12,7 @@
     <div class="page-head">
       <div>
         <div class="page-head__title">门户配置</div>
-        <div class="page-head__desc">按空间维护门户标题、Logo、主题色、标语、简介、栏目、Banner（≤5）与推荐伙伴（≤6）；保存即生效，可预览门户效果。</div>
+        <div class="page-head__desc">按空间维护门户标题、Logo、主题色、标语、简介、栏目、Banner（≤5）与推荐数仓（≤6）；保存即生效，可预览门户效果。</div>
       </div>
       <div class="flex items-center gap-2">
         <span class="text-sm text-gray-500">当前空间</span>
@@ -90,9 +90,9 @@
             </div>
           </el-card>
 
-          <!-- 推荐伙伴 -->
+          <!-- 推荐数仓 -->
           <el-card shadow="never">
-            <template #header><b>推荐伙伴</b><span class="ml-2 text-xs text-gray-400">{{ recommendIds.length }} / 6，仅本空间合作中伙伴</span></template>
+            <template #header><b>推荐数仓</b><span class="ml-2 text-xs text-gray-400">{{ recommendIds.length }} / 6，候选 = 本空间已入驻（合作中）主体</span></template>
             <el-transfer v-model="recommendIds" :data="partnerOptions" :props="{ key: 'partnerId', label: 'label' }" :titles="['候选伙伴', '门户推荐']" filterable filter-placeholder="搜索伙伴" :button-texts="['移除', '推荐']" @change="onRecommendChange">
               <template #default="{ option }">
                 <span class="flex items-center gap-1"><el-tag size="small" :type="levelType(option.partnerLevel)" effect="plain">{{ dictLabel(ts_partner_level, option.partnerLevel) }}</el-tag>{{ option.label }}</span>
@@ -214,7 +214,7 @@ const onDrop = (to: number) => {
   const arr = banners.value; const [m] = arr.splice(from, 1); arr.splice(to, 0, m);
 };
 const onRecommendChange = (val: (number | string)[]) => {
-  if (val.length > 6) { ElMessage.warning('推荐伙伴最多 6 个'); recommendIds.value = val.slice(0, 6); }
+  if (val.length > 6) { ElMessage.warning('推荐数仓最多 6 个'); recommendIds.value = val.slice(0, 6); }
 };
 
 // ---------------------------------------------------------------- 保存 / 发布 / 预览
@@ -232,7 +232,7 @@ const save = async () => {
   await formRef.value?.validate();
   if (banners.value.length > 5) { ElMessage.warning('Banner 最多 5 张'); return; }
   if (banners.value.some((b) => !firstOssId(b.ossIds))) { ElMessage.warning('存在未上传图片的 Banner，请补充或删除'); return; }
-  if (recommendIds.value.length > 6) { ElMessage.warning('推荐伙伴最多 6 个'); return; }
+  if (recommendIds.value.length > 6) { ElMessage.warning('推荐数仓最多 6 个'); return; }
   saving.value = true;
   try {
     await savePortalConfig(spaceStore.currentSpaceId, buildBo());

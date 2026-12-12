@@ -11,12 +11,15 @@
     4. 匿名打开子空间门户 /space/fin/trade（W2 页面）：断言未被重定向 + 门户布局渲染 + 公开接口 /trustspace/portal/fin/trade 含该产品
     5. ts_admin 打开 P04 门户配置：改标题 + 添加 1 条 Banner（el-upload 走 route mock，沙箱无 MinIO）+ 推荐伙伴改选 2 个 → 保存
        → 匿名经 /trustspace/portal/fin/config 断言标题 / Banner 数 / 推荐数变化（W2 首页仍为占位，不做页面文案断言）→ 经 API 还原原配置
+    6–12. 第 4 轮：P04 栏目 / Banner 发布 → 匿名首页断言；W4 需求 → P06 → 门户；批量上架 + 导出；下架链路；P05 成员；P03 ?applyId；卖方范围
+    13. 第 5 轮：P07 带 2 个证明材料提交（el-upload 经 route mock → 种子 ossId 5003/5004）→ P06 详情抽屉显示附件（文件名 + 下载）
+    14. 第 5 轮：W2 门户匿名咨询 → P05「咨询 / 订购意向」页签（手机号脱敏）→ 回复 → REPLIED
   另：步骤 1 以卖方 token 不带 X-Space-Id 调 /shelf/item/list，断言 spaceId 回退为其伙伴所属空间（ShelfScopeSupport.resolveSpaceId）。
   每步截图到 shots/w1/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码经 redis-cli 直读；脚本会把 ts_seller 主体在 FIN 的 1 个在架产品先置为 OFF 以保证有可上架候选（可重复运行）。
 用法：python3 e2e_w1_shelf.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 
-版本：v2.0.0-m1   创建：AI研发（W1）   日期：2026-12-12   更新：2026-12-12 第 3 轮（步骤 4 改为匿名断言 + 新增步骤 5 P04 + 卖方 spaceId 回退断言）
+版本：v2.0.0-m1   创建：AI研发（W1）   日期：2026-12-12   更新：2026-12-12 第 5 轮（14 步：+证明材料附件 / +P05 咨询页签回复）
 """
 import argparse
 import base64
@@ -554,6 +557,111 @@ def main():
         assert '/space-admin/shelf/audit' not in page.url or page.locator('.table-toolbar button', has_text='批量通过').count() == 0, '卖方不应能批量通过'
         shot(page, 'p07_seller_scope')
         print('   卖方数据范围与按钮权限正确')
+
+        # ------------------------------------------------------------ 13. R5：P07 带证明材料提交 → P06 详情抽屉看到附件（台账 W1-R4-3）
+        PHASE[0] = 'p07-proof'
+        print('== 13. ts_operator P07 发起上架 + 2 个证明材料（el-upload 经 route mock → 种子 ossId 5003/5004）→ ts_admin P06 抽屉显示附件')
+        print('   （冷却 60s 规避验证码限流）')
+        time.sleep(60)
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_operator', 'admin123')
+        page.evaluate(f"localStorage.setItem('ts-current-space-id', '{FIN}')")
+        # 沙箱无 MinIO：上传请求 mock 为种子 sys_oss 5003（license-3.pdf）/ 5004（cert-4.pdf），轮流返回
+        proof_oss = [{'ossId': '5003', 'fileName': 'license-3.pdf', 'url': 'https://example.com/trustspace/mock/license-3.pdf'},
+                     {'ossId': '5004', 'fileName': 'cert-4.pdf', 'url': 'https://example.com/trustspace/mock/cert-4.pdf'}]
+        proof_i = [0]
+        def _proof_upload(route):
+            d = proof_oss[proof_i[0] % 2]; proof_i[0] += 1
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'code': 200, 'msg': '操作成功', 'data': d}))
+        page.route('**/dev-api/resource/oss/upload', _proof_upload)
+        pdf_path = os.path.join(SHOTS, '_e2e_proof.pdf')
+        with open(pdf_path, 'wb') as f:
+            f.write(b'%PDF-1.4\n%E2E proof\n%%EOF\n')
+        page.goto(a.base + '/space-admin/shelf/manage?objType=PRODUCT')
+        page.wait_for_selector('.table-card .el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        page.locator('.page-head button', has_text='发起上架').click()
+        page.wait_for_selector('.el-dialog', timeout=10000)
+        page.wait_for_timeout(1200)
+        dlg = page.locator('.el-dialog').last
+        sel_rows = dlg.locator('.el-table__row').filter(has=page.locator('.el-checkbox:not(.is-disabled)'))
+        assert sel_rows.count() >= 1, '可勾选候选产品应 ≥1'
+        name13 = sel_rows.nth(0).locator('td').nth(1).inner_text().strip().split('\n')[0].strip()
+        sel_rows.nth(0).locator('.el-checkbox').click()
+        page.wait_for_timeout(300)
+        dlg.locator('button', has_text='下一步').click()
+        page.wait_for_timeout(400)
+        dlg.locator('textarea').fill('E2E 带附件上架')
+        assert dlg.locator('.el-form-item', has_text='证明材料').count() == 1, '第二步应有「证明材料」上传项'
+        dlg.locator('.proof-upload input[type=file]').set_input_files(pdf_path)
+        page.wait_for_timeout(900)
+        dlg.locator('.proof-upload input[type=file]').set_input_files(pdf_path)
+        page.wait_for_timeout(1200)
+        up_txt = dlg.locator('.el-form-item', has_text='证明材料').inner_text()
+        assert 'license-3.pdf' in up_txt and 'cert-4.pdf' in up_txt, f'上传列表应显示 2 个文件：{up_txt[:200]}'
+        shot(page, 'p07_proof_step2')
+        dlg.locator('button', has_text='提交上架申请').click()
+        page.wait_for_timeout(1500)
+        page.unroute('**/dev-api/resource/oss/upload')
+        os.remove(pdf_path)
+        id13 = sql(f"select apply_id from ts_shelf_apply where space_id={FIN} and obj_type='PRODUCT' and audit_status='PENDING' and shelf_desc='E2E 带附件上架' order by apply_id desc limit 1")
+        assert id13, '应产生 1 条待审申请'
+        assert sql(f"select string_agg(oss_id::text, ',' order by sort_no) from ts_attachment where biz_type='SHELF_APPLY' and biz_id={id13}") == '5003,5004', '申请应绑定 2 个附件 5003,5004'
+        print('   已提交带 2 个附件的上架申请：', name13, id13)
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+        page.goto(a.base + '/space-admin/shelf/audit?tab=PRODUCT&applyId=' + id13)
+        page.wait_for_selector('.el-drawer:visible, .el-drawer.open', timeout=20000)
+        page.wait_for_timeout(1200)
+        drawer = page.locator('.el-drawer:visible, .el-drawer.open').last
+        dtxt = drawer.inner_text()
+        assert '证明材料' in dtxt and 'license-3.pdf' in dtxt and 'cert-4.pdf' in dtxt, f'P06 详情抽屉应显示 2 个附件：{dtxt[:300]}'
+        assert drawer.locator('.proof-item[href*="license-3.pdf"]').count() == 1, '附件应为可下载链接'
+        shot(page, 'p06_proof_drawer')
+        # 清理（经审批驳回会留历史，这里直接 SQL 清理临时数据）
+        sql(f"delete from ts_attachment where biz_type='SHELF_APPLY' and biz_id={id13}")
+        sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={id13}")
+        sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={id13}")
+        sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and last_apply_id={id13} and shelf_status='AUDITING'")
+        sql(f"delete from ts_shelf_apply where apply_id={id13}")
+        print('   P06 抽屉显示附件（文件名 + 下载链接）；临时数据已清理')
+
+        # ------------------------------------------------------------ 14. R5：P05 咨询 / 订购意向页签回复（台账 W2-R4-6）
+        PHASE[0] = 'p05-consult'
+        print('== 14. W2 门户匿名咨询 → ts_admin P05「咨询 / 订购意向」页签可见（脱敏）→ 回复 → 已回复')
+        sql("delete from ts_portal_consult where content like 'E2E_W1 咨询%'")
+        pid14 = sql(f"select obj_id from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON' order by item_id limit 1")
+        rc = ctx.request.post(a.base + '/dev-api/trustspace/portal/fin/consult', headers={'clientid': _sf.CLIENT_ID, 'Content-Type': 'application/json'},
+                              data=json.dumps({'objType': 'PRODUCT', 'objId': int(pid14), 'content': 'E2E_W1 咨询：想了解该产品的接口方式与价格', 'consultName': '测试联系人', 'consultPhone': '13900000001'})).json()
+        assert rc.get('code') == 200, f'门户匿名咨询应成功：{rc}'
+        cid14 = rc.get('data')
+        page.goto(a.base + '/space-admin/space/operation-center')
+        page.wait_for_selector('.stat-grid .stat-card', timeout=20000)
+        page.wait_for_timeout(800)
+        page.locator('.el-tabs__item', has_text='咨询 / 订购意向').click()
+        page.wait_for_timeout(1200)
+        ctab = page.locator('.consult-table')
+        crow = ctab.locator('.el-table__row', has_text='E2E_W1 咨询').first
+        assert crow.count() == 1, '咨询页签应出现该条'
+        ctxt = crow.inner_text()
+        assert '139****0001' in ctxt and '13900000001' not in ctxt, f'手机号应脱敏：{ctxt}'
+        assert '咨询' in ctxt and '待回复' in ctxt, f'类型 / 状态应为字典中文：{ctxt}'
+        shot(page, 'p05_consult_tab')
+        crow.locator('button', has_text='回复').click()
+        page.wait_for_selector('.el-dialog:visible', timeout=5000)
+        cdlg = page.locator('.el-dialog:visible').last
+        assert 'E2E_W1 咨询' in cdlg.inner_text()
+        cdlg.locator('textarea').fill('E2E_W1 回复：已安排客户经理 1 个工作日内联系')
+        shot(page, 'p05_consult_reply')
+        cdlg.locator('button', has_text='提交回复').click()
+        page.wait_for_timeout(1500)
+        assert sql(f"select status from ts_portal_consult where consult_id={cid14}") == 'REPLIED', '回复后 status 应为 REPLIED'
+        assert sql(f"select count(1) from ts_portal_consult where consult_id={cid14} and reply_content like 'E2E_W1 回复%' and reply_time is not null") == '1'
+        crow = ctab.locator('.el-table__row', has_text='E2E_W1 咨询').first
+        assert '已回复' in crow.inner_text() and crow.locator('button', has_text='查看').count() == 1, '列表应刷新为已回复 + 查看'
+        shot(page, 'p05_consult_replied')
+        sql(f"delete from ts_portal_consult where consult_id={cid14}")
+        print('   咨询已回复 → REPLIED；临时数据已清理')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')

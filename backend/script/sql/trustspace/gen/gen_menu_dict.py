@@ -120,6 +120,7 @@ page(2014, '子空间运营中心', 2010, 'operation-center', 'spaceAdmin/space/
          (3, '跳转各模块', 'jump', ALL_STAFF),
          (4, '空间成员管理', 'member', ADMIN_LIKE | {14}),
          (5, '查看行业预置模板', 'template', ALL_STAFF),
+         (6, '处理咨询意向', 'consult', ADMIN_LIKE | {14}),   # R5 台账 W2-R4-6：P05 咨询/订购意向页签（list + reply）
      ])
 
 dir_menu(2100, '上架', 2000, 'shelf', 'shopping', 3, ALL_STAFF | SELLER_LIKE)

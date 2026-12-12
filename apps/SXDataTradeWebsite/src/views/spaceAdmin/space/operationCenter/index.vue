@@ -115,10 +115,70 @@
             </div>
           </div>
         </el-tab-pane>
+
+        <!-- 咨询 / 订购意向（R5 台账 W2-R4-6：只读 W2 的 ts_portal_consult，运营回复仅写 reply_content / reply_time / status） -->
+        <el-tab-pane v-if="checkPermi(['ts:opCenter:consult'])" name="consults">
+          <template #label>咨询 / 订购意向<el-badge v-if="cPending" :value="cPending" class="ml-1" type="warning" /></template>
+          <div class="table-toolbar consult-toolbar">
+            <el-select v-model="cq.consultType" placeholder="类型" clearable style="width: 150px" @change="cSearch">
+              <el-option v-for="o in ts_consult_type" :key="o.value" :label="o.label" :value="o.value" />
+            </el-select>
+            <el-select v-model="cq.status" placeholder="状态" clearable style="width: 130px" @change="cSearch">
+              <el-option v-for="o in ts_consult_status" :key="o.value" :label="o.label" :value="o.value" />
+            </el-select>
+            <el-input v-model="cq.keyword" placeholder="对象名称 / 内容" clearable maxlength="50" style="width: 220px" @keyup.enter="cSearch" @clear="cSearch" />
+            <el-button icon="Search" @click="cSearch">查询</el-button>
+            <el-button icon="Refresh" @click="cReset">重置</el-button>
+          </div>
+          <el-table v-loading="cLoading" :data="cRows" border row-key="consultId" class="consult-table" @sort-change="cSort">
+            <el-table-column prop="consultType" label="类型" width="130">
+              <template #default="{ row }"><el-tag size="small" :type="row.consultType === 'ORDER' ? 'warning' : 'info'">{{ dictLabel(ts_consult_type, row.consultType) }}</el-tag></template>
+            </el-table-column>
+            <el-table-column prop="objName" label="对象" min-width="180" show-overflow-tooltip>
+              <template #default="{ row }"><span class="text-xs text-gray-400 mr-1">{{ objTypeLabel(row.objType) }}</span>{{ row.objName || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="联系人" width="170">
+              <template #default="{ row }">{{ row.consultName || '—' }}<span v-if="row.consultPhone" class="text-xs text-gray-400 ml-1">{{ row.consultPhone }}</span></template>
+            </el-table-column>
+            <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
+            <el-table-column prop="status" label="状态" width="100" sortable="custom">
+              <template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_consult_status, row.status) }}</span></template>
+            </el-table-column>
+            <el-table-column prop="createTime" label="时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.createTime) }}</template></el-table-column>
+            <el-table-column label="操作" width="110" fixed="right">
+              <template #default="{ row }">
+                <el-button v-if="row.status === 'PENDING'" link type="primary" icon="ChatLineSquare" @click="openReply(row)">回复</el-button>
+                <el-button v-else link type="info" icon="View" @click="openReply(row)">查看</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <pagination v-show="cTotal > 0" v-model:page="cPageNum" v-model:limit="cPageSize" :total="cTotal" @pagination="cLoad" />
+        </el-tab-pane>
       </el-tabs>
     </div>
 
     <!-- 新增成员 -->
+    <!-- 回复咨询 / 订购意向 -->
+    <el-dialog v-model="reply.visible" :title="reply.row?.status === 'PENDING' ? '回复咨询 / 订购意向' : '咨询详情'" width="560px" destroy-on-close append-to-body class="consult-reply-dialog">
+      <el-descriptions v-if="reply.row" :column="1" border size="small" class="mb-3">
+        <el-descriptions-item label="类型">{{ dictLabel(ts_consult_type, reply.row.consultType) }}</el-descriptions-item>
+        <el-descriptions-item label="对象">{{ objTypeLabel(reply.row.objType) }} · {{ reply.row.objName || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="联系人">{{ reply.row.consultName || '—' }} {{ reply.row.consultPhone || '' }}</el-descriptions-item>
+        <el-descriptions-item label="内容">{{ reply.row.content }}</el-descriptions-item>
+        <el-descriptions-item label="提交时间">{{ fmtTime(reply.row.createTime) }}</el-descriptions-item>
+        <el-descriptions-item v-if="reply.row.status !== 'PENDING'" label="回复">{{ reply.row.replyContent || '—' }}<span class="text-xs text-gray-400 ml-2">{{ fmtTime(reply.row.replyTime) }}</span></el-descriptions-item>
+      </el-descriptions>
+      <el-form v-if="reply.row?.status === 'PENDING'" ref="replyFormRef" :model="reply" :rules="replyRules" label-width="70px">
+        <el-form-item label="回复" prop="content">
+          <el-input v-model="reply.content" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="跟进结果 / 联系方式说明等（≤1000 字）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reply.visible = false">{{ reply.row?.status === 'PENDING' ? '取消' : '关闭' }}</el-button>
+        <el-button v-if="reply.row?.status === 'PENDING'" type="primary" :loading="reply.saving" @click="submitReply">提交回复</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="add.visible" title="新增空间成员" width="520px" destroy-on-close append-to-body>
       <el-form ref="addFormRef" :model="add.form" :rules="addRules" label-width="90px">
         <el-form-item label="选择用户" prop="userId">
@@ -144,20 +204,22 @@
 
 <script setup lang="ts" name="SpaceOperationCenter">
 import { searchUserOptions } from '@/api/trustspace/common';
-import { addSpaceMember, getOpCenterOverview, listSpaceMembers, removeSpaceMember, toggleSpaceMember } from '@/api/trustspace/member';
-import type { MemberRole, TsOpCenterOverviewVo, TsSpaceMemberVo } from '@/api/trustspace/member/types';
+import { addSpaceMember, getOpCenterOverview, listSpaceConsults, listSpaceMembers, removeSpaceMember, replySpaceConsult, toggleSpaceMember } from '@/api/trustspace/member';
+import type { MemberRole, TsOpCenterOverviewVo, TsSpaceConsultQuery, TsSpaceConsultVo, TsSpaceMemberVo } from '@/api/trustspace/member/types';
+import type { PageQuery } from '@/api/trustspace/types';
 import { listSpaceTemplates } from '@/api/trustspace/space';
 import type { TsSpaceTemplateVo } from '@/api/trustspace/space/types';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { SpaceStatus, industryOf, pillClass } from '@/enums/trustspace';
-import { useConfirmAction } from '@/hooks/trustspace';
+import { useConfirmAction, usePageList } from '@/hooks/trustspace';
+import { checkPermi } from '@/utils/permission';
 import { useSpaceStore } from '@/store/modules/space';
 import { fmtDate, fmtTime } from '@/utils/trustspace/format';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { ts_space_status, ts_member_role } = toRefs<any>(proxy?.useDict('ts_space_status', 'ts_member_role'));
+const { ts_space_status, ts_member_role, ts_consult_type, ts_consult_status } = toRefs<any>(proxy?.useDict('ts_space_status', 'ts_member_role', 'ts_consult_type', 'ts_consult_status'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 const router = useRouter();
 const spaceStore = useSpaceStore();
@@ -206,7 +268,7 @@ const loadMembers = async () => {
   }
 };
 const roleTagType = (r: MemberRole) => (r === 'SPACE_ADMIN' ? 'danger' : r === 'OPERATOR' ? 'primary' : 'info');
-const refreshAll = async () => { await Promise.all([loadOverview(), loadMembers()]); };
+const refreshAll = async () => { await Promise.all([loadOverview(), loadMembers(), loadConsultPending(), tab.value === 'consults' ? cLoad() : Promise.resolve()]); };
 
 const handleToggle = (row: TsSpaceMemberVo) => {
   const enable = row.status !== '0';
@@ -255,6 +317,43 @@ const submitAdd = async () => {
   }
 };
 
+// ---------------------------------------------------------------- 咨询 / 订购意向（R5）
+const OBJ_TYPE_LABEL: Record<string, string> = { PRODUCT: '产品', RESOURCE: '资源', DEMAND: '需求', PARTNER: '数商' };
+const objTypeLabel = (t?: string) => (t ? OBJ_TYPE_LABEL[t] || t : '');
+const { loading: cLoading, rows: cRows, total: cTotal, pageNum: cPageNum, pageSize: cPageSize, query: cq, load: cLoad, search: cSearch, reset: cReset, onSortChange: cSort } =
+  usePageList<TsSpaceConsultQuery & PageQuery, TsSpaceConsultVo>({
+    fetcher: (q) => listSpaceConsults({ ...q, spaceId: spaceStore.currentSpaceId || undefined }),
+    initialQuery: () => ({ consultType: '', status: '', keyword: '' }) as any,
+    sortable: ['createTime', 'replyTime', 'status'],
+    immediate: false
+  });
+const cPending = ref(0);
+const loadConsultPending = async () => {
+  if (!spaceStore.currentSpaceId || !checkPermi(['ts:opCenter:consult'])) { cPending.value = 0; return; }
+  try {
+    const res: any = await listSpaceConsults({ pageNum: 1, pageSize: 1, status: 'PENDING', spaceId: spaceStore.currentSpaceId });
+    cPending.value = res.total || 0;
+  } catch { cPending.value = 0; }
+};
+const replyFormRef = ref<FormInstance>();
+const reply = reactive<{ visible: boolean; saving: boolean; row: TsSpaceConsultVo | null; content: string }>({ visible: false, saving: false, row: null, content: '' });
+const replyRules: FormRules = { content: [{ required: true, message: '请填写回复内容', trigger: 'blur' }, { max: 1000, message: '回复 ≤1000 字', trigger: 'blur' }] };
+const openReply = (row: TsSpaceConsultVo) => { reply.row = row; reply.content = ''; reply.visible = true; };
+const submitReply = async () => {
+  await replyFormRef.value?.validate();
+  if (!reply.row) return;
+  reply.saving = true;
+  try {
+    await replySpaceConsult(reply.row.consultId, reply.content.trim());
+    ElMessage.success('已回复');
+    reply.visible = false;
+    await Promise.all([cLoad(), loadConsultPending()]);
+  } finally {
+    reply.saving = false;
+  }
+};
+watch(tab, (t) => { if (t === 'consults' && !cRows.value.length) cLoad(); });
+
 // ---------------------------------------------------------------- 模板 / 切换 / 门户
 const templates = ref<TsSpaceTemplateVo[]>([]);
 const parseColumns = (json?: string): string[] => {
@@ -280,4 +379,5 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .stat-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
 .obj-card--current { box-shadow: 0 0 0 2px var(--el-color-success) inset; }
+.consult-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 </style>

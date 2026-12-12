@@ -76,6 +76,10 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
 
     @Override
     public List<TsShelfItemVo> listForExport(TsShelfItemQueryBo bo) {
+        // R5 统一导出守卫（台账 W5-R4-6）：超过 5000 行不静默截断，提示缩小筛选范围
+        if (itemMapper.selectCount(buildWrapper(bo)) > EXPORT_LIMIT) {
+            throw new ServiceException("导出结果超过 5000 行，请缩小筛选范围");
+        }
         LambdaQueryWrapper<TsShelfItem> lqw = buildWrapper(bo).orderByDesc(TsShelfItem::getShelfTime);
         lqw.last("limit " + EXPORT_LIMIT);
         return itemMapper.selectVoList(lqw);
