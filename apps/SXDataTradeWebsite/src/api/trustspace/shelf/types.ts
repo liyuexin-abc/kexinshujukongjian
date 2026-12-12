@@ -5,7 +5,7 @@
  * 当前版本：   2.0
  * 创建信息：   AI研发（W1） 2026-12-12
  */
-import type { ApproveLogVo, PageQuery } from '../types';
+import type { ApproveLogVo, PageQuery, AttachmentVo } from '../types';
 
 export type ShelfObjType = 'RESOURCE' | 'PRODUCT';
 export type ShelfApplyType = 'ON' | 'OFF';
@@ -43,6 +43,8 @@ export interface TsShelfApplyVo {
 
 export interface TsShelfApplyDetailVo extends TsShelfApplyVo {
   logs?: ApproveLogVo[];
+  /** 证明材料（biz=SHELF_APPLY / field=PROOF） */
+  attachments?: AttachmentVo[];
   /** P1ResourceDTO / P1ProductDTO 原文 */
   objSnapshot?: Record<string, any> | null;
   canAudit?: boolean;
@@ -67,6 +69,8 @@ export interface TsShelfSubmitBo {
   objIds: (number | string)[];
   applyType: ShelfApplyType;
   shelfDesc?: string;
+  /** 证明材料 ossId（≤5，pdf/jpg/png；批量提交时每张申请各绑定一份） */
+  ossIds?: (number | string)[];
 }
 
 export interface TsShelfAuditBo {

@@ -1,6 +1,6 @@
 <!--
   标题：      spaceAdmin/shelf/components/CandidatePickerDialog.vue
-  功能：      发起上架弹窗：两步 —— ① 候选检索（经一期 Gateway，叠加本空间在架状态，仅 selectable 可勾选，跨页累计）→ ② 填写上架说明 → 批量提交。
+  功能：      发起上架弹窗：两步 —— ① 候选检索（经一期 Gateway，叠加本空间在架状态，仅 selectable 可勾选，跨页累计）→ ② 填写上架说明 + 证明材料（≤5，pdf/jpg/png）→ 批量提交（附件按申请逐条绑定）。
   说明：      数据来源 GET /trustspace/shelf/candidate/resources|products；提交 POST /trustspace/shelf/apply/submit（objIds ≤50）；成功 emit('submitted', ids)。
   当前版本：   2.0
   创建信息：   AI研发（W1） 2026-12-12
@@ -53,6 +53,11 @@
         <el-form-item label="上架说明" prop="shelfDesc">
           <el-input v-model="form.shelfDesc" type="textarea" :rows="4" maxlength="300" show-word-limit placeholder="说明数据已脱敏 / 质量校验情况、面向本空间的应用价值等（≤300 字）" />
         </el-form-item>
+        <!-- R5 台账 W1-R4-3：证明材料 ≤5（pdf/jpg/png，单个 ≤10MB），走 AttachmentService biz=SHELF_APPLY；批量提交时每张申请各绑定一份 -->
+        <el-form-item label="证明材料" prop="proofOssIds">
+          <file-upload v-model="form.proofOssIds" :limit="5" :file-size="10" :file-type="['pdf', 'jpg', 'jpeg', 'png']" class="proof-upload" />
+          <div class="text-xs text-gray-400 mt-1">脱敏证明 / 质量报告 / 授权文件等，最多 5 个；批量提交时每条申请均附带同一组材料</div>
+        </el-form-item>
       </el-form>
     </template>
 
@@ -89,7 +94,7 @@ const step = ref(0);
 const tableRef = ref<TableInstance>();
 const formRef = ref<FormInstance>();
 const picked = ref<TsShelfCandidateVo[]>([]);
-const form = reactive({ shelfDesc: '' });
+const form = reactive({ shelfDesc: '', proofOssIds: '' });   // proofOssIds：FileUpload 逗号分隔 ossId 字符串
 const rules: FormRules = { shelfDesc: [{ max: 300, message: '上架说明 ≤300 字', trigger: 'blur' }] };
 const saving = ref(false);
 
@@ -128,7 +133,9 @@ const submit = async () => {
   await formRef.value?.validate();
   saving.value = true;
   try {
-    const ids = (await submitShelfApply({ objType: props.objType, objIds: picked.value.map((p) => p.objId), applyType: 'ON', shelfDesc: form.shelfDesc.trim() || undefined })).data;
+    const ossIds = String(form.proofOssIds || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (ossIds.length > 5) { ElMessage.warning('证明材料最多 5 个'); return; }
+    const ids = (await submitShelfApply({ objType: props.objType, objIds: picked.value.map((p) => p.objId), applyType: 'ON', shelfDesc: form.shelfDesc.trim() || undefined, ossIds: ossIds.length ? ossIds : undefined })).data;
     ElMessage.success(`已提交 ${ids.length} 条上架申请`);
     emit('submitted', ids);
     emit('update:modelValue', false);
@@ -142,6 +149,7 @@ watch(() => props.modelValue, (v) => {
     step.value = 0;
     picked.value = [];
     form.shelfDesc = '';
+    form.proofOssIds = '';
     search();
   }
 });

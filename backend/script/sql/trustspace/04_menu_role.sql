@@ -46,6 +46,7 @@ insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component,
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (201403, '跳转各模块', 2014, 3, '', null, null, '1', '0', 'F', '0', '0', 'ts:opCenter:jump', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (201404, '空间成员管理', 2014, 4, '', null, null, '1', '0', 'F', '0', '0', 'ts:opCenter:member', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (201405, '查看行业预置模板', 2014, 5, '', null, null, '1', '0', 'F', '0', '0', 'ts:opCenter:template', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (201406, '处理咨询意向', 2014, 6, '', null, null, '1', '0', 'F', '0', '0', 'ts:opCenter:consult', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (2100, '上架', 2000, 3, 'shelf', null, null, '1', '0', 'M', '0', '0', null, 'shopping', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (2101, '上下架审批', 2100, 1, 'audit', 'spaceAdmin/shelf/audit/index', null, '1', '0', 'C', '0', '0', 'ts:shelfAudit:list', 'checkbox', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (210101, '查看审批队列', 2101, 1, '', null, null, '1', '0', 'F', '0', '0', 'ts:shelfAudit:query', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
@@ -403,6 +404,9 @@ insert into sys_role_menu (role_id, menu_id) values (11, 201405);
 insert into sys_role_menu (role_id, menu_id) values (12, 201405);
 insert into sys_role_menu (role_id, menu_id) values (13, 201405);
 insert into sys_role_menu (role_id, menu_id) values (14, 201405);
+insert into sys_role_menu (role_id, menu_id) values (11, 201406);
+insert into sys_role_menu (role_id, menu_id) values (12, 201406);
+insert into sys_role_menu (role_id, menu_id) values (14, 201406);
 insert into sys_role_menu (role_id, menu_id) values (11, 2100);
 insert into sys_role_menu (role_id, menu_id) values (12, 2100);
 insert into sys_role_menu (role_id, menu_id) values (13, 2100);
