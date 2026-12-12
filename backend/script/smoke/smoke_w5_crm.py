@@ -124,7 +124,8 @@ def main():
     r = admin.get('/trustspace/clue/list', pageNum=1, pageSize=50, statusList='CONVERTED')
     ok('CONVERTED 线索均 overdueLevel=NONE 且含 opportunityId', all(x['overdueLevel'] == 'NONE' and x.get('opportunityId') for x in r.get('rows') or []), r)
     r = admin.get('/trustspace/clue/list', pageNum=1, pageSize=5, orderByColumn='budget', isAsc='desc')
-    bs = [x.get('budget') or 0 for x in r.get('rows') or []]
+    # budget 以字符串序列化（"790000.00"），空预算行在 PG DESC 下 NULLS FIRST；统一转 float 并跳过空值（架构师 R4 修复：脏库下 int/str 混排 TypeError）
+    bs = [float(x['budget']) for x in (r.get('rows') or []) if x.get('budget') not in (None, '')]
     ok('排序白名单 budget desc 生效', bs == sorted(bs, reverse=True), bs)
     r = admin.get('/trustspace/clue/list', pageNum=1, pageSize=5, orderByColumn='clue_no;drop', isAsc='desc')
     ok('非法排序列被忽略（仍 200）', r.get('code') == 200, r)

@@ -33,6 +33,11 @@ import org.dromara.trustspace.demand.mapper.TsMatchLogMapper;
 import org.dromara.trustspace.demand.service.ITsDemandService;
 import org.dromara.trustspace.demand.service.support.DemandClueSupport;
 import org.dromara.trustspace.demand.service.support.DemandMatchSupport;
+import org.dromara.trustspace.demand.domain.vo.TsDemandRefSolutionVo;
+import org.dromara.trustspace.reslib.domain.TsSolution;
+import org.dromara.trustspace.reslib.domain.TsSolutionRef;
+import org.dromara.trustspace.reslib.mapper.TsSolutionMapper;
+import org.dromara.trustspace.reslib.mapper.TsSolutionRefMapper;
 import org.dromara.trustspace.shelf.domain.TsDemandShelf;
 import org.dromara.trustspace.shelf.mapper.TsDemandShelfMapper;
 import org.springframework.stereotype.Service;
@@ -73,6 +78,9 @@ public class TsDemandServiceImpl implements ITsDemandService {
     private final TsDemandClaimMapper claimMapper;
     private final TsMatchLogMapper matchLogMapper;
     private final TsDemandShelfMapper shelfMapper;
+    /** W3 方案库只读（关联方案展示） */
+    private final TsSolutionRefMapper solutionRefMapper;
+    private final TsSolutionMapper solutionMapper;
     private final BizNoService bizNoService;
     private final AttachmentService attachmentService;
     private final ApproveLogService approveLogService;
@@ -155,8 +163,42 @@ public class TsDemandServiceImpl implements ITsDemandService {
             .eq(TsDemandClaim::getDemandId, demandId).orderByDesc(TsDemandClaim::getClaimTime)));
         List<TsMatchLogVo> hist = matchHistory(demandId);
         vo.setLastMatch(hist.isEmpty() ? null : hist.get(0));
+        vo.setRefSolutions(refSolutions(demandId));
         vo.setAttachments(attachmentService.list(TsConstants.AttachBiz.DEMAND, demandId, ATTACH_FIELD));
         return vo;
+    }
+
+    /** 关联方案：ts_solution_ref(demand_id) ⋈ ts_solution，只读；方案被删除（逻辑删）时仍保留引用行但方案字段为空 */
+    private List<TsDemandRefSolutionVo> refSolutions(Long demandId) {
+        List<TsSolutionRef> refs = solutionRefMapper.selectList(Wrappers.<TsSolutionRef>lambdaQuery()
+            .eq(TsSolutionRef::getDemandId, demandId).orderByDesc(TsSolutionRef::getRefTime));
+        if (refs.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> sids = refs.stream().map(TsSolutionRef::getSolutionId).collect(Collectors.toSet());
+        Map<Long, TsSolution> sm = solutionMapper.selectList(Wrappers.<TsSolution>lambdaQuery().in(TsSolution::getSolutionId, sids))
+            .stream().collect(Collectors.toMap(TsSolution::getSolutionId, Function.identity(), (a, b) -> a));
+        List<TsDemandRefSolutionVo> out = new ArrayList<>(refs.size());
+        for (TsSolutionRef r : refs) {
+            TsDemandRefSolutionVo v = new TsDemandRefSolutionVo();
+            v.setRefId(r.getRefId());
+            v.setSolutionId(r.getSolutionId());
+            v.setRefUserId(r.getRefUserId());
+            v.setRefUserName(r.getRefUserId() == null ? null : userService.selectNicknameById(r.getRefUserId()));
+            v.setRefTime(r.getRefTime());
+            TsSolution s = sm.get(r.getSolutionId());
+            if (s != null) {
+                v.setSolutionNo(s.getSolutionNo());
+                v.setSolutionName(s.getSolutionName());
+                v.setIndustryCode(s.getIndustryCode());
+                v.setIndustryName(IndustryEnum.labelOf(s.getIndustryCode()));
+                v.setSceneSummary(StringUtils.substring(s.getSceneSummary(), 0, 120));
+                v.setPublishStatus(s.getPublishStatus());
+                v.setOwnerName(s.getOwnerName());
+            }
+            out.add(v);
+        }
+        return out;
     }
 
     @Override

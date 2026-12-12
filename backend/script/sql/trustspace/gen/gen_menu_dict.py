@@ -238,6 +238,7 @@ page(2401, '生态经营总览', 2400, 'cockpit', 'spaceAdmin/analysis/cockpit/i
          (1, '查看总览指标', 'query', ALL_STAFF),
          (2, '切换周期/维度', 'period', ALL_STAFF),
          (3, '下钻到明细列表', 'drill', ALL_STAFF),
+         (4, '手动重算', 'rebuild', ADMIN_LIKE),
      ])
 page(2402, '深度专题分析', 2400, 'topic', 'spaceAdmin/analysis/topic/index', 'ts:topic:list', 'search', 2,
      ALL_STAFF, [
@@ -249,6 +250,7 @@ page(2403, '规模与增长', 2400, 'scale', 'spaceAdmin/analysis/scale/index', 
      ALL_STAFF, [
          (1, '查看增长指标', 'query', ALL_STAFF),
          (2, '查看重点伙伴排行', 'rank', ALL_STAFF),
+         (3, '维护经营目标', 'target', ADMIN_LIKE),
      ])
 page(2404, '报告中心', 2400, 'report', 'spaceAdmin/analysis/report/index', 'ts:report:list', 'excel', 4,
      ALL_STAFF, [

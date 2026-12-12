@@ -139,6 +139,26 @@ def main():
         assert '行业一致' in first or '标签命中' in first, '匹配结果未显示命中理由'
         print('   匹配完成，首行:', first.replace('\n', ' ')[:80])
 
+        PHASE[0] = 'reference'
+        print('== 4b. 引用方案 → 「关联方案」页签（W3 reslib 跨包）')
+        sol_tab = drawer.locator('.el-tabs__item', has_text='场景方案')
+        if sol_tab.count():
+            sol_tab.first.click()
+            page.wait_for_timeout(400)
+            drawer.locator('button', has_text='引用方案').first.click()
+            page.wait_for_timeout(300)
+            page.locator('.el-message-box button', has_text='确定').click()
+            page.wait_for_timeout(1500)
+            drawer = page.locator('.el-drawer.open').last
+            drawer.locator('.el-tabs__item', has_text='关联方案').first.click()
+            page.wait_for_timeout(500)
+            shot(page, 'ref_solutions')
+            assert drawer.locator('.ref-solutions .el-table__row').count() >= 1, '关联方案页签未出现引用记录'
+            assert '赵强' in drawer.locator('.ref-solutions').inner_text(), '关联方案未显示引用人'
+            print('   方案已引用，关联方案页签', drawer.locator('.ref-solutions .el-table__row').count(), '条')
+        else:
+            print('   [SKIP] 匹配结果无场景方案分组，跳过引用（种子依赖）')
+
         PHASE[0] = 'toclue'
         print('== 5. 转为线索')
         drawer.locator('.el-drawer__footer button', has_text='转为线索').click()
@@ -184,10 +204,45 @@ def main():
         shot(page, 'admin_list')
         print('   管理员可见审核中需求')
 
-        PHASE[0] = 'market-m1'
-        print('== 8. P03 需求超市：一部只见一部待认领，录入第二条供 m2 认领')
+        PHASE[0] = 'admin-reject'
+        print('== 7b. 管理员在 W1 P06 驳回需求上架（意见必填）')
+        page.goto(a.base + '/space-admin/shelf/audit?tab=DEMAND')
+        page.wait_for_selector('.el-tabs__item', timeout=20000)
+        page.locator('.el-tabs__item', has_text='数据需求').first.click()
+        page.wait_for_timeout(1200)
+        drow = page.locator('.el-table__row', has_text=name).first
+        assert drow.count(), 'W1 需求审核页签未看到待审需求'
+        drow.locator('button', has_text='驳回').click()
+        page.wait_for_timeout(500)
+        box = page.locator('.el-message-box')
+        box.locator('textarea').fill('E2E 驳回：上架说明不完整')
+        box.locator('button', has_text='确定').click()
+        page.wait_for_timeout(1500)
+        shot(page, 'admin_rejected')
+        print('   已驳回')
+
+        PHASE[0] = 'republish'
+        print('== 7c. ts_manager1 在 P03 超市看到驳回原因 → 重新发布 → 回到审核中')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/market?tab=MINE')
+        page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
+        page.wait_for_timeout(800)
+        card = page.locator('.obj-card', has_text=name).first
+        assert card.count(), '「我认领的」页签未看到需求'
+        assert 'E2E 驳回' in card.inner_text(), '卡片未显示驳回原因'
+        shot(page, 'market_rejected')
+        card.locator('button', has_text='重新发布').click()
+        page.wait_for_timeout(400)
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_timeout(1500)
+        card = page.locator('.obj-card', has_text=name).first
+        assert '审核中' in card.inner_text() and 'E2E 驳回' not in card.inner_text(), '重新发布后未回到审核中'
+        shot(page, 'market_republished')
+        print('   驳回原因可见，重新发布后回到审核中')
+
+        PHASE[0] = 'market-m1'
+        print('== 8. P03 需求超市：一部只见一部待认领，录入第二条供 m2 认领')
         name2 = f'E2E超市{suffix}'
         page.goto(a.base + '/eco-admin/demand/library?action=create')
         page.wait_for_selector('.el-dialog', timeout=20000)

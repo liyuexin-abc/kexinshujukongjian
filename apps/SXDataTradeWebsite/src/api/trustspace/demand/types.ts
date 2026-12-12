@@ -39,6 +39,22 @@ export interface TsDemandClaimVo {
   releaseReason?: string;
 }
 
+/** 关联方案（W3 方案库「引用方案到需求」写入 ts_solution_ref；只读） */
+export interface TsDemandRefSolutionVo {
+  refId: number | string;
+  solutionId: number | string;
+  solutionNo?: string;
+  solutionName?: string;
+  industryCode?: string;
+  industryName?: string;
+  sceneSummary?: string;
+  publishStatus?: string;
+  ownerName?: string;
+  refUserId?: number | string;
+  refUserName?: string;
+  refTime: string;
+}
+
 export interface TsMatchResultVo {
   objType: MatchObjType;
   objId: number | string;
@@ -114,6 +130,7 @@ export interface TsDemandVo extends AuditFields {
   canToClue?: boolean;
   follows?: TsDemandFollowVo[];
   claims?: TsDemandClaimVo[];
+  refSolutions?: TsDemandRefSolutionVo[];
   lastMatch?: TsMatchLogVo | null;
   attachments?: AttachmentVo[];
 }

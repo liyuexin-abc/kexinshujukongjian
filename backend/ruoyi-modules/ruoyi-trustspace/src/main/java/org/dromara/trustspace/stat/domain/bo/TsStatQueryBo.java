@@ -1,0 +1,36 @@
+package org.dromara.trustspace.stat.domain.bo;
+
+import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+/**
+ * 统计通用查询入参：空间（0 / 空 = 全部，仅管理员）+ 周期（TODAY/7D/30D/90D/YEAR/CUSTOM）+ 自定义起止
+ * <p>
+ * 版本：v2.0.0-m1  创建：AI研发（W6）  日期：2026-12-12
+ *
+ * @author AI研发
+ */
+@Data
+public class TsStatQueryBo {
+
+    private Long spaceId;
+    private String period;
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
+    private LocalDate start;
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
+    private LocalDate end;
+    /** trend 粒度：DAY / WEEK / MONTH */
+    private String granularity;
+    /** distribution 维度：INDUSTRY / REGION / TYPE */
+    private String dim;
+    /** top 类型：PRODUCT / PARTNER */
+    private String type;
+    private Integer limit;
+    /** topic：TRADE / DEMAND / PARTNER / PRODUCT */
+    private String topic;
+    /** growth：指标键 + 对比方式 YOY / MOM */
+    private String metric;
+    private String compare;
+}
