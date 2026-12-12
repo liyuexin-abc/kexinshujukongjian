@@ -127,3 +127,82 @@ export interface TsPerfBoardVo {
   cross: Record<string, any>[];
   targetAmount?: number | null;
 }
+
+// ---------------------------------------------------------------- P16 项目统计（/trustspace/project/stat/**）
+export type ProjectStatDim = 'INDUSTRY' | 'REGION' | 'PARTNER' | 'TIME';
+export interface TsProjectStatQuery {
+  period?: 'YEAR' | 'THIS_QUARTER' | 'THIS_MONTH' | '90D' | 'CUSTOM';
+  start?: string;
+  end?: string;
+  dim?: ProjectStatDim;
+  dimValue?: string;
+  riskType?: 'DELAYED' | 'RISK' | 'ALL' | 'ALL_RISK';
+  statusList?: string[];
+  keyword?: string;
+  limit?: number;
+}
+export interface TsProjectStatOverviewVo {
+  scope: string;
+  scopeName: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  projectCount: number;
+  signAmount: number;
+  prevProjectCount: number;
+  prevSignAmount: number;
+  activeCount: number;
+  deliveredCount: number;
+  onTimeCount: number;
+  onTimeRate?: number | null;
+  partnerShare?: number | null;
+  partnerProjectCount: number;
+  delayedCount: number;
+  riskCount: number;
+  healthyRate?: number | null;
+  statusDist: { status: string; name: string; count: number; amount: number }[];
+  onTimeTrend: { label: string; total: number; onTime: number; rate?: number | null }[];
+  delayRule: string;
+}
+export interface TsProjectStatDrillVo {
+  rank: number;
+  dimValue: string;
+  dimName: string;
+  color?: string | null;
+  projectCount: number;
+  signAmount: number;
+  activeCount: number;
+  deliveredCount: number;
+  onTimeCount: number;
+  onTimeRate?: number | null;
+  delayedCount: number;
+  riskCount: number;
+  percent?: number | null;
+}
+export interface TsProjectStatRowVo {
+  projectId: number | string;
+  projectNo: string;
+  projectName: string;
+  customerName: string;
+  orderNo?: string;
+  industryCode?: string;
+  industryName?: string;
+  regionCity?: string;
+  signAmount: number;
+  projectStatus: string;
+  projectStatusName?: string;
+  progress: number;
+  planStartDate?: string;
+  planEndDate?: string;
+  actualEndDate?: string | null;
+  overdueDays?: number | null;
+  delayed: boolean;
+  risk: boolean;
+  riskDesc?: string | null;
+  ownerUserId?: number | string;
+  ownerName?: string;
+  ownerDeptName?: string;
+  milestoneText?: string;
+  milestoneTotal?: number;
+  milestoneDone?: number;
+}

@@ -68,6 +68,12 @@ const routes: RouteRecordRaw[] = [
         name: 'CrmDashboard',
         component: () => import('@/views/ecoAdmin/crm/dashboard/index.vue'),
         meta: { title: '多维分析看板', activeMenu: '/eco-admin/crm/dashboard' }
+      },
+      {
+        path: 'crm/project-stat',
+        name: 'CrmProjectStat',
+        component: () => import('@/views/ecoAdmin/crm/projectStat/index.vue'),
+        meta: { title: '项目统计', activeMenu: '/eco-admin/crm/project-stat' }
       }
     ]
   }
