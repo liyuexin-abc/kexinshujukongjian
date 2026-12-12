@@ -362,7 +362,8 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
             v.setRefCount(refCnt.getOrDefault(v.getSolutionId(), 0L).intValue());
             v.setAttachmentCount(attCnt.getOrDefault(v.getSolutionId(), 0L).intValue());
             v.setIndustryName(IndustryEnum.labelOf(v.getIndustryCode()));
-            v.setEditable(canEdit(v.getOwnerUserId(), v.getOwnerDeptId()));
+            // 门户匿名态（@SaIgnore 的 listPublished）无登录用户，editable 固定 false
+            v.setEditable(LoginHelper.isLogin() && canEdit(v.getOwnerUserId(), v.getOwnerDeptId()));
             if (v.getSpaceId() != null) {
                 v.setSpaceName(spaceNames.computeIfAbsent(v.getSpaceId(), id -> {
                     TsSpace s = spaceService.getEntity(id);

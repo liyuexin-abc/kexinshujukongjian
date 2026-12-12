@@ -479,7 +479,7 @@ def gen_shelf():
                     from_status='PENDING', to_status=st, opinion='同意上架' if st == 'APPROVED' else '敏感字段未脱敏，请处理后重新申请', operator_id=admin, operator_name='李明', operate_time=t + timedelta(hours=6))
             else:
                 ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='SPACE', todo_type='SHELF_APPLY', title=f'资源「{rname}」上架申请待审批',
-                    biz_type='SHELF_APPLY', biz_id=aid, biz_no=ano, route_path='/space-admin/shelf/apply', perms='ts:shelfApply:approve', assignee_type='ROLE',
+                    biz_type='SHELF_APPLY', biz_id=aid, biz_no=ano, route_path='/space-admin/shelf/audit', perms='ts:shelfAudit:approve', assignee_type='ROLE',
                     assignee_id='ts_admin', submitter_id=applicant, priority='MEDIUM', status='PENDING', done_by=None, done_time=None, **audit(applicant, UDEPT[applicant], t))
             if st in ('APPROVED', 'PENDING'):
                 ins('ts_shelf_item', item_id=IDS.next('item', 81000), space_id=sp, obj_type='RESOURCE', obj_id=rid, obj_code=f'RES-{code}-{j + 1:03d}', obj_name=rname,
@@ -508,7 +508,7 @@ def gen_shelf():
                     to_status='APPROVED', opinion='同意', operator_id=admin, operator_name='李明', operate_time=t + timedelta(hours=4))
             else:
                 ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='SPACE', todo_type='SHELF_APPLY', title=f'产品「{pname}」上架申请待审批',
-                    biz_type='SHELF_APPLY', biz_id=aid, biz_no=ano, route_path='/space-admin/shelf/apply', perms='ts:shelfApply:approve', assignee_type='ROLE',
+                    biz_type='SHELF_APPLY', biz_id=aid, biz_no=ano, route_path='/space-admin/shelf/audit', perms='ts:shelfAudit:approve', assignee_type='ROLE',
                     assignee_id='ts_admin', submitter_id=applicant, priority='HIGH', status='PENDING', done_by=None, done_time=None, **audit(applicant, UDEPT[applicant], t))
             shelf_status = {'ON': 'ON' if st == 'APPROVED' else 'AUDITING', 'OFF': 'OFF'}[atype]
             ins('ts_shelf_item', item_id=IDS.next('item', 81000), space_id=sp, obj_type='PRODUCT', obj_id=pid, obj_code=f'PRD-{code}-{j + 1:03d}', obj_name=pname,
@@ -785,7 +785,7 @@ def gen_reslib():
                 apply_status=st, audit_remark={'APPROVED': '同意，注意敏感字段脱敏使用', 'REJECTED': '对外服务需签署数据使用协议后再申请', 'PENDING': None}[st], apply_time=t, **audit(u, UDEPT[u], t))
             if st == 'PENDING':
                 ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='SPACE', todo_type='RES_APPLY', title=f'资源「{rname}」使用申请待审批', biz_type='RES_APPLY', biz_id=aid,
-                    biz_no=None, route_path='/space-admin/reslib/apply', perms='ts:resApply:approve', assignee_type='ROLE', assignee_id='ts_admin', submitter_id=u,
+                    biz_no=None, route_path='/space-admin/reslib/resource', perms='ts:resource:detail', assignee_type='ROLE', assignee_id='ts_admin', submitter_id=u,
                     priority='MEDIUM', status='PENDING', done_by=None, done_time=None, **audit(u, UDEPT[u], t))
 
     sol_topics = {
@@ -896,7 +896,7 @@ def gen_demand():
                     off_time=days_ago(2) if shelf_st == 'OFF' else None, **audit(claim_user, owner_dept, t))
                 if aud == 'PENDING':
                     ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='SPACE', todo_type='DEMAND_SHELF', title=f'需求「{name}」发布到需求超市待审核', biz_type='DEMAND_SHELF',
-                        biz_id=sh, biz_no=dno, route_path='/space-admin/demand/shelf', perms='ts:demandShelf:approve', assignee_type='ROLE', assignee_id='ts_admin',
+                        biz_id=sh, biz_no=dno, route_path='/space-admin/shelf/audit', perms='ts:shelfAudit:demandApprove', assignee_type='ROLE', assignee_id='ts_admin',
                         submitter_id=claim_user, priority='LOW', status='PENDING', done_by=None, done_time=None, **audit(claim_user, owner_dept, t))
 
     section('9.1 客户画像')
@@ -1215,7 +1215,7 @@ def gen_seq_and_done_todo():
         t = days_ago(R.randint(5, 40))
         u = pick(ADMINS)
         ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=SPACES[code], end_type='SPACE' if j % 2 == 0 else 'ECO', todo_type=pick(['SHELF_APPLY', 'PARTNER_APPLY', 'DEMAND_SHELF']),
-            title=f'{IND_NAME[code]}空间历史审批事项 #{j + 1}', biz_type='SHELF_APPLY', biz_id=80001 + j, biz_no=None, route_path='/space-admin/shelf/apply', perms='ts:shelfApply:approve',
+            title=f'{IND_NAME[code]}空间历史审批事项 #{j + 1}', biz_type='SHELF_APPLY', biz_id=80001 + j, biz_no=None, route_path='/space-admin/shelf/audit', perms='ts:shelfAudit:approve',
             assignee_type='ROLE', assignee_id='ts_admin', submitter_id=pick(MANAGERS), priority='MEDIUM', status='DONE', done_by=u, done_time=t + timedelta(hours=R.randint(2, 30)), **audit(u, 200, t))
 
 

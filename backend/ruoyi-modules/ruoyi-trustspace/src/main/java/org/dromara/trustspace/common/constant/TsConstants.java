@@ -69,6 +69,21 @@ public final class TsConstants {
         public static final String SOLUTION = "SOLUTION";
     }
 
+    /** 待办业务类型（ts_todo.biz_type / todo_type；与 ApproveBiz 同名者取值一致，便于 TodoService.done(bizType, bizId) 对账） */
+    public static final class TodoBiz {
+        public static final String SPACE_APPLY = "SPACE_APPLY";
+        public static final String SHELF_APPLY = "SHELF_APPLY";
+        public static final String DEMAND_SHELF = "DEMAND_SHELF";
+        public static final String PARTNER_APPLY = "PARTNER_APPLY";
+        public static final String RES_APPLY = "RES_APPLY";
+        public static final String DEMAND = "DEMAND";
+        public static final String CLUE = "CLUE";
+        public static final String OPPORTUNITY = "OPPORTUNITY";
+        public static final String PROJECT = "PROJECT";
+        public static final String TASK = "TASK";
+        public static final String REPORT = "REPORT";
+    }
+
     /** 待办端类型 */
     public static final class EndType {
         public static final String SPACE = "SPACE";
