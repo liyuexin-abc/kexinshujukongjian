@@ -47,6 +47,13 @@ public class TsClueController extends BaseController {
         ExcelUtil.exportExcel(clueService.listForExport(bo), "线索", TsClueVo.class, response);
     }
 
+    /** 推荐伙伴选项（来源 PARTNER 时选择；只读 ts_partner） */
+    @SaCheckPermission("ts:clue:query")
+    @GetMapping("/partners/options")
+    public R<java.util.List<java.util.Map<String, Object>>> partnerOptions(@RequestParam(required = false) String keyword) {
+        return R.ok(clueService.partnerOptions(keyword));
+    }
+
     /** 详情；plain=true 返回完整联系电话（留痕） */
     @SaCheckPermission("ts:clue:detail")
     @GetMapping("/{clueId}")

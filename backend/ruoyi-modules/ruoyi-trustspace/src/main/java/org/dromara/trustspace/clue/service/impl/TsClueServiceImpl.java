@@ -256,6 +256,22 @@ public class TsClueServiceImpl implements ITsClueService {
             ROUTE_CLUE, "ts:clue:follow", ownerUserId, LoginHelper.getUserId());
     }
 
+    @Override
+    public List<java.util.Map<String, Object>> partnerOptions(String keyword) {
+        String kw = StringUtils.isBlank(keyword) ? null : "%" + StringUtils.substring(keyword.trim(), 0, 30) + "%";
+        return jdbcTemplate.query(
+            "select partner_id, partner_name, industry_codes from ts_partner where del_flag = '0' and coop_status = 'ACTIVE'"
+                + (kw == null ? "" : " and (partner_name like ? or display_name like ?)") + " order by partner_id limit 20",
+            kw == null ? new Object[0] : new Object[]{kw, kw},
+            (rs, i) -> {
+                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("partnerId", rs.getLong("partner_id"));
+                m.put("partnerName", rs.getString("partner_name"));
+                m.put("industryCodes", rs.getString("industry_codes"));
+                return m;
+            });
+    }
+
     // ------------------------------------------------------------------ private
 
     private LambdaQueryWrapper<TsClue> buildWrapper(TsClueQueryBo bo) {
