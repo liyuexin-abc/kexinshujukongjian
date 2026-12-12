@@ -12,6 +12,7 @@
 用法：python3 smoke_w2_portal.py [--base http://localhost:8080] [--redis-pwd trustspace123]
 版本：v2.0.0-m1   创建：AI研发（W2）   日期：2026-12-11
 修改记录：2026-12-12 AI研发（W2）第 4 轮：ORDER / 埋点对账 / 三条跨包集成 + 自清理
+          2026-12-12 AI研发（W2）第 5 轮：COLUMN 列表页埋点对账 +3；W4 knowledge/public 政策区块可用性
 """
 import json
 import argparse, os, random, string, sys, time
@@ -90,6 +91,11 @@ def main():
             ok(f'{s} {col} 列表有数据', r.get('code') == 200 and r.get('total', 0) > 0, str(r)[:120])
         about = anon.get(f'/trustspace/portal/{s}/about')
         ok(f'{s} about 有定位/数据来源', about.get('code') == 200 and about['data']['config'].get('positioning'))
+    kp = anon.get('/trustspace/knowledge/public/list', spaceId=1001, category='POLICY', limit=5)
+    ok('W4 公开知识 POLICY 匿名可读（about 政策与公告区块数据源）', kp.get('code') == 200 and len(kp.get('data') or []) >= 1 and 'content' not in (kp['data'][0] or {}) or (kp['data'][0] or {}).get('content') is None, str(kp)[:160])
+    if kp.get('data'):
+        kd = anon.get(f"/trustspace/knowledge/public/{kp['data'][0]['id']}", spaceId=1001)
+        ok('W4 公开知识详情含正文且无 <script>', kd.get('code') == 200 and kd['data'].get('content') and '<script' not in kd['data']['content'].lower(), str(kd)[:120])
     ok('7 个空间主色各异', len(colors) == 7, str(colors))
 
     print('== 2. 负向：停用 / 不存在空间')
@@ -220,6 +226,15 @@ def main():
     ok('匿名页面埋点 200', anon.post('/trustspace/portal/fin/visit', {'objType': 'PRODUCT', 'objId': pid}).get('code') == 200)
     ok('登录页面埋点 200', portal.post('/trustspace/portal/fin/visit', {'objType': 'PRODUCT', 'objId': pid}).get('code') == 200)
     ok('登录 PARTNER 埋点 200', portal.post('/trustspace/portal/fin/visit', {'objType': 'PARTNER', 'objId': mer['rows'][0]['partnerId']}).get('code') == 200)
+    # 第 5 轮：列表页 / 栏目级埋点 objType=COLUMN（obj_id = 栏目序号 trade=2 / demand=3 / merchant=4）
+    col0 = int(sql("select count(1) from ts_visit_log where obj_type='COLUMN' and space_id=1001"))
+    for cid, cname in ((2, '交易大厅'), (3, '需求大厅'), (4, '数商大厅')):
+        ok(f'COLUMN 埋点 {cname}({cid}) 200', anon.post('/trustspace/portal/fin/visit', {'objType': 'COLUMN', 'objId': cid, 'objName': cname}).get('code') == 200)
+    time.sleep(0.5)
+    col1 = int(sql("select count(1) from ts_visit_log where obj_type='COLUMN' and space_id=1001"))
+    ok("ts_visit_log(obj_type='COLUMN') +3", col1 == col0 + 3, f'{col0} → {col1}')
+    ok('COLUMN 三个栏目序号各 1 行', sql(f"select string_agg(obj_id::text, ',' order by obj_id) from (select distinct obj_id from ts_visit_log where obj_type='COLUMN' and space_id=1001 and visit_time>='{marker}') t") == '2,3,4')
+    ok('COLUMN 埋点不计入产品 visitCount 口径', anon.get(f'/trustspace/portal/fin/product/{pid}')['data']['visitCount'] == int(sql(f"select count(1) from ts_visit_log where obj_type='PRODUCT' and obj_id={pid} and visit_time >= date_trunc('day', now()) - interval '29 days'")))
     time.sleep(0.8)
     v2 = int(sql(f"select count(1) from ts_visit_log where obj_type='PRODUCT' and obj_id={pid}"))
     ok('ts_visit_log 增长 +2（匿名 + 登录）', v2 == v0 + 2, f'{v0} → {v2}')
