@@ -3,7 +3,8 @@
   功能：      P20 任务协同（行业空间端 · 生态管理）
   说明：      任务列表（类型 / 状态 / 优先级 / 仅逾期筛选，逾期红标）+ 创建分派（伙伴仅 ACTIVE 可选，内部人员经 searchUserOptions）
               + 详情抽屉（受理人 / 交付物版本 / 任务附件 / 操作日志，附件与交付物可在线预览）+ 追加分派 / 转交 / 验收通过（评分）/ 逐项驳回（原因必填）
-              + 「逾期扫描」手动触发（ts:task:scan；定时任务每日 09:00 同逻辑，同日幂等）。
+              + 「逾期扫描」手动触发（ts:task:scan；定时任务每日 09:00 同逻辑，同日幂等）
+              + 受理人页签「查看伙伴门户主页」（ts:task:preview，仅 PARTNER 受理人；新标签打开 W2 门户 /space/{slug}/merchant?partnerId=）。
               接口 /trustspace/task/**；PAUSED / TERMINATED 伙伴由后端拒绝分派。
   当前版本：   2.0
   创建信息：   AI研发(W3) 2026-12-12
@@ -117,6 +118,12 @@
               <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.status)">{{ receiverStatusLabel(row.status) }}</span></template></el-table-column>
               <el-table-column prop="acceptTime" label="受理时间" width="140"><template #default="{ row }">{{ parseTime(row.acceptTime, '{y}-{m}-{d} {h}:{i}') || '-' }}</template></el-table-column>
               <el-table-column prop="submitTime" label="提交时间" width="140"><template #default="{ row }">{{ parseTime(row.submitTime, '{y}-{m}-{d} {h}:{i}') || '-' }}</template></el-table-column>
+              <el-table-column label="操作" width="150" align="center">
+                <template #default="{ row }">
+                  <el-button v-if="row.receiverType === 'PARTNER' && row.partnerId" v-hasPermi="['ts:task:preview']" type="primary" link icon="Link" class="btn-portal-preview" @click="openPartnerPortal(row)">查看伙伴门户主页</el-button>
+                  <span v-else class="muted">-</span>
+                </template>
+              </el-table-column>
             </el-table>
           </el-tab-pane>
           <el-tab-pane :label="`交付物（${detail.data.deliverables?.length || 0}）`" name="deliverables">
@@ -249,7 +256,7 @@
 
 <script setup lang="ts" name="EcoTask">
 import { listTask, getTask, createTask, assignTask, transferTask, acceptanceTask, rejectTask, overdueScanTask } from '@/api/trustspace/task';
-import type { TsTaskBo, TsTaskDeliverableVo, TsTaskQuery, TsTaskReceiverBo, TsTaskVo, TaskAction } from '@/api/trustspace/task/types';
+import type { TsTaskBo, TsTaskDeliverableVo, TsTaskQuery, TsTaskReceiverBo, TsTaskReceiverVo, TsTaskVo, TaskAction } from '@/api/trustspace/task/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
@@ -282,6 +289,18 @@ const statCards = computed(() => {
     { key: 'OVERDUE', label: '逾期', value: rows.value.filter((r) => r.overdue).length, cls: 'text-danger' }
   ];
 });
+// ---------------------------------------------------------------- 查看伙伴门户主页（2306 按钮 10 · ts:task:preview，语义：跳 W2 门户数商主页）
+/** 新标签打开 /space/{slug}/merchant?partnerId=&id=（slug = 任务所属空间 space_code 小写；W2 数商页以 query.id 直开主页抽屉，同时带 partnerId 便于留痕/对账） */
+const openPartnerPortal = (r: TsTaskReceiverVo) => {
+  const slug = (detail.data?.spaceCode || '').toLowerCase();
+  if (!slug) {
+    ElMessage.warning('该任务未关联行业空间，无法打开门户');
+    return;
+  }
+  const url = `${import.meta.env.BASE_URL || '/'}space/${slug}/merchant?partnerId=${r.partnerId}&id=${r.partnerId}`.replace(/\/{2,}/g, '/');
+  window.open(url, '_blank', 'noopener');
+};
+
 // ---------------------------------------------------------------- 逾期扫描（手动触发；定时任务每日 09:00 同逻辑，同日幂等）
 const scanning = ref(false);
 const runOverdueScan = async () => {

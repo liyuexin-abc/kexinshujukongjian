@@ -57,6 +57,8 @@ import java.util.*;
 public class TsPartnerServiceImpl implements ITsPartnerService {
 
     private static final String OBJ_TYPE = "PARTNER";
+    /** 导出行数上限（统一规则 W5-R4-6） */
+    private static final int EXPORT_LIMIT = 5000;
     private static final Set<String> COOP_LOG_TYPES = Set.of("RATING", "CONTRIBUTION");
     private static final Map<String, String> ORDER_WHITELIST = Map.of(
         "partnerName", "partnerName", "partnerLevel", "partnerLevel", "coopStatus", "coopStatus",
@@ -82,8 +84,12 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
 
     @Override
     public List<TsPartnerVo> listForExport(TsPartnerQueryBo bo) {
-        LambdaQueryWrapper<TsPartner> lqw = buildWrapper(bo).orderByDesc(TsPartner::getCreateTime).last("limit 5000");
+        // 导出守卫（统一规则 W5-R4-6）：最多 5000 行，超出不静默截断而是提示缩小范围（多查 1 行用于判断）
+        LambdaQueryWrapper<TsPartner> lqw = buildWrapper(bo).orderByDesc(TsPartner::getCreateTime).last("limit " + (EXPORT_LIMIT + 1));
         List<TsPartnerVo> list = partnerMapper.selectVoList(lqw);
+        if (list.size() > EXPORT_LIMIT) {
+            throw new ServiceException("导出结果超过 " + EXPORT_LIMIT + " 行，请缩小筛选范围");
+        }
         enrichList(list, true);
         sensitiveLogService.record("DOWNLOAD", OBJ_TYPE, 0L, "export", SpaceContext.of(bo.getSpaceId()), "导出伙伴名单 " + list.size() + " 条（已脱敏）");
         return list;

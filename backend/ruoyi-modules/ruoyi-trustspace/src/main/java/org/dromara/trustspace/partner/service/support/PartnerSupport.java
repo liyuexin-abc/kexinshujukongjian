@@ -83,6 +83,16 @@ public class PartnerSupport {
             .stream().collect(Collectors.toMap(TsSpace::getSpaceId, TsSpace::getSpaceName, (a, b) -> a));
     }
 
+    /** 空间编码（小写即门户 slug，如 FIN → /space/fin/...） */
+    public Map<Long, String> spaceCodes(Collection<Long> spaceIds) {
+        List<Long> ids = spaceIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return spaceMapper.selectList(Wrappers.<TsSpace>lambdaQuery().select(TsSpace::getSpaceId, TsSpace::getSpaceCode).in(TsSpace::getSpaceId, ids))
+            .stream().filter(sp -> sp.getSpaceCode() != null).collect(Collectors.toMap(TsSpace::getSpaceId, TsSpace::getSpaceCode, (a, b) -> a));
+    }
+
     /** 资质状态：无到期日 VALID；已过期 EXPIRED；30 天内 EXPIRING */
     public static String qualStatusOf(Date validUntil) {
         if (validUntil == null) {

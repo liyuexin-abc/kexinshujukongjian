@@ -58,6 +58,8 @@ export interface TsTaskVo {
   taskNo: string;
   spaceId?: number;
   spaceName?: string;
+  /** 空间编码（小写即门户 slug） */
+  spaceCode?: string;
   title: string;
   taskType: string;
   refType?: string;

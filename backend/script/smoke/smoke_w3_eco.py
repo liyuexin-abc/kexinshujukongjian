@@ -15,6 +15,7 @@
        PAUSED 伙伴分派被拒、转交 / 追加分派、逾期过滤；末尾自清理本段数据（计数均用 ≥，负向权限用 ts_manager2）
     7. 第 4 轮：逾期扫描 overdueScan（夹具回拨截止 → 置 OVERDUE + 消息 +1 → 同日重复不重复发）；跨包集成对账：
        W2 门户 join → P14 队列 → 通过 → ts_partner + 角色 15 + 门户数商可见 + W5 线索来源选项；W4 能力只读侧读到 P17 新增/停用
+    8. 第 5 轮：伙伴导出 5000 行守卫（SQL 造 5001 行夹具 → 提示缩小范围 → 缩小后成功 → 清理）；任务详情 spaceCode（门户主页跳转）
 
 依赖：python3 + cryptography + requests；psql（校验留痕表）。
 用法：python3 smoke_w3_eco.py [--base http://localhost:8080] [--redis-pwd trustspace123]
@@ -238,6 +239,20 @@ def main():
     ok('评级缺评分应失败', r.get('code') != 200, str(r)[:120])
     resp = admin.s.post(a.base + '/trustspace/partner/export', headers=admin._h(), params={'partnerLevels': 'STRATEGIC'})
     ok('导出 Excel', resp.status_code == 200 and 'sheet' in resp.headers.get('Content-Type', '') or resp.content[:2] == b'PK', resp.headers.get('Content-Type'))
+    # 第 5 轮：导出守卫（统一规则 W5-R4-6）—— SQL 造 5001 行夹具（W3 ID 段 220001–225001），超限须提示而非静默截断；结束清理
+    psql("delete from ts_partner where partner_id between 220001 and 225001")
+    psql("insert into ts_partner (partner_id, partner_no, space_id, partner_name, credit_code, subject_type, partner_level, coop_status, qual_status, del_flag, create_time) "
+         "select 220000+g, 'ZZ-GUARD-'||lpad(g::text,5,'0'), 1001, '导出守卫夹具'||g, '91GUARD'||lpad(g::text,11,'0'), 'ENTERPRISE', 'NORMAL', 'ACTIVE', 'VALID', '0', now() from generate_series(1,5001) g")
+    try:
+        ok('导出守卫夹具 5001 行已造', psql('select count(*) from ts_partner where partner_id between 220001 and 225001') == '5001')
+        g = admin.s.post(a.base + '/trustspace/partner/export', headers=admin._h(), params={'keyword': '导出守卫夹具'})
+        gj = g.json() if 'json' in g.headers.get('Content-Type', '') else {}
+        ok('导出 >5000 行 → 提示「导出结果超过 5000 行，请缩小筛选范围」（不静默截断）', gj.get('code') == 500 and '超过 5000 行' in str(gj.get('msg')) and '缩小筛选范围' in str(gj.get('msg')), str(gj)[:160])
+        g2 = admin.s.post(a.base + '/trustspace/partner/export', headers=admin._h(), params={'keyword': '导出守卫夹具1'})
+        ok('缩小筛选后导出成功（Excel）', g2.status_code == 200 and ('sheet' in g2.headers.get('Content-Type', '') or g2.content[:2] == b'PK'), g2.headers.get('Content-Type'))
+    finally:
+        psql("delete from ts_partner where partner_id between 220001 and 225001")
+    ok('导出守卫夹具已清理', psql('select count(*) from ts_partner where partner_id between 220001 and 225001') == '0')
 
     print('== 6. 消息中心（P19）')
     r = seller.get('/trustspace/message/unreadCount')
@@ -362,6 +377,7 @@ def main():
         cleanup_tasks.append(tid)
         d = admin.get(f'/trustspace/task/{tid}')['data']
         ok('RW 编号 + PENDING_ACCEPT + 受理人 1 条 + 日志 ≥2', str(d.get('taskNo', '')).startswith('RW') and d['taskStatus'] == 'PENDING_ACCEPT' and len(d['receivers']) == 1 and len(d['logs']) >= 2, str(d)[:200])
+        ok('详情含 spaceCode=FIN 且 PARTNER 受理人带 partnerId（供「查看伙伴门户主页」/space/fin/merchant?partnerId=）', d.get('spaceCode') == 'FIN' and d['receivers'][0]['receiverType'] == 'PARTNER' and d['receivers'][0].get('partnerId') == 91003, str(d.get('spaceCode')))
         todo = psql(f"select status from ts_todo where biz_type='TASK' and biz_id={tid} and todo_type='TASK_ACCEPT' and assignee_id='1007'")
         ok('受理人待办 TASK_ACCEPT PENDING（perms ts:task:accept，ECO 端）', todo == 'PENDING', todo)
         ok('受理人收到 TASK_REMIND 消息（未读 +1）', provider.get('/trustspace/message/unreadCount').get('data') == p_unread0 + 1)
