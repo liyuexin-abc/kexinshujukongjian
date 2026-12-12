@@ -9,6 +9,9 @@
       → 移动端视口 375×812（home / trade / merchant 无横向滚动，各一张截图）
       → ts_seller 登录 → join 页 4 步表单（营业执照必传校验）→ 经接口以种子 OSS 提交 → 「我的申请」页签出现新记录 + 审批进度
       → ts_admin 登录 → /space/fin/home?preview=1 预览模式（预览条可见，config 请求带 preview=true）。
+第 4 轮追加：document.title「{栏目} · {空间名}」；about 联系人脱敏；404 页返回总门户；产品详情进入触发 visit 埋点（匿名 user_id 空 / 登录带 user_id）；
+      匿名「立即订购」→ 登录引导；ts_seller 登录后「立即订购」→ ConsultDialog（ORDER）提交 → ts_portal_consult consult_type=ORDER +1；
+      跨包：ts_admin 审核通过 E2E 入驻申请 → 匿名 merchant 页出现新伙伴 → 清理。
 每步截图到 shots/w2/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 匿名段若出现 el-message-box（如「登录状态已过期」）直接判失败，不做兜底关闭。
 用法：python3 e2e_w2_portal.py [--base http://localhost:5177] [--api http://localhost:8080] [--redis-pwd trustspace123]
@@ -16,11 +19,17 @@
 
 版本：v3.0.0   创建：AI研发（W2）   日期：2026-12-11
 修改记录：2026-12-12 AI研发（W2）去掉 dismiss_relogin 兜底；7 slug 走查；Header 栏目开关段；移动端段；preview=1 段；「我的申请」进度
+          2026-12-12 AI研发（W2）第 4 轮：title / about 脱敏 / 404 返回 / visit 埋点 / ORDER 订购 / 跨包 join→merchant
 """
-import argparse, json, os, random, string, sys, time
+import argparse, json, os, random, string, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
 from smoke_space_flow import Client
+
+
+def sql(q):
+    r = subprocess.run(['psql', '-h', 'localhost', '-U', 'trustspace', '-d', 'trustspace', '-tAc', q], env=dict(os.environ, PGPASSWORD='trustspace123'), capture_output=True, text=True)
+    return r.stdout.strip()
 
 SHOTS = os.path.join(os.path.dirname(__file__), 'shots', 'w2')
 ERRORS = []
@@ -107,6 +116,9 @@ def main():
                 assert page.locator('.sp-error').count() == 0, f'{slug}/{col} 渲染为错误页'
                 assert page.locator('.sp-header__nav-item').count() >= 5, f'{slug}/{col} 头部栏目缺失'
                 assert no_hscroll(page), f'{slug}/{col} 桌面端出现横向滚动'
+                sp_name = page.locator('.sp-header__title').inner_text().strip()
+                exp_title = f"{'首页' if col == 'home' else '交易大厅'} · {sp_name}"
+                assert page.title() == exp_title, f'document.title 应为「{exp_title}」，实际「{page.title()}」'
                 shot(page, f'{slug}_{col}')
             colors[slug] = page.evaluate("getComputedStyle(document.querySelector('.space-portal')).getPropertyValue('--sp-primary').trim()")
             print(f'   {slug}: home / trade 渲染正常，主色 {colors[slug]}')
@@ -123,11 +135,19 @@ def main():
         PHASE[0] = 'join-anon'
         goto(page, a.base, '/space/fin/join')
         assert page.locator('.gate').count() == 1 and page.locator('.wizard').count() == 0, '匿名 join 应显示登录引导'
+        PHASE[0] = 'about-mask'
+        goto(page, a.base, '/space/fin/about')
+        contact = page.locator('[data-testid=about-contact]').inner_text()
+        assert '*' in contact and '****' in contact and not any(ch.isdigit() for ch in contact.split('·')[0]), f'about 联系人应按 MaskUtils 脱敏：{contact}'
+        assert page.title().startswith('空间介绍 · ')
         PHASE[0] = 'disabled'
         goto(page, a.base, '/space/chem/home')
         assert page.locator('.sp-error').count() == 1, '停用空间应显示友好 404'
         shot(page, 'chem_disabled_404')
-        print('   fin / log merchant / demand / about 正常；匿名 join 为登录引导；停用空间 chem → 友好 404')
+        page.locator('.sp-error button', has_text='返回总门户').click()
+        page.wait_for_url(lambda u: '/portal/home' in u, timeout=15000)
+        assert page.locator('.el-message-box').count() == 0
+        print(f'   fin / log merchant / demand / about 正常（联系人 {contact}）；匿名 join 为登录引导；停用空间 chem → 友好 404 → 返回总门户')
 
         print('== 2. fin 交易大厅筛选 → 产品详情')
         PHASE[0] = 'trade-filter'
@@ -152,14 +172,29 @@ def main():
         print(f'   筛选 {total_all} → {total_f}，URL 已同步；无结果时分页隐藏')
         PHASE[0] = 'product'
         goto(page, a.base, '/space/fin/trade')
+        visit_reqs = []
+        page.on('request', lambda rq: visit_reqs.append(rq.url) if rq.method == 'POST' and '/trustspace/portal/fin/visit' in rq.url else None)
         page.locator('.tcard').first.click()
         page.wait_for_selector('.sp-detail__title', timeout=15000)
-        page.wait_for_timeout(1000)
+        page.wait_for_timeout(1500)
         assert '/trade/product/' in page.url
+        product_id = page.url.rstrip('/').split('/')[-1].split('?')[0]
+        product_name = page.locator('.sp-detail__title').inner_text().strip()
+        assert page.title() == f'{product_name} · 金融可信数据空间', f'详情页标题应为对象名：{page.title()}'
+        assert len(visit_reqs) == 1, f'进入产品详情应调用 visit 埋点一次，实际 {len(visit_reqs)}'
+        v_anon = sql(f"select count(1) from ts_visit_log where obj_type='PRODUCT' and obj_id={product_id} and user_id is null and visit_time > now() - interval '20 seconds'")
+        assert int(v_anon) >= 1, 'ts_visit_log 应新增匿名行（user_id 空）'
         page.locator('.el-tabs__item', has_text='客户评价').click()
         page.wait_for_timeout(500)
         shot(page, 'fin_product_detail')
-        print('   产品详情：', page.locator('.sp-detail__title').inner_text())
+        # 匿名「立即订购」→ 登录引导（不弹 ConsultDialog）
+        page.locator('.sp-detail__order', has_text='立即订购').click()
+        page.wait_for_selector('.el-message-box', timeout=5000)
+        assert '登录' in page.locator('.el-message-box').inner_text(), '匿名订购应提示登录'
+        page.locator('.el-message-box button', has_text='取消').click()
+        page.wait_for_timeout(400)
+        assert page.locator('.sp-consult-dialog').count() == 0, '匿名订购不应打开订购弹窗'
+        print(f'   产品详情：{product_name}（埋点 1 次，匿名行已落库）；匿名订购 → 登录引导')
 
         print('== 3. 需求详情匿名响应（留资）')
         PHASE[0] = 'demand-consult'
@@ -274,6 +309,31 @@ def main():
         assert page.locator('[data-testid=join-progress]').is_visible(), '?tab=mine 应直达「我的申请」'
         print('   入驻申请已提交，「我的申请」显示记录与进度：', row.locator('td').first.inner_text())
 
+        print('== 6b. ts_seller「立即订购」→ ORDER 意向 + 登录态埋点')
+        PHASE[0] = 'order'
+        order_before = int(sql("select count(1) from ts_portal_consult where space_id=1001 and consult_type='ORDER'"))
+        goto(page, a.base, f'/space/fin/trade/product/{product_id}', selector='.sp-detail__title')
+        page.wait_for_timeout(800)
+        v_login = sql(f"select count(1) from ts_visit_log where obj_type='PRODUCT' and obj_id={product_id} and user_id=1006 and visit_time > now() - interval '20 seconds'")
+        assert int(v_login) >= 1, '登录后进入详情，ts_visit_log 应新增带 user_id=1006 的行'
+        page.locator('.sp-detail__order', has_text='立即订购').click()
+        page.wait_for_selector('.sp-consult-dialog', timeout=5000)
+        dlg = page.locator('.sp-consult-dialog').last
+        assert dlg.get_attribute('data-consult-type') == 'ORDER' and '订购申请' in dlg.inner_text(), '应打开 ORDER 订购弹窗'
+        assert dlg.locator('.el-form-item', has_text='您的姓名').count() == 0, '登录态不需留资'
+        preset = dlg.locator('textarea').input_value()
+        assert product_name in preset, '弹窗应预填产品名'
+        dlg.locator('textarea').fill(preset + ' E2E 自动化：采购 1 年 API 调用，期望下月交付。')
+        shot(page, 'fin_product_order_dialog')
+        dlg.locator('button', has_text='提交申请').click()
+        page.wait_for_timeout(1500)
+        assert page.locator('.sp-consult-dialog:visible').count() == 0, '订购提交后弹窗应关闭'
+        order_after = int(sql("select count(1) from ts_portal_consult where space_id=1001 and consult_type='ORDER'"))
+        assert order_after == order_before + 1, f'ORDER 咨询计数应 +1：{order_before} → {order_after}'
+        last = sql(f"select obj_type||'|'||obj_id||'|'||consult_user_id||'|'||status from ts_portal_consult where consult_type='ORDER' order by create_time desc limit 1")
+        assert last == f'PRODUCT|{product_id}|1006|PENDING', f'ORDER 落库字段：{last}'
+        print(f'   订购意向已写 ts_portal_consult(ORDER) {order_before} → {order_after}；登录埋点 user_id=1006')
+
         print('== 7. ts_admin 预览模式 ?preview=1')
         PHASE[0] = 'login-admin'
         page.goto(a.base + '/login')  # 切换账号：清 token 后重新登录
@@ -301,6 +361,48 @@ def main():
         assert apage.locator('[data-testid=portal-preview-bar]').count() == 0, '匿名 preview=1 不应显示预览条'
         actx.close()
         print(f'   预览条可见，config 请求 {len(preview_reqs)} 次带 preview=true；退出预览正常；匿名忽略 preview')
+
+        print('== 8. 跨包：ts_admin 审核通过 E2E 入驻申请 → 匿名数商大厅出现新伙伴')
+        PHASE[0] = 'integration'
+        apply_id = r.get('data')
+        q = admin.get('/trustspace/partner/apply/list', pageNum=1, pageSize=50, auditStatusList='PENDING', spaceId=FIN_SPACE_ID)
+        assert any(x['applyId'] == apply_id for x in q.get('rows') or []), 'W3 审核队列应可见 E2E 入驻申请'
+        ap = admin.post('/trustspace/partner/apply/approve', {'applyId': apply_id, 'opinion': 'E2E 通过', 'partnerLevel': 'CORE'})
+        assert ap.get('code') == 200 and ap.get('data'), f'审核通过失败：{ap}'
+        partner_id = ap.get('data')
+        try:
+            actx = browser.new_context(viewport={'width': 1440, 'height': 900}, locale='zh-CN')
+            apage = actx.new_page()
+            attach_listeners(apage)
+            goto(apage, a.base, '/space/fin/merchant')
+            apage.locator('.bar__search input').first.fill(f'E2E 入驻企业 {stamp}')
+            apage.keyboard.press('Enter')
+            apage.wait_for_timeout(1200)
+            card = apage.locator('.pcard', has_text=f'E2E 入驻企业 {stamp}')
+            assert card.count() == 1, '匿名数商大厅应出现审核通过的新伙伴'
+            card.first.click()
+            apage.wait_for_selector('.el-drawer:visible', timeout=10000)
+            apage.wait_for_timeout(1000)
+            drawer_txt = apage.locator('.el-drawer:visible').inner_text()
+            assert '138****0002' in drawer_txt, '新伙伴主页联系电话应脱敏'
+            shot(apage, 'fin_merchant_new_partner')
+            # 申请人侧（ts_seller，经接口）「我的申请」应变为 APPROVED（页面当前为 ts_admin 会话，不切换账号）
+            mine2 = api.get('/trustspace/portal/join/mine', slug='fin')
+            me2 = next((x for x in (mine2.get('data') or []) if x['applyId'] == apply_id), None)
+            assert me2 is not None and me2['auditStatus'] == 'APPROVED', f'申请人侧状态应为 APPROVED：{me2}'
+            actx.close()
+            print(f'   伙伴 {partner_id} 已出现在匿名数商大厅（联系方式脱敏），申请人侧状态已通过')
+        finally:
+            # 清理本次 E2E 产生的伙伴 / 申请 / 咨询（不动种子）
+            sql(f"delete from ts_partner_qualification where partner_id={partner_id} or apply_id={apply_id}")
+            sql(f"delete from ts_partner_coop_log where partner_id={partner_id}")
+            sql(f"delete from ts_approve_log where biz_type='PARTNER_APPLY' and biz_id={apply_id}")
+            sql(f"delete from ts_todo where biz_type='PARTNER_APPLY' and biz_id={apply_id}")
+            sql(f"delete from ts_message where biz_type='PARTNER_APPLY' and biz_id={apply_id}")
+            sql(f"delete from ts_attachment where biz_type='PARTNER_APPLY' and biz_id={apply_id}")
+            sql(f"delete from ts_partner where partner_id={partner_id}")
+            sql(f"delete from ts_partner_apply where apply_id={apply_id}")
+            sql("delete from ts_portal_consult where content like '%E2E 自动化%'")
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')
