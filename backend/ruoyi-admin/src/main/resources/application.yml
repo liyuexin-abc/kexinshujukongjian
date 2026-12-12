@@ -217,6 +217,10 @@ xss:
   # 排除链接
   excludeUrls:
     - /system/notice
+    # 二期富文本写接口：Service 层自带 sanitize()（过滤 script/iframe/on*/javascript:），全局 XSS 过滤会剥掉正常 HTML 标签
+    - /trustspace/knowledge/*
+    - /trustspace/reslib/solution
+    - /trustspace/reslib/solution/*
 
 --- # 分布式锁 lock4j 全局配置
 lock4j:
