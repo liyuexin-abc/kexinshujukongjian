@@ -55,6 +55,9 @@ def cleanup():
     psql(f"delete from ts_attachment where biz_type='KNOWLEDGE' and biz_id in ({kids})")
     psql(f"delete from ts_knowledge where knowledge_id in ({kids}) or title like '冒烟W4%'")
     psql("delete from ts_sensitive_view_log where remark like 'SMOKE_W4%'")
+    # 跨冒烟污染还原：smoke_space_flow 审批通过会给申请负责人 1003(ts_manager1) 授 ts_admin(11) 且不回收，
+    # 导致客户经理变全量权限、W4 部门隔离断言失效；种子中 1003/1004/1009/1010 仅有角色 13，此处还原
+    psql("delete from sys_user_role where user_id in (1003,1004,1009,1010) and role_id in (11,12)")
 
 
 def main():
@@ -65,6 +68,7 @@ def main():
     sfx = ''.join(random.choices(string.ascii_uppercase, k=4))
 
     print('== 1. 登录')
+    cleanup()  # 先清上次残留 + 还原种子角色（须在登录前，Sa-Token 登录时缓存角色）
     m1 = Client(a.base, a.redis_pwd); m1.login('ts_manager1', 'admin123')   # 一部 客户经理
     m2 = Client(a.base, a.redis_pwd); m2.login('ts_manager2', 'admin123')   # 一部 客户经理（同部门他人）
     m3 = Client(a.base, a.redis_pwd); m3.login('ts_manager3', 'admin123')   # 二部 客户经理
@@ -73,7 +77,6 @@ def main():
     ok('五个账号登录成功', all(c.token for c in (m1, m2, m3, ld, adm)))
 
     print('== 2. 需求库只读 / 数据权限')
-    cleanup()  # 上次异常中断的残留
     base_total = int(psql("select count(*) from ts_demand where del_flag='0' and (demand_status<>'DRAFT' or create_by=1001)"))
     base_uncl = int(psql("select count(*) from ts_demand where del_flag='0' and demand_status='UNCLAIMED'"))
     base_dept1 = int(psql("select count(*) from ts_demand where del_flag='0' and (create_by=1003 or claim_user_id=1003 or (demand_status<>'DRAFT' and (owner_dept_id=201 or claim_dept_id=201)))"))
