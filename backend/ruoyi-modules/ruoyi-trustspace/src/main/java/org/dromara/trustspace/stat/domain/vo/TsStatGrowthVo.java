@@ -42,7 +42,11 @@ public class TsStatGrowthVo implements Serializable {
     /** 增长曲线：当期与对比期按粒度对齐 */
     private List<TsStatTrendPointVo> curve;
     private List<TsStatTrendPointVo> compareCurve;
-    /** 贡献度（帕累托，按空间 / 行业） */
+    /** 拆解维度 INDUSTRY / REGION / PARTNER / PRODUCT */
+    private String dim;
+    /** 贡献度 / 结构所用指标键（维表仅订单类，非订单指标回退 orderCount） */
+    private String contributionMetric;
+    /** 贡献度（帕累托，按拆解维度） */
     private List<TsStatTopItemVo> contribution;
     /** 结构变化：当期 vs 对比期各维度占比（≤30 维） */
     private List<TsStatStructureVo> structure;

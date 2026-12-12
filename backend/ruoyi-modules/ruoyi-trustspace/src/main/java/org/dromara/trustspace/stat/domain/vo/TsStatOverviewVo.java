@@ -26,6 +26,8 @@ public class TsStatOverviewVo implements Serializable {
     private String industryCode;
     private String themeColor;
     private String period;
+    /** 对比方式 MOM 环比 / YOY 同比 */
+    private String compare;
     private LocalDate periodStart;
     private LocalDate periodEnd;
     private LocalDate prevStart;

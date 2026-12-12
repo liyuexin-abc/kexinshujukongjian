@@ -100,6 +100,25 @@ const routes: RouteRecordRaw[] = [
         name: 'SpaceOperationCenter',
         component: () => import('@/views/spaceAdmin/space/operationCenter/index.vue'),
         meta: { title: '子空间运营中心', activeMenu: '/space-admin/space/operation-center' }
+      },
+      // ---- W6：经营分析（P21 总览 / P22 专题 / P23 增长），component 与 gen_menu_dict 2401–2403 一致 ----
+      {
+        path: 'analysis/cockpit',
+        name: 'AnalysisCockpit',
+        component: () => import('@/views/spaceAdmin/analysis/cockpit/index.vue'),
+        meta: { title: '生态经营总览', activeMenu: '/space-admin/analysis/cockpit' }
+      },
+      {
+        path: 'analysis/topic',
+        name: 'AnalysisTopic',
+        component: () => import('@/views/spaceAdmin/analysis/topic/index.vue'),
+        meta: { title: '深度专题分析', activeMenu: '/space-admin/analysis/topic' }
+      },
+      {
+        path: 'analysis/scale',
+        name: 'AnalysisScale',
+        component: () => import('@/views/spaceAdmin/analysis/scale/index.vue'),
+        meta: { title: '规模与增长', activeMenu: '/space-admin/analysis/scale' }
       }
     ]
   }

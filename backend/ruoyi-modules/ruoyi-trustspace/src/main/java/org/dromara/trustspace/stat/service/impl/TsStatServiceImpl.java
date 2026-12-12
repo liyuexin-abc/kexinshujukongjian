@@ -81,6 +81,8 @@ public class TsStatServiceImpl implements ITsStatService {
     private static final int MAX_STRUCTURE_DIMS = 30;
     private static final String DEFAULT_REGION = "太原市";
     private static final int GATEWAY_PAGE = 1000;
+    /** P22 / P23 自定义区间上限（24 个月） */
+    private static final int MAX_LONG_DAYS = 731;
 
     /** 指标键（驼峰）→ 中文 / 单位 / ts_stat_target.metric（下划线） */
     private static final Map<String, String[]> METRICS = new LinkedHashMap<>();
@@ -108,16 +110,20 @@ public class TsStatServiceImpl implements ITsStatService {
     public TsStatOverviewVo overview(TsStatQueryBo bo) {
         Long spaceId = resolveSpace(bo.getSpaceId());
         PeriodRange pr = range(bo);
+        boolean yoy = "YOY".equalsIgnoreCase(bo.getCompare());
+        LocalDate ps = yoy ? pr.getStart().minusYears(1) : pr.getPrevStart();
+        LocalDate pe = yoy ? pr.getEnd().minusYears(1) : pr.getPrevEnd();
         TsStatTrendPointVo cur = nz(dailyMapper.sumRange(spaceId, pr.getStart(), pr.getEnd()));
-        TsStatTrendPointVo prev = nz(dailyMapper.sumRange(spaceId, pr.getPrevStart(), pr.getPrevEnd()));
+        TsStatTrendPointVo prev = nz(dailyMapper.sumRange(spaceId, ps, pe));
 
         TsStatOverviewVo vo = new TsStatOverviewVo();
         vo.setSpaceId(spaceId);
         vo.setPeriod(periodCode(bo));
+        vo.setCompare(yoy ? "YOY" : "MOM");
         vo.setPeriodStart(pr.getStart());
         vo.setPeriodEnd(pr.getEnd());
-        vo.setPrevStart(pr.getPrevStart());
-        vo.setPrevEnd(pr.getPrevEnd());
+        vo.setPrevStart(ps);
+        vo.setPrevEnd(pe);
         vo.setLastStatDate(dailyMapper.lastStatDate(spaceId));
         String industry = null;
         if (spaceId == 0) {
@@ -185,7 +191,7 @@ public class TsStatServiceImpl implements ITsStatService {
     @Override
     public TsStatTopicVo topic(TsStatQueryBo bo) {
         Long spaceId = resolveSpace(bo.getSpaceId());
-        PeriodRange pr = range(bo);
+        PeriodRange pr = range(bo, MAX_LONG_DAYS);
         String topic = StringUtils.isBlank(bo.getTopic()) ? "TRADE" : bo.getTopic().toUpperCase(Locale.ROOT);
         String dim = StringUtils.isBlank(bo.getDim()) ? "INDUSTRY" : bo.getDim().toUpperCase(Locale.ROOT);
         if (!Set.of("TRADE", "DEMAND", "PARTNER", "PRODUCT").contains(topic)) {
@@ -238,7 +244,7 @@ public class TsStatServiceImpl implements ITsStatService {
     @Override
     public TsStatGrowthVo growth(TsStatQueryBo bo) {
         Long spaceId = resolveSpace(bo.getSpaceId());
-        PeriodRange pr = range(bo);
+        PeriodRange pr = range(bo, MAX_LONG_DAYS);
         String metric = normalizeMetric(bo.getMetric());
         String compare = StringUtils.isBlank(bo.getCompare()) ? "MOM" : bo.getCompare().toUpperCase(Locale.ROOT);
         if (!"YOY".equals(compare) && !"MOM".equals(compare)) {
@@ -278,25 +284,21 @@ public class TsStatServiceImpl implements ITsStatService {
         vo.setCurve(curve(spaceId, pr.getStart(), pr.getEnd(), g));
         vo.setCompareCurve(curve(spaceId, cs, ce, g));
 
-        // 贡献度（帕累托）：全部空间按空间；单空间按产品（订单类指标）或区域
-        List<TsStatDistributionVo> contrib;
-        if (spaceId == 0) {
-            contrib = industryDistribution(spaceId, pr.getStart(), pr.getEnd());
-        } else if (metric.startsWith("order")) {
-            contrib = dimMapper.sumByDim(spaceId, "PRODUCT", pr.getStart(), pr.getEnd());
-        } else {
-            contrib = dimMapper.sumByDim(spaceId, "REGION", pr.getStart(), pr.getEnd());
+        // 拆解维度（PRD：行业 / 区域 / 伙伴 / 产品，默认行业）；行业维度来自日表可取任意指标，其余维度来自维表仅订单类指标（非订单指标回退订单数）
+        String dim = StringUtils.isBlank(bo.getDim()) ? "INDUSTRY" : bo.getDim().toUpperCase(Locale.ROOT);
+        if (!Set.of("INDUSTRY", "REGION", "PARTNER", "PRODUCT").contains(dim)) {
+            throw new ServiceException("拆解维度仅支持 INDUSTRY / REGION / PARTNER / PRODUCT");
         }
-        String contribMetric = metric.startsWith("order") ? metric : "orderCount";
-        if (!metric.startsWith("order")) {
-            // 非订单指标仅空间维度可从日表取到，按 metric 取值；其他维度回退订单数
-            contribMetric = spaceId == 0 ? metric : "orderCount";
-        }
+        vo.setDim(dim);
+        List<TsStatDistributionVo> contrib = "INDUSTRY".equals(dim) ? industryDistribution(spaceId, pr.getStart(), pr.getEnd())
+            : dimMapper.sumByDim(spaceId, dim, pr.getStart(), pr.getEnd());
+        String contribMetric = metric.startsWith("order") || "INDUSTRY".equals(dim) ? metric : "orderCount";
+        vo.setContributionMetric(contribMetric);
         vo.setContribution(rank(contrib, contribMetric, MAX_STRUCTURE_DIMS, spaceId));
 
-        // 结构变化：当期 vs 对比期
-        List<TsStatDistributionVo> cmpDims = spaceId == 0 ? industryDistribution(spaceId, cs, ce)
-            : dimMapper.sumByDim(spaceId, metric.startsWith("order") ? "PRODUCT" : "REGION", cs, ce);
+        // 结构变化：当期 vs 对比期（>30 维归入「其他」）
+        List<TsStatDistributionVo> cmpDims = "INDUSTRY".equals(dim) ? industryDistribution(spaceId, cs, ce)
+            : dimMapper.sumByDim(spaceId, dim, cs, ce);
         vo.setStructure(structure(contrib, cmpDims, contribMetric));
         return vo;
     }
@@ -487,6 +489,11 @@ public class TsStatServiceImpl implements ITsStatService {
         return PeriodRange.resolve(periodCode(bo), bo.getStart(), bo.getEnd());
     }
 
+    /** P22 / P23 自定义跨度 ≤24 个月（PRD） */
+    private PeriodRange range(TsStatQueryBo bo, int maxDays) {
+        return PeriodRange.resolve(periodCode(bo), bo.getStart(), bo.getEnd(), maxDays);
+    }
+
     private String periodCode(TsStatQueryBo bo) {
         return StringUtils.isBlank(bo.getPeriod()) ? "30D" : bo.getPeriod().toUpperCase(Locale.ROOT);
     }
@@ -641,13 +648,23 @@ public class TsStatServiceImpl implements ITsStatService {
         List<TsStatStructureVo> out = new ArrayList<>(m.values());
         out.sort(Comparator.comparing(TsStatStructureVo::getCurrent).reversed());
         if (out.size() > MAX_STRUCTURE_DIMS) {
-            out = new ArrayList<>(out.subList(0, MAX_STRUCTURE_DIMS));
+            TsStatStructureVo other = new TsStatStructureVo();
+            other.setDimValue("OTHER");
+            other.setDimName("其他");
+            for (TsStatStructureVo s : out.subList(MAX_STRUCTURE_DIMS - 1, out.size())) {
+                other.setCurrent(other.getCurrent().add(s.getCurrent()));
+                other.setCompareValue(other.getCompareValue().add(s.getCompareValue()));
+            }
+            out = new ArrayList<>(out.subList(0, MAX_STRUCTURE_DIMS - 1));
+            out.add(other);
         }
         for (TsStatStructureVo s : out) {
             s.setCurrentPercent(pct(s.getCurrent(), curTotal));
             s.setComparePercent(pct(s.getCompareValue(), cmpTotal));
             s.setPercentDelta(s.getCurrentPercent() == null || s.getComparePercent() == null ? null : s.getCurrentPercent().subtract(s.getComparePercent()));
         }
+        // PRD：结构变化按占比变化绝对值倒序
+        out.sort(Comparator.comparing((TsStatStructureVo s) -> s.getPercentDelta() == null ? BigDecimal.ZERO : s.getPercentDelta().abs()).reversed());
         return out;
     }
 
