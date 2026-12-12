@@ -1,6 +1,6 @@
 # 山西（太原）可信数据空间 · 二期 — CI 后端检查（composite action）
 # 版本 v2.0.0-m0 · 2026-12-11
-# 步骤：docker 启动 PG16 + Redis7（带密码，与 dev 配置一致）→ 全量 SQL → 生成物一致性 → mvn package → 启动 + 8 套接口冒烟（space_flow/reslib_workbench/w1–w5）
+# 步骤：docker 启动 PG16 + Redis7（带密码，与 dev 配置一致）→ 全量 SQL → 生成物一致性 → mvn package → 启动 + 9 套接口冒烟（space_flow/reslib_workbench/w1–w6）
 name: trustspace-backend-ci
 description: 后端 SQL/生成物/构建/冒烟
 runs:
@@ -79,3 +79,4 @@ runs:
         python3 script/smoke/smoke_w4_demand.py || { tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_w5_crm.py || { tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_w5_project.py || { tail -80 boot.log; exit 1; }
+        python3 script/smoke/smoke_w6_stat.py || { tail -80 boot.log; exit 1; }
