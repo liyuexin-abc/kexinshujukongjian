@@ -223,6 +223,8 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
                 out.add(c);
             }
         }
+        // 只下发已开启栏目（enabled=false 过滤；home 恒保留），匿名门户据此渲染头部与路由守卫
+        out.removeIf(c -> Boolean.FALSE.equals(c.getEnabled()) && !"home".equals(c.getCode()));
         out.sort(Comparator.comparing(c -> c.getSort() == null ? 99 : c.getSort()));
         return out;
     }

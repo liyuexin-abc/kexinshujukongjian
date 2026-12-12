@@ -55,6 +55,8 @@ public class TsPortalSpaceVo implements Serializable {
         private String code;
         private String name;
         private Integer sort;
+        /** 栏目开关（P04 配置，W1 写入；null 视为开启）。架构师 2026-12-12 补：此前字段缺失导致 P04 关闭的栏目门户仍显示 */
+        private Boolean enabled;
     }
 
     @Data
