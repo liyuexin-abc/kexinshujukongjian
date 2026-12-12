@@ -155,8 +155,13 @@ export const loadView = (view: any, name: string) => {
     }
   }
   // 二期：视图文件尚未交付时使用占位页，保证菜单可点、不白屏
+  // 注意：import.meta.glob 的 key 会被 Vite 规范化（可能不含前导 ./），故按后缀匹配而非硬编码
   console.warn(`[router] 视图不存在，使用占位页：src/views/${view}.vue`);
-  return createCustomNameComponent(modules['./../../views/trustspace/common/Placeholder.vue'], { name });
+  const placeholderKey = Object.keys(modules).find((k) => k.endsWith('/views/trustspace/common/Placeholder.vue'));
+  if (!placeholderKey) {
+    throw new Error('占位页 views/trustspace/common/Placeholder.vue 缺失');
+  }
+  return createCustomNameComponent(modules[placeholderKey], { name });
 };
 
 // 非setup

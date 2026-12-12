@@ -4,6 +4,7 @@
   "description": "TrustSpace monorepo 公共样式包（跨应用统一维护的全局样式）",
   "type": "module",
   "exports": {
-    "./status-pill.scss": "./status-pill.scss"
+    "./status-pill.scss": "./status-pill.scss",
+    "./admin-page.scss": "./admin-page.scss"
   }
 }
