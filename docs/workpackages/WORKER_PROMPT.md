@@ -42,6 +42,8 @@ Redis 密码 trustspace123；若 Redis 无密码，把 TS_REDIS_PASSWORD 环境�
 2. python3 backend/script/smoke/smoke_space_flow.py 32/32、python3 backend/script/smoke/smoke_reslib_workbench.py 90/90 不回归（跑前先重跑 06_seed.sql 还原数据）
 3. 新增 backend/script/smoke/smoke_{{wn}}_*.py（接口冒烟，复用 smoke_space_flow.Client）覆盖你包的核心流程与负向校验
 4. 新增 backend/script/smoke/e2e_{{wn}}_*.py（复制 e2e_golden_sample.py 结构，沙盒内 Playwright Chromium）跑通工作包第五节的 E2E 链路，截图 + 控制台/请求异常 0
+   E2E 注意：① 管理端 Layout 常驻一个隐藏的设置面板 el-drawer，定位业务抽屉要用 `.el-drawer:visible` 或 `filter(has_text=…)`，不要用 `.el-drawer.last`；② el-date-picker 填值后需按 Enter 提交；③ 断言文案以 05_dict.sql 字典标签为准；④ 连跑多套脚本会触发 /auth/code 每分钟 10 次限流，间隔 60s。
+   冒烟注意：不得写死种子计数（用相对断言或 SQL 对账）、负向权限用例用 ts_manager2（ts_manager1 会被黄金样板授 ts_admin）、脚本结束自清理，保证脏库可重复运行。
 5. 更新 docs/workpackages/{{WN}}.md 第七节「交付状态」
 6. 推送分支，用 gh 或 GitHub 网页创建 PR 到 main，标题「{{WN}}: <摘要>」，描述含：完成清单 / 自检结果 / 【需架构师】事项 / 截图目录；把 PR 链接给用户
 

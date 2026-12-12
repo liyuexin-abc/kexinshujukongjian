@@ -37,6 +37,7 @@ public class TsOpportunityController extends BaseController {
 
     private final ITsOpportunityService oppService;
 
+    /** 商机分页列表（quick=MINE/DEPT/ASSIST；stageList/industryCodes 逗号分隔） */
     @SaCheckPermission("ts:opportunity:query")
     @GetMapping("/list")
     public TableDataInfo<TsOpportunityVo> list(TsOpportunityQueryBo bo, PageQuery pageQuery) {
@@ -50,6 +51,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok(oppService.board(bo));
     }
 
+    /** 商机导出 Excel（同列表条件，≤5000 行） */
     @SaCheckPermission("ts:opportunity:query")
     @Log(title = "商机导出", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
@@ -64,12 +66,14 @@ public class TsOpportunityController extends BaseController {
         return R.ok(oppService.searchOrders(keyword));
     }
 
+    /** 商机详情（含协同人 / 阶段日志 / 自动生成的项目） */
     @SaCheckPermission("ts:opportunity:detail")
     @GetMapping("/{opportunityId}")
     public R<TsOpportunityVo> getInfo(@PathVariable Long opportunityId) {
         return R.ok(oppService.getById(opportunityId));
     }
 
+    /** 新建商机（CONTACT 20%，返回 opportunityId） */
     @SaCheckPermission("ts:opportunity:add")
     @Log(title = "商机新建", businessType = BusinessType.INSERT)
     @RepeatSubmit
@@ -78,6 +82,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok(oppService.add(bo));
     }
 
+    /** 编辑商机（终态不可编辑；金额变化写阶段日志） */
     @SaCheckPermission("ts:opportunity:edit")
     @Log(title = "商机编辑", businessType = BusinessType.UPDATE)
     @RepeatSubmit
@@ -97,6 +102,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok();
     }
 
+    /** 商机跟进（不改阶段，写阶段日志 + 刷新 last_push_time） */
     @SaCheckPermission("ts:opportunity:push")
     @Log(title = "商机跟进", businessType = BusinessType.INSERT)
     @RepeatSubmit
@@ -106,6 +112,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok();
     }
 
+    /** 设置协同人（全量覆盖 ASSIST，≤5；OWNER 行自动保留） */
     @SaCheckPermission("ts:opportunity:edit")
     @Log(title = "商机协同人", businessType = BusinessType.UPDATE)
     @RepeatSubmit
@@ -115,6 +122,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok();
     }
 
+    /** 关联一期订单（不改阶段；已被其他赢单商机占用的订单不可关联） */
     @SaCheckPermission("ts:opportunity:linkOrder")
     @Log(title = "商机关联订单", businessType = BusinessType.UPDATE)
     @RepeatSubmit
@@ -133,6 +141,7 @@ public class TsOpportunityController extends BaseController {
         return R.ok(oppService.win(bo));
     }
 
+    /** 输单（原因必填；OTHER 须填写说明） */
     @SaCheckPermission("ts:opportunity:push")
     @Log(title = "商机输单", businessType = BusinessType.UPDATE)
     @RepeatSubmit

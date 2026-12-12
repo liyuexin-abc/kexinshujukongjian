@@ -41,4 +41,7 @@ public interface ITsClueService {
 
     /** 改派负责人（管理员 / 部门负责人） */
     void reassign(Long clueId, Long ownerUserId);
+
+    /** 推荐伙伴选项（只读 ts_partner：partnerId / partnerName，≤20 条），供线索来源 PARTNER 选择 */
+    List<java.util.Map<String, Object>> partnerOptions(String keyword);
 }

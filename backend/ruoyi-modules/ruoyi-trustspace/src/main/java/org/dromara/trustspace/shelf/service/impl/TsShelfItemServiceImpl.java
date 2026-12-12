@@ -128,7 +128,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
 
     @Override
     public TableDataInfo<TsShelfCandidateVo> candidates(ShelfObjTypeEnum type, TsShelfCandidateQueryBo bo, PageQuery pageQuery) {
-        Long spaceId = SpaceContext.of(bo == null ? null : bo.getSpaceId());
+        Long spaceId = scope.resolveSpaceId(bo == null ? null : bo.getSpaceId());
         P1PageQuery q = new P1PageQuery();
         q.setPageNum(pageQuery.getPageNum() == null ? 1 : pageQuery.getPageNum());
         q.setPageSize(Math.min(pageQuery.getPageSize() == null ? 10 : pageQuery.getPageSize(), TsConstants.MAX_PAGE_SIZE));
@@ -215,7 +215,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
 
     private LambdaQueryWrapper<TsShelfItem> buildWrapper(TsShelfItemQueryBo bo) {
         LambdaQueryWrapper<TsShelfItem> lqw = Wrappers.lambdaQuery();
-        Long spaceId = SpaceContext.of(bo == null ? null : bo.getSpaceId());
+        Long spaceId = scope.resolveSpaceId(bo == null ? null : bo.getSpaceId());
         lqw.eq(spaceId != null, TsShelfItem::getSpaceId, spaceId);
         if (bo != null) {
             lqw.eq(StringUtils.isNotBlank(bo.getObjType()), TsShelfItem::getObjType, bo.getObjType());

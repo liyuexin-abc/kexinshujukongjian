@@ -4,11 +4,14 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.trustspace.common.enums.SpaceStatusEnum;
+import org.dromara.trustspace.common.util.SpaceContext;
 import org.dromara.trustspace.phase1.gateway.Phase1SubjectGateway;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -33,6 +36,24 @@ public class ShelfScopeSupport {
 
     private final ITsSpaceService spaceService;
     private final Phase1SubjectGateway subjectGateway;
+    private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * 解析当前空间：显式参数 / X-Space-Id 优先；卖方 / 服务商未携带时回退到其伙伴所属空间（ts_partner.space_id），
+     * 因为伙伴账号不是空间成员，前端 store 的 mySpaces 为空、不会附带 X-Space-Id。
+     */
+    public Long resolveSpaceId(Long explicit) {
+        Long id = SpaceContext.of(explicit);
+        if (id != null) {
+            return id;
+        }
+        if (subjectScope() == null) {
+            return null;
+        }
+        List<Long> ids = jdbcTemplate.queryForList(
+            "select space_id from ts_partner where account_user_id = ? and del_flag = '0' order by partner_id limit 1", Long.class, LoginHelper.getUserId());
+        return ids.isEmpty() ? null : ids.get(0);
+    }
 
     public boolean isAuditor() {
         if (LoginHelper.isSuperAdmin()) {

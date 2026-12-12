@@ -47,6 +47,7 @@ ADMIN_LIKE = {11, 12}        # 管理员 / 操作员：全部审核与运营菜�
 MANAGER_LIKE = {13, 14}      # 客户经理 / 部门负责人
 SELLER_LIKE = {15, 16}       # 卖方 / 服务商
 ALL_STAFF = ADMIN_LIKE | MANAGER_LIKE
+SYS_EXTRA_MENUS = (1601, 1602)  # RuoYi: system:oss:upload / system:oss:download（见 gen_menu 末尾）
 
 # ----------------------------------------------------------------------------
 # 菜单树
@@ -348,6 +349,7 @@ page(3302, '商机管理', 3300, 'opportunity', 'ecoAdmin/crm/opportunity/index'
          (5, '关联订单', 'linkOrder', ALL_STAFF),
          (6, '查看详情', 'detail', ALL_STAFF),
          (7, '看板视图', 'board', ALL_STAFF),
+         (8, '改派负责人', 'reassign', ADMIN_LIKE | {14}),  # 架构师 R2 决策：商机独立权限字符，不再复用 ts:clue:reassign
      ])
 page(3303, '业绩分析', 3300, 'performance', 'ecoAdmin/crm/performance/index', 'ts:performance:list', 'chart', 3,
      ALL_STAFF, [
@@ -528,6 +530,12 @@ def gen_menu_role():
     for m in MENUS:
         for rid in sorted(m['roles']):
             lines.append(f"insert into sys_role_menu (role_id, menu_id) values ({rid}, {m['id']});")
+    # RuoYi 系统菜单的按钮权限：二期所有业务角色都有附件上传场景（上架说明 / 入驻资质 / 方案附件 / 交付物 / 申请材料），
+    # 统一授予 system:oss:upload(1601) / system:oss:download(1602)；不授 oss 列表/删除/配置
+    lines += ["", "-- ---------------- RuoYi 系统按钮权限（附件上传 / 下载）----------------"]
+    for rid in sorted(r[0] for r in ROLES):  # 11–17 全部二期角色，含 ts_portal_user（门户入驻需上传营业执照）
+        for mid in SYS_EXTRA_MENUS:
+            lines.append(f"insert into sys_role_menu (role_id, menu_id) values ({rid}, {mid});")
     lines.append("")
     with open(os.path.join(OUT_DIR, '04_menu_role.sql'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))

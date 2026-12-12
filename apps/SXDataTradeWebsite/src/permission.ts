@@ -29,7 +29,7 @@ const whiteList = [
   '/portal/about',
   // 二期：子空间门户免登录
   '/space',
-  '/space/*'
+  '/space/**'
 ];
 
 const isWhiteList = (path: string) => {

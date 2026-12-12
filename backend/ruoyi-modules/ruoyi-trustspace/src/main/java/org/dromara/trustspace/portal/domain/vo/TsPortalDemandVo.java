@@ -5,6 +5,7 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Date;
 
 /**
@@ -38,7 +39,7 @@ public class TsPortalDemandVo implements Serializable {
     private String contactPhone;
     private Integer followCount;
     private String shelfDesc;
-    private Date validUntil;
+    private LocalDate validUntil;
     private Date publishTime;
     private Long visitCount;
     private Long consultCount;

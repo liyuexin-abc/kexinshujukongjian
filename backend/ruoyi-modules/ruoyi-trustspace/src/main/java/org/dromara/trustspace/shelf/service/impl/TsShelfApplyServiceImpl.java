@@ -124,7 +124,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public List<Long> submit(TsShelfSubmitBo bo) {
-        Long spaceId = SpaceContext.of(bo.getSpaceId());
+        Long spaceId = scope.resolveSpaceId(bo.getSpaceId());
         TsSpace space = scope.requireEffectiveSpace(spaceId);
         ShelfObjTypeEnum type = ShelfObjTypeEnum.valueOf(bo.getObjType());
         boolean on = ON.equals(bo.getApplyType());
@@ -426,7 +426,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
 
     private LambdaQueryWrapper<TsShelfApply> buildWrapper(TsShelfApplyQueryBo bo) {
         LambdaQueryWrapper<TsShelfApply> lqw = Wrappers.lambdaQuery();
-        Long spaceId = SpaceContext.of(bo == null ? null : bo.getSpaceId());
+        Long spaceId = scope.resolveSpaceId(bo == null ? null : bo.getSpaceId());
         lqw.eq(spaceId != null, TsShelfApply::getSpaceId, spaceId);
         if (bo != null) {
             lqw.eq(StringUtils.isNotBlank(bo.getObjType()), TsShelfApply::getObjType, bo.getObjType());

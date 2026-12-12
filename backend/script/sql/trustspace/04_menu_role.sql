@@ -212,6 +212,7 @@ insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component,
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330205, '关联订单', 3302, 5, '', null, null, '1', '0', 'F', '0', '0', 'ts:opportunity:linkOrder', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330206, '查看详情', 3302, 6, '', null, null, '1', '0', 'F', '0', '0', 'ts:opportunity:detail', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330207, '看板视图', 3302, 7, '', null, null, '1', '0', 'F', '0', '0', 'ts:opportunity:board', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330208, '改派负责人', 3302, 8, '', null, null, '1', '0', 'F', '0', '0', 'ts:opportunity:reassign', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (3303, '业绩分析', 3300, 3, 'performance', 'ecoAdmin/crm/performance/index', null, '1', '0', 'C', '0', '0', 'ts:performance:list', 'chart', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330301, '查看业绩分析', 3303, 1, '', null, null, '1', '0', 'F', '0', '0', 'ts:performance:query', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330302, '导出', 3303, 2, '', null, null, '1', '0', 'F', '0', '0', 'ts:performance:export', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
@@ -1022,6 +1023,9 @@ insert into sys_role_menu (role_id, menu_id) values (11, 330207);
 insert into sys_role_menu (role_id, menu_id) values (12, 330207);
 insert into sys_role_menu (role_id, menu_id) values (13, 330207);
 insert into sys_role_menu (role_id, menu_id) values (14, 330207);
+insert into sys_role_menu (role_id, menu_id) values (11, 330208);
+insert into sys_role_menu (role_id, menu_id) values (12, 330208);
+insert into sys_role_menu (role_id, menu_id) values (14, 330208);
 insert into sys_role_menu (role_id, menu_id) values (11, 3303);
 insert into sys_role_menu (role_id, menu_id) values (12, 3303);
 insert into sys_role_menu (role_id, menu_id) values (13, 3303);
@@ -1121,3 +1125,19 @@ insert into sys_role_menu (role_id, menu_id) values (14, 330702);
 insert into sys_role_menu (role_id, menu_id) values (11, 330703);
 insert into sys_role_menu (role_id, menu_id) values (12, 330703);
 insert into sys_role_menu (role_id, menu_id) values (14, 330703);
+
+-- ---------------- RuoYi 系统按钮权限（附件上传 / 下载）----------------
+insert into sys_role_menu (role_id, menu_id) values (11, 1601);
+insert into sys_role_menu (role_id, menu_id) values (11, 1602);
+insert into sys_role_menu (role_id, menu_id) values (12, 1601);
+insert into sys_role_menu (role_id, menu_id) values (12, 1602);
+insert into sys_role_menu (role_id, menu_id) values (13, 1601);
+insert into sys_role_menu (role_id, menu_id) values (13, 1602);
+insert into sys_role_menu (role_id, menu_id) values (14, 1601);
+insert into sys_role_menu (role_id, menu_id) values (14, 1602);
+insert into sys_role_menu (role_id, menu_id) values (15, 1601);
+insert into sys_role_menu (role_id, menu_id) values (15, 1602);
+insert into sys_role_menu (role_id, menu_id) values (16, 1601);
+insert into sys_role_menu (role_id, menu_id) values (16, 1602);
+insert into sys_role_menu (role_id, menu_id) values (17, 1601);
+insert into sys_role_menu (role_id, menu_id) values (17, 1602);

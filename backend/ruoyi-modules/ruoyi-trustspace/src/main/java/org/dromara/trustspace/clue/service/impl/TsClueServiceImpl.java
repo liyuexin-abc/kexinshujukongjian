@@ -57,7 +57,7 @@ public class TsClueServiceImpl implements ITsClueService {
     private static final int WARN_DAYS = 7;
     private static final int DANGER_DAYS = 15;
     private static final int FOLLOW_LIMIT = 30;
-    private static final String BIZ = "CLUE";
+    private static final String BIZ = TsConstants.TodoBiz.CLUE;
     private static final String ROUTE_CLUE = "/eco-admin/crm/clue";
     private static final Set<String> SOURCES = Set.of("PARTNER", "WEBSITE", "EXPO", "PHONE", "REFERRAL", "OTHER");
     private static final Set<String> FOLLOW_TYPES = Set.of("PHONE", "VISIT", "WECHAT", "EMAIL", "MEETING");
@@ -256,6 +256,22 @@ public class TsClueServiceImpl implements ITsClueService {
             ROUTE_CLUE, "ts:clue:follow", ownerUserId, LoginHelper.getUserId());
     }
 
+    @Override
+    public List<java.util.Map<String, Object>> partnerOptions(String keyword) {
+        String kw = StringUtils.isBlank(keyword) ? null : "%" + StringUtils.substring(keyword.trim(), 0, 30) + "%";
+        return jdbcTemplate.query(
+            "select partner_id, partner_name, industry_codes from ts_partner where del_flag = '0' and coop_status = 'ACTIVE'"
+                + (kw == null ? "" : " and (partner_name like ? or display_name like ?)") + " order by partner_id limit 20",
+            kw == null ? new Object[0] : new Object[]{kw, kw},
+            (rs, i) -> {
+                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("partnerId", rs.getLong("partner_id"));
+                m.put("partnerName", rs.getString("partner_name"));
+                m.put("industryCodes", rs.getString("industry_codes"));
+                return m;
+            });
+    }
+
     // ------------------------------------------------------------------ private
 
     private LambdaQueryWrapper<TsClue> buildWrapper(TsClueQueryBo bo) {
@@ -314,6 +330,8 @@ public class TsClueServiceImpl implements ITsClueService {
             }
             pageQuery.setOrderByColumn(null);
         } else {
+            // 非白名单列一律忽略（清空后 PageQuery 不再参与排序，避免 SqlUtil 校验抛 500）
+            pageQuery.setOrderByColumn(null);
             lqw.orderByDesc(TsClue::getCreateTime);
         }
     }
