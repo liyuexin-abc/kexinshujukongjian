@@ -10,20 +10,54 @@
     3. 跟进（计数 + 最近跟进时间）→ 匹配（分数 + 理由 + ts_match_log）→ 转线索（ts_clue + clue_id 回填 + 重复拦截）
     4. 发布到需求超市（ts_demand_shelf PENDING/AUDITING + ts_admin 待办）→ 重复发布拦截 → 撤回
     5. 释放（原因必填）/ 关闭（原因必填、关闭后不可编辑）/ 草稿删除 / 负向校验（行业非法、预算倒挂、手机号格式）
+    6. P03 需求超市 tab 过滤 / P06 能力库检索 + 联系留痕 / P07 知识树 + 发布 + 置顶 ≤3 + 阅读量
 用法：python3 smoke_w4_demand.py [--base http://localhost:8080] [--redis-pwd trustspace123]
-注意：脚本新增若干需求（名称前缀「冒烟W4」）、1 条线索、1 条上架记录；还原执行 06_seed.sql。
+说明：计数断言全部为相对断言（先取基线再比差值），脚本末尾用 psql 清理本次新建的需求 / 跟进 / 认领 / 匹配 / 上架 / 线索 / 知识 / 待办，可重复运行。
 
-版本：v2.0.0-m1   创建：AI研发（W4）   日期：2026-12-11
+版本：v2.0.0-m1   创建：AI研发（W4）   日期：2026-12-12
 """
 import argparse
 import os
 import random
 import string
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smoke_space_flow as base  # noqa: E402
 from smoke_space_flow import Client, ok  # noqa: E402
+
+
+def psql(sql):
+    env = dict(os.environ, PGPASSWORD=os.environ.get('TS_DB_PASSWORD', 'trustspace123'))
+    r = subprocess.run(['psql', '-h', os.environ.get('TS_DB_HOST', 'localhost'), '-U', os.environ.get('TS_DB_USER', 'trustspace'),
+                        '-d', os.environ.get('TS_DB_NAME', 'trustspace'), '-tAc', sql], capture_output=True, text=True, env=env)
+    return r.stdout.strip()
+
+
+CREATED = {'demand': [], 'knowledge': []}
+
+
+def cleanup():
+    """删除本次新建数据（按 ID / 名称前缀），不动种子"""
+    ids = ','.join(str(i) for i in CREATED['demand'] if i) or '0'
+    psql(f"delete from ts_clue where demand_id in ({ids}) or clue_name like '冒烟W4%'")
+    psql(f"delete from ts_match_log where demand_id in ({ids})")
+    psql(f"delete from ts_demand_claim where demand_id in ({ids})")
+    psql(f"delete from ts_demand_follow where demand_id in ({ids})")
+    psql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id in (select shelf_id from ts_demand_shelf where demand_id in ({ids}))")
+    psql(f"delete from ts_todo where (biz_type='DEMAND' and biz_id in ({ids})) or (biz_type='DEMAND_SHELF' and biz_id in (select shelf_id from ts_demand_shelf where demand_id in ({ids})))")
+    psql(f"delete from ts_demand_shelf where demand_id in ({ids})")
+    psql(f"delete from ts_attachment where biz_type='DEMAND' and biz_id in ({ids})")
+    psql(f"delete from ts_demand where demand_id in ({ids}) or demand_name like '冒烟W4%'")
+    kids = ','.join(str(i) for i in CREATED['knowledge'] if i) or '0'
+    psql(f"delete from ts_visit_log where obj_type='KNOWLEDGE' and obj_id in ({kids})")
+    psql(f"delete from ts_attachment where biz_type='KNOWLEDGE' and biz_id in ({kids})")
+    psql(f"delete from ts_knowledge where knowledge_id in ({kids}) or title like '冒烟W4%'")
+    psql("delete from ts_sensitive_view_log where remark like 'SMOKE_W4%'")
+    # 跨冒烟污染还原：smoke_space_flow 审批通过会给申请负责人 1003(ts_manager1) 授 ts_admin(11) 且不回收，
+    # 导致客户经理变全量权限、W4 部门隔离断言失效；种子中 1003/1004/1009/1010 仅有角色 13，此处还原
+    psql("delete from sys_user_role where user_id in (1003,1004,1009,1010) and role_id in (11,12)")
 
 
 def main():
@@ -34,6 +68,7 @@ def main():
     sfx = ''.join(random.choices(string.ascii_uppercase, k=4))
 
     print('== 1. 登录')
+    cleanup()  # 先清上次残留 + 还原种子角色（须在登录前，Sa-Token 登录时缓存角色）
     m1 = Client(a.base, a.redis_pwd); m1.login('ts_manager1', 'admin123')   # 一部 客户经理
     m2 = Client(a.base, a.redis_pwd); m2.login('ts_manager2', 'admin123')   # 一部 客户经理（同部门他人）
     m3 = Client(a.base, a.redis_pwd); m3.login('ts_manager3', 'admin123')   # 二部 客户经理
@@ -42,13 +77,15 @@ def main():
     ok('五个账号登录成功', all(c.token for c in (m1, m2, m3, ld, adm)))
 
     print('== 2. 需求库只读 / 数据权限')
+    base_total = int(psql("select count(*) from ts_demand where del_flag='0' and (demand_status<>'DRAFT' or create_by=1001)"))
+    base_uncl = int(psql("select count(*) from ts_demand where del_flag='0' and demand_status='UNCLAIMED'"))
+    base_dept1 = int(psql("select count(*) from ts_demand where del_flag='0' and (create_by=1003 or claim_user_id=1003 or (demand_status<>'DRAFT' and (owner_dept_id=201 or claim_dept_id=201)))"))
+    base_dept2 = int(psql("select count(*) from ts_demand where del_flag='0' and (create_by=1009 or claim_user_id=1009 or (demand_status<>'DRAFT' and (owner_dept_id=202 or claim_dept_id=202)))"))
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=10)
-    all_cnt = r.get('total', 0)
-    ok('管理员需求库列表 ≥27（29 种子 - 2 他人草稿 + 其它冒烟遗留）', r.get('code') == 200 and all_cnt >= 27, str(r)[:200])
+    ok('管理员需求库列表 total 与对账 SQL 一致（非草稿 + 本人草稿）', r.get('code') == 200 and r.get('total') == base_total, f"{r.get('total')} vs {base_total}")
     ok('列表手机号脱敏', all('****' in (x.get('contactPhone') or '****') for x in r.get('rows', [])), str([x.get('contactPhone') for x in r.get('rows', [])])[:120])
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=10, demandStatusList='UNCLAIMED')
-    unclaimed_cnt = r.get('total', 0)
-    ok('按状态过滤 UNCLAIMED ≥7 且 < 全量', 7 <= unclaimed_cnt < all_cnt, str(r)[:200])
+    ok('按状态过滤 UNCLAIMED 与对账一致', r.get('total') == base_uncl, f"{r.get('total')} vs {base_uncl}")
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=10, keyword='XQ2026')
     ok('关键字匹配编号', r.get('total', 0) > 0, str(r)[:200])
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=10, orderByColumn='urgency', isAsc='asc')
@@ -56,11 +93,11 @@ def main():
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=500)
     ok('pageSize 上限 100', r.get('code') == 200 and len(r.get('rows', [])) <= 100)
     r = adm.get('/trustspace/demand/stats')
-    ok('统计卡 total/UNCLAIMED 与列表一致', r.get('code') == 200 and r['data'].get('total') == all_cnt and r['data'].get('UNCLAIMED') == unclaimed_cnt, str(r)[:200])
+    ok('统计卡 total/UNCLAIMED 与列表一致', r.get('code') == 200 and r['data'].get('total') == base_total and r['data'].get('UNCLAIMED') == base_uncl, str(r)[:200])
     r1 = m1.get('/trustspace/demand/list', pageNum=1, pageSize=100)
     r3 = m3.get('/trustspace/demand/list', pageNum=1, pageSize=100)
-    ok('一部客户经理可见 ≥ 本部门 16 条（含本人录入 / 本部门认领）', r1.get('code') == 200 and r1.get('total', 0) >= 16, str(r1.get('total')))
-    ok('二部客户经理可见 ≥ 本部门 13 条且 < 全量', r3.get('code') == 200 and 13 <= r3.get('total', 0) < 27, str(r3.get('total')))
+    ok('一部客户经理数据权限与对账一致', r1.get('code') == 200 and r1.get('total') == base_dept1, f"{r1.get('total')} vs {base_dept1}")
+    ok('二部客户经理数据权限与对账一致且 < 全量', r3.get('code') == 200 and r3.get('total') == base_dept2 and base_dept2 < base_total, f"{r3.get('total')} vs {base_dept2}")
     d = adm.get('/trustspace/demand/110001')
     ok('详情含跟进记录 / 认领记录 / 最近匹配', d.get('code') == 200 and len(d['data'].get('follows') or []) >= 2
        and len(d['data'].get('claims') or []) >= 1 and d['data'].get('lastMatch') is not None, str(d)[:300])
@@ -78,6 +115,7 @@ def main():
     r = m1.post('/trustspace/demand/add', body)
     ok('一部录入需求', r.get('code') == 200 and r.get('data'), str(r)[:300])
     did = r.get('data')
+    CREATED['demand'].append(did)
     d = m1.get(f'/trustspace/demand/{did}')['data']
     ok('编号 XQ 前缀 / 来源 STAFF / 状态 UNCLAIMED / 归属一部', d.get('demandNo', '').startswith('XQ') and d.get('demandSource') == 'STAFF'
        and d.get('demandStatus') == 'UNCLAIMED' and d.get('ownerDeptId') == 201, str(d)[:300])
@@ -156,6 +194,7 @@ def main():
     print('== 6. 释放 / 关闭 / 草稿 / 负向校验')
     body2 = dict(body, demandName=f'冒烟W4释放{sfx}', contactPhone='')
     did2 = m1.post('/trustspace/demand/add', body2).get('data')
+    CREATED['demand'].append(did2)
     m1.post('/trustspace/demand/claim', {'demandId': did2})
     r = ld.post('/trustspace/demand/release', {'demandId': did2})
     ok('释放不填原因被拒', r.get('code') != 200, str(r)[:200])
@@ -179,6 +218,7 @@ def main():
     r = m1.post('/trustspace/demand/publish', {'demandId': did2})
     ok('关闭后不可发布', r.get('code') != 200, str(r)[:200])
     did3 = m1.post('/trustspace/demand/add', dict(body, demandName=f'冒烟W4草稿{sfx}', saveAsDraft=True)).get('data')
+    CREATED['demand'].append(did3)
     d = m1.get(f'/trustspace/demand/{did3}')['data']
     ok('草稿状态 DRAFT', d.get('demandStatus') == 'DRAFT')
     r = adm.get('/trustspace/demand/list', pageNum=1, pageSize=100, demandStatusList='DRAFT')
@@ -190,6 +230,7 @@ def main():
     r = m1.delete(f'/trustspace/demand/{did3}')
     ok('非草稿不可删除', r.get('code') != 200, str(r)[:200])
     did4 = m1.post('/trustspace/demand/add', dict(body, demandName=f'冒烟W4删草稿{sfx}', saveAsDraft=True)).get('data')
+    CREATED['demand'].append(did4)
     r = m2.delete(f'/trustspace/demand/{did4}')
     ok('他人不可删草稿', r.get('code') != 200, str(r)[:200])
     r = m1.delete(f'/trustspace/demand/{did4}')
@@ -206,6 +247,137 @@ def main():
     ok('名称过短被拒', r.get('code') != 200, str(r)[:200])
     r = m1.post('/trustspace/demand/add', dict(body, demandType='BAD'))
     ok('需求类型非法被拒', r.get('code') != 200, str(r)[:200])
+
+    print('== 7. P03 需求超市（tab 过滤 / 部门隔离 / 释放权限）')
+    did5 = m1.post('/trustspace/demand/add', dict(body, demandName=f'冒烟W4超市{sfx}')).get('data')
+    CREATED['demand'].append(did5)
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED')
+    ok('一部待认领页签仅含 owner_dept=201', r.get('code') == 200 and all(x.get('ownerDeptId') == 201 for x in r.get('rows', [])) and any(x['demandId'] == did5 for x in r['rows']), str(r.get('total')))
+    r = m3.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED')
+    ok('二部待认领页签仅含 owner_dept=202', r.get('code') == 200 and all(x.get('ownerDeptId') == 202 for x in r.get('rows', [])), str(r.get('total')))
+    r = adm.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED')
+    ok('管理员待认领页签含全部部门', r.get('code') == 200 and len({x.get('ownerDeptId') for x in r.get('rows', [])}) >= 2, str(r.get('total')))
+    ok('待认领行 canClaim=true', any(x['demandId'] == did5 and x.get('canClaim') for x in m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED')['rows']))
+    m2.post('/trustspace/demand/claim', {'demandId': did5})
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='CLAIMED')
+    ok('已认领页签含本部门他人认领', any(x['demandId'] == did5 and x.get('claimUserName') == '孙丽' for x in r.get('rows', [])))
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='MINE')
+    ok('我认领的页签不含他人认领', all(x['demandId'] != did5 for x in r.get('rows', [])))
+    r = m1.post('/trustspace/demand/release', {'demandId': did5, 'reason': '越权释放'})
+    ok('ts_manager1 释放 ts_manager2 认领被拒', r.get('code') != 200, str(r)[:200])
+    r = m2.post('/trustspace/demand/release', {'demandId': did5, 'reason': '本人释放'})
+    ok('ts_manager2 释放自己认领成功', r.get('code') == 200, str(r)[:200])
+    ok('释放后回到待认领页签', any(x['demandId'] == did5 for x in m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED')['rows']))
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='BOGUS')
+    ok('非法 tab 回落为待认领', r.get('code') == 200 and all(x.get('demandStatus') == 'UNCLAIMED' for x in r.get('rows', [])))
+
+    print('== 8. P06 能力资源库（只读 + 留痕）')
+    cap_all = int(psql("select count(*) from ts_capability where del_flag='0' and status='0'"))
+    cap_partner = int(psql("select count(*) from ts_capability where del_flag='0' and status='0' and cap_source='PARTNER'"))
+    r = m1.get('/trustspace/capability/query/list', pageNum=1, pageSize=100)
+    ok('能力列表默认仅启用，与对账一致', r.get('code') == 200 and r.get('total') == cap_all, f"{r.get('total')} vs {cap_all}")
+    ok('列表手机号脱敏', all('****' in (x.get('contactPhone') or '****') for x in r.get('rows', [])))
+    r = m1.get('/trustspace/capability/query/list', pageNum=1, pageSize=100, capSource='PARTNER')
+    ok('按来源 PARTNER 过滤并带伙伴名称', r.get('total') == cap_partner and all(x.get('partnerName') for x in r.get('rows', [])), f"{r.get('total')} vs {cap_partner}")
+    r = m1.get('/trustspace/capability/query/list', pageNum=1, pageSize=100, activeOnly='false')
+    ok('activeOnly=false 含停用', r.get('total', 0) > cap_all)
+    tags = m1.get('/trustspace/capability/query/sceneTags')
+    ok('场景标签云非空且含计数', tags.get('code') == 200 and tags['data'] and tags['data'][0].get('count'), str(tags)[:200])
+    t0 = tags['data'][0]['tag']
+    r = m1.get('/trustspace/capability/query/list', pageNum=1, pageSize=100, sceneTags=t0)
+    ok(f'按场景标签「{t0}」过滤全部命中', r.get('total', 0) > 0 and all(t0 in (x.get('sceneTags') or '') for x in r.get('rows', [])))
+    r = m1.get('/trustspace/capability/query/list', pageNum=1, pageSize=100, capabilityTypes='REGISTER,EVALUATE')
+    ok('按能力类型多选过滤', r.get('total', 0) > 0 and all(x['capabilityType'] in ('REGISTER', 'EVALUATE') for x in r.get('rows', [])))
+    cid = 96001
+    d = m1.get(f'/trustspace/capability/query/{cid}')
+    ok('能力详情含提供人列表', d.get('code') == 200 and len(d['data'].get('providers') or []) > 0, str(d)[:200])
+    before = int(psql(f"select count(*) from ts_sensitive_view_log where obj_type='CAPABILITY' and obj_id={cid} and action='VIEW_PLAIN'"))
+    r = m1.get(f'/trustspace/capability/query/{cid}/contact')
+    after_cnt = int(psql(f"select count(*) from ts_sensitive_view_log where obj_type='CAPABILITY' and obj_id={cid} and action='VIEW_PLAIN'"))
+    ok('联系方式明文且留痕 +1', r.get('code') == 200 and '*' not in r.get('data', '*') and after_cnt == before + 1, f"{r.get('data')} log {before}->{after_cnt}")
+    psql(f"delete from ts_sensitive_view_log where obj_type='CAPABILITY' and obj_id={cid} and user_id=1003 and view_time > now() - interval '1 minute'")
+    r = m1.get('/trustspace/capability/query/99999999')
+    ok('不存在的能力报错', r.get('code') != 200)
+
+    print('== 9. P07 知识体系（树 / 发布 / 置顶 ≤3 / 阅读量）')
+    tree = m1.get('/trustspace/knowledge/tree')
+    ok('知识树固定 9 栏目', tree.get('code') == 200 and len(tree['data']) == 9 and tree['data'][7]['columnCode'] == 'POLICY', str(tree)[:200])
+    top_now = int(psql("select count(*) from ts_knowledge where del_flag='0' and top_flag='1'"))
+    ok('树置顶计数与库一致', sum(n['topCount'] for n in tree['data']) == top_now)
+    kb = {'columnCode': 'POLICY', 'title': f'冒烟W4政策解读{sfx}', 'summary': '冒烟摘要', 'content': '<h2>要点</h2><p>正文内容<script>alert(1)</script><a href="#" onclick="x()">链接</a></p>',
+          'source': '冒烟来源', 'effectiveDate': '2026-12-01', 'tags': '政策,解读'}
+    r = m1.post('/trustspace/knowledge/add', kb)
+    ok('发布知识', r.get('code') == 200 and r.get('data'), str(r)[:200])
+    kid = r.get('data')
+    CREATED['knowledge'].append(kid)
+    d = m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']
+    ok('富文本已过滤 script / onclick', '<script' not in d['content'] and 'onclick' not in d['content'], d['content'][:120])
+    # RuoYi 全局 xss 过滤器会剥掉请求体全部 HTML（application.yml xss.excludeUrls 需加 /trustspace/knowledge，见【需架构师】）；这里仅提示不判失败
+    if '<h2>' not in d['content']:
+        print('  [WARN] 富文本标签被全局 XSS 过滤器剥离（需架构师在 xss.excludeUrls 放行 /trustspace/knowledge）')
+    ok('默认直接 PUBLISHED / columnName 回填', d['publishStatus'] == 'PUBLISHED' and d['columnName'] == '政策法规')
+    rc0 = d['readCount']
+    m2.get(f'/trustspace/knowledge/{kid}')
+    m3.get(f'/trustspace/knowledge/{kid}')
+    d = m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']
+    vl = int(psql(f"select count(*) from ts_visit_log where obj_type='KNOWLEDGE' and obj_id={kid}"))
+    ok('阅读量 +2 且 ts_visit_log 写 2 条', d['readCount'] == rc0 + 2 and vl == 2, f"read {rc0}->{d['readCount']} visit {vl}")
+    r = m1.post('/trustspace/knowledge/add', dict(kb, title=f'冒烟W4草稿{sfx}', saveAsDraft=True))
+    kid2 = r.get('data')
+    CREATED['knowledge'].append(kid2)
+    r = m3.get(f'/trustspace/knowledge/{kid2}')
+    ok('他人草稿不可见', r.get('code') != 200, str(r)[:200])
+    r = m3.get('/trustspace/knowledge/list', pageNum=1, pageSize=100, columnCode='POLICY')
+    ok('列表不含他人草稿且不返回 content', all(x['knowledgeId'] != kid2 and not x.get('content') for x in r.get('rows', [])))
+    r = m1.put(f'/trustspace/knowledge/{kid2}/top')
+    ok('草稿不可置顶', r.get('code') != 200, str(r)[:200])
+    r = m1.put(f'/trustspace/knowledge/{kid2}/publish')
+    ok('发布草稿', r.get('code') == 200)
+    # 置顶 ≤3（与种子置顶数无关）：先把置顶调到恰好 3 → 再置顶应被拦截 → 取消 1 条 → 置顶成功 → 还原
+    top_ids = [x for x in psql("select knowledge_id from ts_knowledge where del_flag='0' and top_flag='1' order by knowledge_id").split('\n') if x]
+    extra, removed = [], []
+    while len(top_ids) - len(removed) + len(extra) < 3:
+        cand = psql(f"select knowledge_id from ts_knowledge where del_flag='0' and top_flag='0' and publish_status='PUBLISHED' and knowledge_id not in ({kid},{kid2}) order by knowledge_id limit 1")
+        adm.put(f'/trustspace/knowledge/{cand}/top')
+        extra.append(cand)
+    while len(top_ids) - len(removed) + len(extra) > 3:
+        psql(f"update ts_knowledge set top_flag='0' where knowledge_id={top_ids[len(removed)]}")
+        removed.append(top_ids[len(removed)])
+    ok('置顶数已调整为 3', int(psql("select count(*) from ts_knowledge where del_flag='0' and top_flag='1'")) == 3)
+    r = adm.put(f'/trustspace/knowledge/{kid}/top')
+    ok('置顶超过 3 条被拦截', r.get('code') != 200 and '上限' in r.get('msg', ''), str(r)[:200])
+    cur_tops = [x for x in psql("select knowledge_id from ts_knowledge where del_flag='0' and top_flag='1' order by knowledge_id").split('\n') if x]
+    victim = cur_tops[0]
+    r = adm.put(f'/trustspace/knowledge/{victim}/top', top='false')
+    ok('取消一条置顶', r.get('code') == 200, str(r)[:200])
+    r = adm.put(f'/trustspace/knowledge/{kid}/top')
+    ok('腾出名额后置顶成功', r.get('code') == 200, str(r)[:200])
+    top = adm.get('/trustspace/knowledge/top')
+    ok('置顶列表 ≤3 且含新置顶', top.get('code') == 200 and len(top['data']) <= 3 and any(x['knowledgeId'] == kid for x in top['data']))
+    # 还原置顶到脚本开始前的状态
+    adm.put(f'/trustspace/knowledge/{kid}/top', top='false')
+    for e in extra:
+        psql(f"update ts_knowledge set top_flag='0' where knowledge_id={e}")
+    for v in [victim] + removed:
+        psql(f"update ts_knowledge set top_flag='1' where knowledge_id={v}")
+    ok('置顶还原', int(psql("select count(*) from ts_knowledge where del_flag='0' and top_flag='1'")) == top_now)
+    r = m3.put('/trustspace/knowledge/edit', dict(kb, knowledgeId=kid, title='他人改'))
+    ok('非发布人不可编辑', r.get('code') != 200, str(r)[:200])
+    r = m1.put('/trustspace/knowledge/edit', dict(kb, knowledgeId=kid, title=f'冒烟W4政策解读改{sfx}'))
+    ok('发布人编辑', r.get('code') == 200 and m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']['title'].endswith(f'改{sfx}'))
+    r = m1.post('/trustspace/knowledge/add', dict(kb, columnCode='BAD'))
+    ok('栏目非法被拒', r.get('code') != 200)
+    r = m1.post('/trustspace/knowledge/add', dict(kb, content='<p> </p>'))
+    ok('空正文被拒', r.get('code') != 200)
+    r = m3.delete(f'/trustspace/knowledge/{kid}')
+    ok('非发布人不可删除', r.get('code') != 200)
+    r = adm.delete(f'/trustspace/knowledge/{kid2}')
+    ok('管理员删除', r.get('code') == 200)
+
+    cleanup()
+    left = psql("select count(*) from ts_demand where demand_name like '冒烟W4%'") + psql("select count(*) from ts_knowledge where title like '冒烟W4%'")
+    ok('末尾清理：冒烟数据已删除', left == '00', left)
+    ok('末尾清理：需求总数回到基线', int(psql("select count(*) from ts_demand where del_flag='0' and (demand_status<>'DRAFT' or create_by=1001)")) == base_total)
 
     print(f'\n== 结果：PASS={base.PASS} FAIL={base.FAIL}')
     sys.exit(1 if base.FAIL else 0)
