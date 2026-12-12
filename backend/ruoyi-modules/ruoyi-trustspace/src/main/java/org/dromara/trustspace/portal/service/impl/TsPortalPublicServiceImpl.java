@@ -29,12 +29,18 @@ import org.dromara.trustspace.portal.service.support.PortalSupport;
 import org.dromara.trustspace.reslib.domain.TsPrdSpaceRel;
 import org.dromara.trustspace.reslib.service.ITsSolutionService;
 import org.dromara.trustspace.reslib.service.support.ReslibEnricher;
+import org.dromara.trustspace.shelf.domain.TsDemandShelf;
 import org.dromara.trustspace.shelf.domain.TsShelfItem;
+import org.dromara.trustspace.shelf.mapper.TsDemandShelfMapper;
 import org.dromara.trustspace.shelf.mapper.TsShelfItemMapper;
 import org.dromara.trustspace.space.domain.TsSpace;
+import org.dromara.trustspace.space.domain.TsSpacePortalBanner;
 import org.dromara.trustspace.space.domain.TsSpacePortalConfig;
+import org.dromara.trustspace.space.domain.TsSpacePortalRecommend;
 import org.dromara.trustspace.space.domain.TsSpaceTemplate;
+import org.dromara.trustspace.space.mapper.TsSpacePortalBannerMapper;
 import org.dromara.trustspace.space.mapper.TsSpacePortalConfigMapper;
+import org.dromara.trustspace.space.mapper.TsSpacePortalRecommendMapper;
 import org.dromara.trustspace.space.mapper.TsSpaceTemplateMapper;
 import org.springframework.stereotype.Service;
 
@@ -48,7 +54,7 @@ import java.util.stream.Collectors;
 /**
  * 子空间门户公开只读服务实现
  * <p>
- * 数据口径：产品 / 资源 = ts_shelf_item(shelf_status=ON) + 一期 Gateway；需求 = ts_demand_shelf(ON) ⋈ ts_demand；
+ * 数据口径：产品 / 资源 = ts_shelf_item(shelf_status=ON) + 一期 Gateway（复用 W1 的 Banner/Recommend/DemandShelf 实体）；需求 = ts_demand_shelf(ON) ⋈ ts_demand；
  * 数商 = ts_partner(coop_status=ACTIVE)；统计 = 在架数 / 伙伴数 / 需求数 / 一期订单；手机号、信用代码、评价人、买方均脱敏。
  * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11
  *
@@ -64,11 +70,11 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     private final PortalSupport support;
     private final TsSpacePortalConfigMapper configMapper;
     private final TsSpaceTemplateMapper templateMapper;
-    private final TsPortalBannerMapper bannerMapper;
-    private final TsPortalRecommendMapper recommendMapper;
+    private final TsSpacePortalBannerMapper bannerMapper;
+    private final TsSpacePortalRecommendMapper recommendMapper;
     private final TsPortalPartnerMapper partnerMapper;
     private final TsPortalDemandMapper demandMapper;
-    private final TsPortalDemandShelfMapper demandShelfMapper;
+    private final TsDemandShelfMapper demandShelfMapper;
     private final TsPortalReviewMapper reviewMapper;
     private final TsPortalConsultMapper consultMapper;
     private final TsShelfItemMapper shelfItemMapper;
@@ -98,12 +104,7 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         vo.setHotProducts(cards.stream().limit(8).collect(Collectors.toList()));
         vo.setLatestDemands(demandCards(space.getSpaceId(), null, 1, 6).getRows());
         vo.setRecommendPartners(recommendPartners(space.getSpaceId(), 6));
-        try {
-            // 方案服务富化会读登录态（匿名访问抛 NotLogin），门户容错：取不到则不展示方案区
-            vo.setSolutions(solutionService.listPublished(space.getIndustryCode(), 4));
-        } catch (Exception e) {
-            vo.setSolutions(new ArrayList<>());
-        }
+        vo.setSolutions(solutionService.listPublished(space.getIndustryCode(), 4));
         vo.setAdvantages(advantages(space));
         return vo;
     }
@@ -162,8 +163,8 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         vo.setColumns(parseColumns(columnsJson));
         if (!withExtras) return vo;
         // banners
-        List<TsPortalBanner> banners = bannerMapper.selectList(Wrappers.<TsPortalBanner>lambdaQuery().eq(TsPortalBanner::getSpaceId, space.getSpaceId()).orderByAsc(TsPortalBanner::getSortNo));
-        Map<Long, String> urls = support.ossUrlMap(banners.stream().map(TsPortalBanner::getOssId).collect(Collectors.toList()));
+        List<TsSpacePortalBanner> banners = bannerMapper.selectList(Wrappers.<TsSpacePortalBanner>lambdaQuery().eq(TsSpacePortalBanner::getSpaceId, space.getSpaceId()).orderByAsc(TsSpacePortalBanner::getSortNo));
+        Map<Long, String> urls = support.ossUrlMap(banners.stream().map(TsSpacePortalBanner::getOssId).collect(Collectors.toList()));
         vo.setBanners(banners.stream().map(b -> {
             TsPortalSpaceVo.BannerVo bv = new TsPortalSpaceVo.BannerVo();
             bv.setBannerId(b.getBannerId());
@@ -218,7 +219,7 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         s.setProductCount(shelfItemMapper.selectCount(onWrapper(spaceId, ShelfObjTypeEnum.PRODUCT)));
         s.setResourceCount(shelfItemMapper.selectCount(onWrapper(spaceId, ShelfObjTypeEnum.RESOURCE)));
         s.setPartnerCount(partnerMapper.selectCount(activePartners(spaceId)));
-        s.setDemandCount(demandShelfMapper.selectCount(Wrappers.<TsPortalDemandShelf>lambdaQuery().eq(TsPortalDemandShelf::getSpaceId, spaceId).eq(TsPortalDemandShelf::getShelfStatus, "ON")));
+        s.setDemandCount(demandShelfMapper.selectCount(Wrappers.<TsDemandShelf>lambdaQuery().eq(TsDemandShelf::getSpaceId, spaceId).eq(TsDemandShelf::getShelfStatus, "ON")));
         try {
             P1OrderStatDTO o = orderGateway.sumStat(spaceId, LocalDate.now().minusYears(3), LocalDate.now());
             s.setOrderCount(o.getOrderCount() == null ? 0L : o.getOrderCount());
@@ -494,9 +495,9 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     @Override
     public TsPortalDemandVo demand(String slug, Long demandId) {
         TsSpace space = support.resolve(slug);
-        TsPortalDemandShelf s = demandShelfMapper.selectOne(Wrappers.<TsPortalDemandShelf>lambdaQuery()
-            .eq(TsPortalDemandShelf::getSpaceId, space.getSpaceId()).eq(TsPortalDemandShelf::getDemandId, demandId)
-            .eq(TsPortalDemandShelf::getShelfStatus, "ON").last("limit 1"));
+        TsDemandShelf s = demandShelfMapper.selectOne(Wrappers.<TsDemandShelf>lambdaQuery()
+            .eq(TsDemandShelf::getSpaceId, space.getSpaceId()).eq(TsDemandShelf::getDemandId, demandId)
+            .eq(TsDemandShelf::getShelfStatus, "ON").last("limit 1"));
         TsPortalDemand d = s == null ? null : demandMapper.selectById(demandId);
         if (d == null) throw new ServiceException("需求不存在或未发布", HttpStatus.NOT_FOUND);
         TsPortalDemandVo vo = toDemandVo(s, d);
@@ -507,16 +508,16 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     }
 
     private TableDataInfo<TsPortalDemandVo> demandCards(Long spaceId, TsPortalDemandQueryBo bo, int pageNum, int pageSize) {
-        List<TsPortalDemandShelf> shelves = demandShelfMapper.selectList(Wrappers.<TsPortalDemandShelf>lambdaQuery()
-            .eq(TsPortalDemandShelf::getSpaceId, spaceId).eq(TsPortalDemandShelf::getShelfStatus, "ON")
-            .orderByAsc(TsPortalDemandShelf::getSortNo).orderByDesc(TsPortalDemandShelf::getPublishTime));
+        List<TsDemandShelf> shelves = demandShelfMapper.selectList(Wrappers.<TsDemandShelf>lambdaQuery()
+            .eq(TsDemandShelf::getSpaceId, spaceId).eq(TsDemandShelf::getShelfStatus, "ON")
+            .orderByAsc(TsDemandShelf::getSortNo).orderByDesc(TsDemandShelf::getPublishTime));
         if (shelves.isEmpty()) return new TableDataInfo<>(new ArrayList<>(), 0);
         Map<Long, TsPortalDemand> dm = demandMapper.selectList(Wrappers.<TsPortalDemand>lambdaQuery()
-                .in(TsPortalDemand::getDemandId, shelves.stream().map(TsPortalDemandShelf::getDemandId).collect(Collectors.toList())))
+                .in(TsPortalDemand::getDemandId, shelves.stream().map(TsDemandShelf::getDemandId).collect(Collectors.toList())))
             .stream().collect(Collectors.toMap(TsPortalDemand::getDemandId, Function.identity(), (a, b) -> a));
         String kw = bo == null ? null : StringUtils.trimToNull(bo.getKeyword());
         List<TsPortalDemandVo> all = new ArrayList<>();
-        for (TsPortalDemandShelf s : shelves) {
+        for (TsDemandShelf s : shelves) {
             TsPortalDemand d = dm.get(s.getDemandId());
             if (d == null) continue;
             if (bo != null) {
@@ -532,7 +533,7 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         return page;
     }
 
-    private TsPortalDemandVo toDemandVo(TsPortalDemandShelf s, TsPortalDemand d) {
+    private TsPortalDemandVo toDemandVo(TsDemandShelf s, TsPortalDemand d) {
         TsPortalDemandVo v = new TsPortalDemandVo();
         v.setShelfId(s.getShelfId());
         v.setDemandId(d.getDemandId());
@@ -607,9 +608,9 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     }
 
     private List<TsPortalPartnerVo> recommendPartners(Long spaceId, int limit) {
-        List<TsPortalRecommend> recs = recommendMapper.selectList(Wrappers.<TsPortalRecommend>lambdaQuery().eq(TsPortalRecommend::getSpaceId, spaceId).orderByAsc(TsPortalRecommend::getSortNo));
+        List<TsSpacePortalRecommend> recs = recommendMapper.selectList(Wrappers.<TsSpacePortalRecommend>lambdaQuery().eq(TsSpacePortalRecommend::getSpaceId, spaceId).orderByAsc(TsSpacePortalRecommend::getSortNo));
         if (recs.isEmpty()) return new ArrayList<>();
-        Map<Long, TsPortalPartner> pm = partnerMapper.selectList(activePartners(spaceId).in(TsPortalPartner::getPartnerId, recs.stream().map(TsPortalRecommend::getPartnerId).collect(Collectors.toList())))
+        Map<Long, TsPortalPartner> pm = partnerMapper.selectList(activePartners(spaceId).in(TsPortalPartner::getPartnerId, recs.stream().map(TsSpacePortalRecommend::getPartnerId).collect(Collectors.toList())))
             .stream().collect(Collectors.toMap(TsPortalPartner::getPartnerId, Function.identity(), (a, b) -> a));
         List<TsPortalPartner> ordered = recs.stream().map(r -> pm.get(r.getPartnerId())).filter(Objects::nonNull).limit(limit).collect(Collectors.toList());
         List<TsPortalPartnerVo> out = toPartnerCards(spaceId, ordered);
@@ -621,8 +622,8 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         if (list.isEmpty()) return new ArrayList<>();
         Map<Long, String> logos = support.ossUrlMap(list.stream().map(TsPortalPartner::getLogoOssId).collect(Collectors.toList()));
         Map<Long, Long> visits = enricher.visitCountMap(ShelfObjTypeEnum.PARTNER, list.stream().map(TsPortalPartner::getPartnerId).collect(Collectors.toList()));
-        Set<Long> recIds = recommendMapper.selectList(Wrappers.<TsPortalRecommend>lambdaQuery().eq(TsPortalRecommend::getSpaceId, spaceId))
-            .stream().map(TsPortalRecommend::getPartnerId).collect(Collectors.toSet());
+        Set<Long> recIds = recommendMapper.selectList(Wrappers.<TsSpacePortalRecommend>lambdaQuery().eq(TsSpacePortalRecommend::getSpaceId, spaceId))
+            .stream().map(TsSpacePortalRecommend::getPartnerId).collect(Collectors.toSet());
         Map<Long, Long> prodBySubject = new HashMap<>();
         for (TsShelfItem i : onItems(spaceId, ShelfObjTypeEnum.PRODUCT)) {
             if (i.getSubjectId() != null) prodBySubject.merge(i.getSubjectId(), 1L, Long::sum);
