@@ -9,8 +9,10 @@
  */
 import { defineStore } from 'pinia';
 import { useStorage } from '@vueuse/core';
-import { listMySpaces, listEffectiveSpaces } from '@/api/trustspace/space';
+import { listMySpaces } from '@/api/trustspace/space';
 import type { TsSpaceVo } from '@/api/trustspace/space/types';
+import { getPortalConfig } from '@/api/trustspace/portal';
+import type { PortalSpaceVo } from '@/api/trustspace/portal/types';
 import { industryBySlug, industryOf, type IndustryMeta } from '@/enums/trustspace';
 
 export const SPACE_HEADER = 'X-Space-Id';
@@ -46,23 +48,28 @@ export const useSpaceStore = defineStore('tsSpace', () => {
   };
 
   // ------------------------------------------------------------ 门户端
-  const portalSpaces = ref<TsSpaceVo[]>([]);
+  // 匿名访客：只调 W2 的公开接口 GET /trustspace/portal/{slug}/config（@SaIgnore + silent），
+  // 不再调需登录的 /trustspace/space/effective（否则每页弹「登录状态已过期」）。按 slug 缓存。
+  const portalConfigs = ref<Record<string, PortalSpaceVo>>({});
   const portalSlug = ref('');
-  const portalSpace = computed(() => {
-    const ind = industryBySlug(portalSlug.value);
-    return portalSpaces.value.find((s) => s.spaceCode.toLowerCase() === portalSlug.value) || (ind && portalSpaces.value.find((s) => s.industryCode === ind.code));
-  });
-  const portalIndustry = computed<IndustryMeta | undefined>(() => industryBySlug(portalSlug.value) || industryOf(portalSpace.value?.industryCode));
+  /** 当前门户空间（PortalSpaceVo 含 spaceName/spaceCode/industryCode/themeColor/columns/logoUrl 等） */
+  const portalSpace = computed<PortalSpaceVo | undefined>(() => portalConfigs.value[portalSlug.value]);
+  /** 兼容旧用法：门户空间列表（当前仅含已加载的空间） */
+  const portalSpaces = computed(() => Object.values(portalConfigs.value));
+  const portalIndustry = computed<IndustryMeta | undefined>(() => industryOf(portalSpace.value?.industryCode) || industryBySlug(portalSlug.value));
   const portalThemeColor = computed(() => portalSpace.value?.themeColor || portalIndustry.value?.color || '#177FFF');
+  /** 门户 Header 栏目（来自门户配置 columns；为空时由 Header 用默认栏目兜底） */
+  const portalColumns = computed(() => portalSpace.value?.columns || []);
 
-  const enterPortal = async (slug: string) => {
-    portalSlug.value = (slug || '').toLowerCase();
-    if (!portalSpaces.value.length) {
+  const enterPortal = async (slug: string, preview = false) => {
+    const key = (slug || '').toLowerCase();
+    portalSlug.value = key;
+    if (!portalConfigs.value[key] || preview) {
       try {
-        const res = await listEffectiveSpaces();
-        portalSpaces.value = res.data || [];
+        const res = await getPortalConfig(key, preview);
+        if (res.data) portalConfigs.value = { ...portalConfigs.value, [key]: res.data };
       } catch {
-        portalSpaces.value = [];
+        // 空间不存在 / 已停用：保持 undefined，由页面 PortalError 展示
       }
     }
     return portalSpace.value;
@@ -77,6 +84,7 @@ export const useSpaceStore = defineStore('tsSpace', () => {
     setCurrentSpace,
     reset,
     portalSpaces,
+    portalColumns,
     portalSlug,
     portalSpace,
     portalIndustry,

@@ -1,7 +1,7 @@
 <!--
   标题：         SpacePortalHeader.vue
   功能：         子空间门户头部：顶沿渐变条 + 空间 Logo/标题 + 栏目导航 + 右侧「工作台 / 登录」
-  说明：         栏目来自 ts_space_portal_config.columns_json（后端公开接口就绪前使用默认 6 栏目）；
+  说明：         栏目来自门户公开配置 GET /trustspace/portal/{slug}/config 的 columns（P04 维护开关与排序），为空时回退默认 6 栏目；
                  已登录用户显示「工作台」直达行业空间端，未登录显示「登录」。
   当前版本：     2.0
   创建信息：     AI研发 2026-12-11
@@ -39,14 +39,16 @@
 <script setup lang="ts">
 import { getToken } from '@/utils/auth';
 import { useSpaceTheme } from '@/hooks/trustspace';
+import { useSpaceStore } from '@/store/modules/space';
 
 const route = useRoute();
 const router = useRouter();
 const { space, industry } = useSpaceTheme();
+const spaceStore = useSpaceStore();
 
 const slug = computed(() => String(route.params.spaceCode || ''));
 const title = computed(() => space.value?.spaceName || (industry.value ? `${industry.value.name}可信数据空间` : '可信数据空间'));
-const logoUrl = computed<string | undefined>(() => undefined);
+const logoUrl = computed<string | undefined>(() => space.value?.logoUrl || undefined);
 const hasToken = computed(() => !!getToken());
 
 const DEFAULT_COLUMNS = [
@@ -57,7 +59,13 @@ const DEFAULT_COLUMNS = [
   { code: 'about', name: '空间介绍' },
   { code: 'join', name: '入驻申请' }
 ];
-const columns = computed(() => DEFAULT_COLUMNS);
+/** 栏目优先取门户配置（P04 维护，含开关与排序），为空时回退默认 6 栏目；只保留有对应路由的 code */
+const KNOWN = new Set(DEFAULT_COLUMNS.map((c) => c.code));
+const columns = computed(() => {
+  const cfg = spaceStore.portalColumns.filter((c) => KNOWN.has(c.code));
+  if (!cfg.length) return DEFAULT_COLUMNS;
+  return [...cfg].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).map((c) => ({ code: c.code, name: c.name || DEFAULT_COLUMNS.find((d) => d.code === c.code)!.name }));
+});
 
 const isActive = (code: string) => route.path === `/space/${slug.value}/${code}` || route.path.startsWith(`/space/${slug.value}/${code}/`);
 const goWorkbench = () => router.push('/space-admin/workbench');
