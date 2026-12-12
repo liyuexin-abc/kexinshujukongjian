@@ -369,6 +369,103 @@ def main():
     sql("delete from sys_user_role where user_id=1009 and role_id=11")  # 还原种子
     sql("delete from ts_space_member where user_id=1011 and space_id in (1001,1002) and member_id > 100000")  # 负向用例若误通过，清理脏成员
 
+    # ------------------------------------------------------------------ 7. 跨包集成（R4）
+    print('== 7. 跨包集成：W4 发布 → P06 审核 → W2 门户需求大厅；reslib 预置 → P06 通过 → W2 交易大厅；审批通过 → P02 进度')
+    import requests as _rq
+    PUB = {'clientid': 'e5cd7e4891bf95d1d19206ce24a7b32e'}
+
+    def portal(path, **params):
+        return _rq.get(a.base + '/trustspace/portal/fin' + path, params=params, headers=PUB).json()
+
+    # 7.1 W4 发布需求 → P06 需求队列可见 → 通过 → ts_demand_shelf ON → 门户 /demand 出现；驳回 → 不出现
+    sfx7 = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
+    body7 = {'demandName': f'冒烟W1集成需求{sfx7}', 'proposerType': 'CUSTOMER', 'proposerName': '冒烟集成提出方', 'industryCode': 'FIN',
+             'demandType': 'PURCHASE', 'urgency': 'MEDIUM', 'description': '用于 W1 R4 跨包集成冒烟，可随时删除。', 'spaceId': FIN,
+             'contactName': '冒烟联系人', 'contactPhone': '13900000003'}
+    d_ids, s_ids = [], []
+    for i in range(2):
+        r = mgr.post('/trustspace/demand/add', dict(body7, demandName=f'{body7["demandName"]}-{i}'))
+        d_ids.append(r.get('data'))
+        r = mgr.post('/trustspace/demand/publish', {'demandId': d_ids[-1], 'shelfDesc': '集成发布', 'spaceId': FIN})
+        s_ids.append(r.get('data'))
+    ok('7.1 W4 发布 2 条需求到超市（AUDITING/PENDING）', all(d_ids) and all(s_ids)
+       and sql(f"select count(1) from ts_demand_shelf where shelf_id in ({s_ids[0]},{s_ids[1]}) and audit_status='PENDING' and shelf_status='AUDITING'") == '2')
+    r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=100, auditStatusList='PENDING')
+    seen = {str(x.get('shelfId')) for x in r.get('rows') or []}
+    ok('7.1 P06 需求审核队列可见 W4 发布的 2 条', {str(s_ids[0]), str(s_ids[1])} <= seen, str(seen)[:200])
+    before_demand = portal('/demand', pageNum=1, pageSize=100)
+    before_n = before_demand.get('total', 0)
+    ok('7.1 审核前门户需求大厅不含待审需求', not any(str(x.get('demandId')) == str(d_ids[0]) for x in before_demand.get('rows') or []))
+    r = admin.post('/trustspace/shelf/demand/approve', {'shelfId': s_ids[0], 'remark': '集成通过'})
+    ok('7.1 P06 通过第 1 条', r.get('code') == 200 and sql(f"select shelf_status||'/'||audit_status from ts_demand_shelf where shelf_id={s_ids[0]}") == 'ON/APPROVED', str(r)[:200])
+    r = admin.post('/trustspace/shelf/demand/reject', {'shelfId': s_ids[1], 'remark': '集成驳回：描述不完整'})
+    ok('7.1 P06 驳回第 2 条 → OFF/REJECTED', r.get('code') == 200 and sql(f"select shelf_status||'/'||audit_status from ts_demand_shelf where shelf_id={s_ids[1]}") == 'OFF/REJECTED', str(r)[:200])
+    after_demand = portal('/demand', pageNum=1, pageSize=100)
+    rows = after_demand.get('rows') or []
+    ok('7.1 W2 门户 /demand：通过的出现、驳回的不出现、total +1',
+       any(str(x.get('demandId')) == str(d_ids[0]) for x in rows) and not any(str(x.get('demandId')) == str(d_ids[1]) for x in rows)
+       and after_demand.get('total') == before_n + 1, f"{before_n}→{after_demand.get('total')}")
+    ok('7.1 门户 total = ts_demand_shelf(ON) SQL 对账', str(after_demand.get('total')) == sql(f"select count(1) from ts_demand_shelf s join ts_demand d on d.demand_id=s.demand_id where s.space_id={FIN} and s.shelf_status='ON' and d.del_flag='0'"))
+    r = admin.put(f'/trustspace/shelf/demand/{s_ids[0]}/offline', reason='集成清理下架')
+    ok('7.1 下架后门户不再展示', r.get('code') == 200 and not any(str(x.get('demandId')) == str(d_ids[0]) for x in portal('/demand', pageNum=1, pageSize=100).get('rows') or []))
+    for sid_, did_ in zip(s_ids, d_ids):
+        sql(f"delete from ts_todo where biz_type='DEMAND_SHELF' and biz_id={sid_}")
+        sql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id={sid_}")
+        sql(f"delete from ts_demand_shelf where shelf_id={sid_}")
+        sql(f"delete from ts_demand_follow where demand_id={did_}")
+        sql(f"delete from ts_demand where demand_id={did_}")
+
+    # 7.2 reslib P09 便捷申请预置（ShelfPresetSupport：PENDING 申请 + AUDITING 在架）→ P06 通过 → item ON → 门户 trade 可见
+    # 预置由 ts_operator 发起（ts_admin 发起会触发「提交人≠审核人」），空间上下文 FIN
+    opr = SpaceClient(a.base, a.redis_pwd, FIN)
+    opr.login('ts_operator', 'admin123')
+    cand = opr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=50, selectableOnly='true')
+    cands = [x for x in cand.get('rows') or [] if x.get('selectable')]
+    ok('7.2 FIN 存在可预置资源候选', len(cands) >= 1, str(cand)[:200])
+    res_id = cands[0]['objId']
+    r = opr.post(f'/trustspace/reslib/resource/{res_id}/preset', shelfDesc='W1 集成预置')
+    preset_apply = r.get('data')
+    ok('7.2 reslib preset 返回 applyId，写入 PENDING 申请 + AUDITING 在架', r.get('code') == 200 and preset_apply
+       and sql(f"select audit_status from ts_shelf_apply where apply_id={preset_apply}") == 'PENDING'
+       and sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={res_id}") == 'AUDITING', str(r)[:200])
+    before_trade = portal('/trade', pageNum=1, pageSize=100, objType='RESOURCE')
+    ok('7.2 审核前门户交易大厅不含 AUDITING 资源', not any(str(x.get('objId')) == str(res_id) for x in before_trade.get('rows') or []))
+    r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=100, auditStatusList='PENDING', objType='RESOURCE')
+    ok('7.2 P06 资源审批队列可见预置申请', any(str(x.get('applyId')) == str(preset_apply) for x in r.get('rows') or []))
+    p_before = sql(f"select progress_shelf from ts_space where space_id={FIN}")
+    sql(f"update ts_space set progress_shelf='0' where space_id={FIN}")   # 制造进度变化以验证 refreshShelfProgress
+    r = admin.post('/trustspace/shelf/apply/batchApprove', {'applyIds': [preset_apply], 'remark': '集成通过'})
+    ok('7.2 P06 批量通过预置申请', r.get('code') == 200, str(r)[:200])
+    ok('7.2 ts_shelf_item 置 ON + 申请 APPROVED + 待办办结',
+       sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={res_id}") == 'ON'
+       and sql(f"select audit_status from ts_shelf_apply where apply_id={preset_apply}") == 'APPROVED'
+       and sql(f"select count(1) from ts_todo where biz_type='SHELF_APPLY' and biz_id={preset_apply} and status='PENDING'") == '0')
+    after_trade = portal('/trade', pageNum=1, pageSize=100, objType='RESOURCE')
+    ok('7.2 W2 门户 /trade 出现该资源且 total +1', any(str(x.get('objId')) == str(res_id) for x in after_trade.get('rows') or [])
+       and after_trade.get('total') == before_trade.get('total', 0) + 1, f"{before_trade.get('total')}→{after_trade.get('total')}")
+    # 7.3 审批通过后 refreshShelfProgress → P02 空间总览进度条变化
+    ok('7.3 审批通过后 ITsSpaceService.refreshShelfProgress 使 progress_shelf 0→1', sql(f"select progress_shelf from ts_space where space_id={FIN}") == '1')
+    r = admin.get(f'/trustspace/space/{FIN}')
+    ok('7.3 P02 空间详情 progressShelf=1（进度条三项齐全）', r.get('code') == 200 and str(r.get('data', {}).get('progressShelf')) == '1', str(r)[:200])
+    r = admin.get('/trustspace/space/list', pageNum=1, pageSize=50, keyword='金融')
+    ok('7.3 P02 列表回显进度', any(str(x.get('spaceId')) == str(FIN) and str(x.get('progressShelf')) == '1' for x in r.get('rows') or []))
+    # 7.4 下架链路：ts_operator 发起下架申请（OFF 申请，需审批）→ ts_admin 通过 → item OFF → 门户 trade 不再展示
+    item_id = sql(f"select item_id from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={res_id}")
+    r = opr.put(f'/trustspace/shelf/item/{item_id}/off', reason='集成清理下架')
+    off_apply = r.get('data')
+    ok('7.4 发起下架申请（OFF 申请 PENDING，item 仍 ON）', r.get('code') == 200 and off_apply
+       and sql(f"select apply_type||'/'||audit_status from ts_shelf_apply where apply_id={off_apply}") == 'OFF/PENDING'
+       and sql(f"select shelf_status from ts_shelf_item where item_id={item_id}") == 'ON', str(r)[:200])
+    r = admin.post('/trustspace/shelf/apply/approve', {'applyId': off_apply, 'remark': '同意下架'})
+    ok('7.4 下架审批通过 → item OFF + 门户 trade 不再展示', r.get('code') == 200 and sql(f"select shelf_status from ts_shelf_item where item_id={item_id}") == 'OFF'
+       and not any(str(x.get('objId')) == str(res_id) for x in portal('/trade', pageNum=1, pageSize=100, objType='RESOURCE').get('rows') or []), str(r)[:200])
+    sql(f"update ts_space set progress_shelf='{p_before}' where space_id={FIN}")
+    for ap_ in (preset_apply, off_apply):
+        sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={ap_}")
+        sql(f"delete from ts_shelf_apply where apply_id={ap_}")
+    sql(f"delete from ts_shelf_item where item_id={item_id}")
+
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)
 

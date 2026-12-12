@@ -195,6 +195,8 @@ const templates = ref<TsSpaceTemplateVo[]>([]);
 onMounted(async () => {
   templates.value = (await listSpaceTemplates()).data || [];
   if (route.query.action === 'create') openForm();
+  // W1 R4：待办 / 消息直达 ?applyId=xxx → 自动打开详情审核弹窗（docs/00 四节遗留项；仅此一处改动）
+  if (route.query.applyId) openDetail({ applyId: String(route.query.applyId) } as TsSpaceApplyVo);
 });
 const userOptions = ref<TsUserOptionVo[]>([]);
 const userLoading = ref(false);
