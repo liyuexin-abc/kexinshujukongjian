@@ -39,6 +39,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ecoAdmin/support/knowledge/detail.vue'),
         hidden: true,
         meta: { title: '知识详情', activeMenu: '/eco-admin/support/knowledge', noCache: true }
+      },
+      // ---- W7 洞察 / 画像 / 业绩 / 看板 / 项目统计（菜单 3103 / 3104 / 3303 / 3304 / 3307）----
+      // 架构师按 W7 R1【需架构师】追加。静态路由是直接 import，视图不存在会导致 vite build 失败，
+      // 因此只登记已落地的 demand/insight；demand/customer、crm/performance、crm/dashboard、crm/project-stat
+      // 四条由 W7 第 2 轮随页面一起追加（架构师已授予 W7 对本文件「仅追加这 4 个 children」的白名单例外）。
+      {
+        path: 'demand/insight',
+        name: 'DemandInsight',
+        component: () => import('@/views/ecoAdmin/demand/insight/index.vue'),
+        meta: { title: '需求洞察', activeMenu: '/eco-admin/demand/insight' }
       }
     ]
   }

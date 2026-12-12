@@ -182,6 +182,9 @@ trustspace:
   phase1:
     # 一期数据接入模式：local 读取本库 ts_p1_* 镜像表 / remote 调用一期接口（二期暂未实现）
     mode: local
+  report:
+    # 报告文件存储：local 写 ./logs/report/（dev / CI，沙盒无 MinIO）/ oss 经 ISysOssService 上传并落 ts_report.oss_id（prod 必须 oss）
+    store: ${TS_REPORT_STORE:local}
 
 springdoc:
   api-docs:

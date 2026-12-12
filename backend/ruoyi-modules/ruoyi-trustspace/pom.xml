@@ -72,5 +72,11 @@
             <groupId>org.dromara</groupId>
             <artifactId>ruoyi-system</artifactId>
         </dependency>
+        <!-- W7 报告中心：HTML → PDF 渲染（架构师 2026-12-12 批准；中文需在 ReportGenerator 中 useFont 注册 CJK 字体，字体文件放 report/ 包 resources 或读系统 Noto Sans CJK） -->
+        <dependency>
+            <groupId>com.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.0.10</version>
+        </dependency>
     </dependencies>
 </project>

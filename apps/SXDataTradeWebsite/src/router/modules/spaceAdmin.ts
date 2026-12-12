@@ -75,6 +75,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/spaceAdmin/eco/task/index.vue'),
         meta: { title: '任务协同', activeMenu: '/space-admin/eco/task' }
       },
+      // ---- W7 报告中心（菜单 2404；架构师按 W7 R1【需架构师】追加，ts_todo / ts_message 的 route_path 指向此处） ----
+      {
+        path: 'analysis/report',
+        name: 'AnalysisReport',
+        component: () => import('@/views/spaceAdmin/analysis/report/index.vue'),
+        meta: { title: '报告中心', activeMenu: '/space-admin/analysis/report' }
+      },
       {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
