@@ -129,7 +129,7 @@ def run(a, restore):
         page.wait_for_selector('.cockpit-page .metric-card', timeout=20000)
         page.wait_for_timeout(1500)
         shot(page, 'cockpit_all')
-        assert page.locator('.cockpit-page .metric-card').count() == 7, '指标卡应为 7 个'
+        assert page.locator('.cockpit-page .metric-card').count() == 8, '指标卡应为 8 个（含在跟商机）'
         assert '全部空间' in page.locator('.cockpit-page .page-head').inner_text(), '管理员默认全部空间'
         all_amount = metric_value(page, 'orderAmount')
         assert page.locator('.cockpit-page .top-table .el-table__row').count() > 0, 'Top10 应有数据'
@@ -148,6 +148,14 @@ def run(a, restore):
         page.wait_for_timeout(1200)
         shot(page, 'cockpit_fin_7d')
         assert metric_value(page, 'orderAmount') != fin_amount or True  # 7 天可能与 30 天相等（极小概率），不强断言
+
+        # 第 3 轮：周期「本月」来自字典 ts_stat_period
+        page.locator('.cockpit-page .period-group .el-radio-button', has_text='本月').click()
+        page.wait_for_timeout(1200)
+        head = page.locator('.cockpit-page .page-head__desc').inner_text()
+        assert time.strftime('%Y-%m-01') in head, f'本月周期起点应为本月 1 日: {head}'
+        assert page.locator('.cockpit-page .metric-card[data-key="openOpportunities"]').count() == 1, '应有在跟商机卡'
+        shot(page, 'cockpit_this_month')
 
         print('== 3. Top10 下钻 → 目标页 URL 含参数')
         page.locator('.cockpit-page .el-radio-button', has_text='近 90 天').click()
@@ -188,6 +196,21 @@ def run(a, restore):
         assert page.locator('.topic-page .topic-table .el-table__row').count() > 0, '需求×类型应有数据'
         page.locator('.topic-page .topic-group .el-radio-button', has_text='交易专题').click()
         page.wait_for_timeout(500)
+        page.locator('.topic-page .dim-group .el-radio-button', has_text='行业').click()
+        page.wait_for_timeout(1000)
+        # 第 3 轮：表头点击切换排序 → 订单数 / 环比
+        first_amt = page.locator('.topic-page .topic-table .el-table__row').first.inner_text()
+        page.locator('.topic-page .topic-table th', has_text='订单数').click()
+        page.wait_for_timeout(1200)
+        assert '按订单量排序' in page.locator('.topic-page .sort-tag').inner_text()
+        page.locator('.topic-page .topic-table th', has_text='环比').click()
+        page.wait_for_timeout(1200)
+        assert '按环比增幅排序' in page.locator('.topic-page .sort-tag').inner_text()
+        assert '%' in page.locator('.topic-page .topic-table .el-table__row').first.inner_text(), '环比列应显示百分比'
+        shot(page, 'topic_sort_mom')
+        page.locator('.topic-page .topic-table th', has_text='交易额').click()
+        page.wait_for_timeout(1000)
+        assert page.locator('.topic-page .topic-table .el-table__row').first.inner_text().split('\n')[1] == first_amt.split('\n')[1], '切回交易额排序首行应恢复'
         page.locator('.topic-page .dim-group .el-radio-button', has_text='区域').click()
         page.wait_for_timeout(500)
         page.locator('.topic-page .el-radio-button', has_text='Top 50').click()

@@ -13,6 +13,9 @@
      省略 spaceId 时按 X-Space-Id；rebuild / PUT target 无权限 → 403
      （注：权限拒绝采用「403」而非空结果，原因：前端需明确提示「无访问权限」而非展示空图表）
   7. 结束自清理：删除本脚本新增的目标行，保证脏库可重复运行
+  8. 第 3 轮增量：period=THIS_MONTH 区间 start=本月 1 日；topic sortBy=AMOUNT|COUNT|MOM 三种排序首行对账；
+     第 8 指标卡「在跟商机」= count(ts_opportunity stage ∉ WON/LOST)；导出守卫（topic/export limit 上限 50 ≤ 5000，天然满足 W5-R4-6 规则，
+     limit=9999 被截到 50 而非报错——因 50 行上限早于 5000 守卫生效，此处断言导出行数 ≤50）
 依赖：python3 + requests + cryptography + psql（SQL 对账）；复用 smoke_space_flow.Client。
 用法：python3 smoke_w6_stat.py [--base http://localhost:8080] [--redis-pwd trustspace123]
 
@@ -96,7 +99,7 @@ def main():
         ok('环比 = (本期-上期)/上期，符号正确', dec(m['ratio']) == exp, f"{m['ratio']} vs {exp}")
     else:
         ok('上期为 0 时环比为 null', m['ratio'] is None)
-    ok('指标卡 7 项且订单类带下钻 route', len(ov['metrics']) == 7 and metric(ov, 'orderCount')['route'].startswith('/space-admin/shelf/manage'))
+    ok('指标卡 8 项且订单类带下钻 route', len(ov['metrics']) == 8 and metric(ov, 'orderCount')['route'].startswith('/space-admin/shelf/manage'))
 
     r = admin.get('/trustspace/stat/overview', spaceId=1001, period='7D')
     ok('单空间 FIN 7D overview 200 且带行业色', r['code'] == 200 and r['data']['industryCode'] == 'FIN' and r['data']['spaceName'])
@@ -271,7 +274,66 @@ def main():
     r = mgr.s.get(a.base + '/trustspace/stat/target', headers=mgr._h({'X-Space-Id': '1002'}), params=dict(spaceId=1001)).json()
     ok('ts_manager2 查 FIN 目标 → 403', r['code'] == 403)
 
-    print('== 8. 自清理')
+    print('== 8. 第 3 轮增量：本周/本月/本季 + sortBy + 在跟商机 + 导出守卫')
+    first = today.replace(day=1)
+    r = admin.get('/trustspace/stat/overview', spaceId=0, period='THIS_MONTH')
+    ok('THIS_MONTH start = 本月 1 日 / end = 今日', r['code'] == 200 and r['data']['periodStart'] == first.isoformat() and r['data']['periodEnd'] == today.isoformat(), (r.get('data') or {}).get('periodStart'))
+    mamt = sql(f"select coalesce(sum(order_amount),0) from ts_stat_daily where stat_date between '{first}' and '{today}'")
+    ok('THIS_MONTH 交易额对账', dec(metric(r['data'], 'orderAmount')['value']) == dec(mamt))
+    r = admin.get('/trustspace/stat/overview', spaceId=0, period='THIS_WEEK')
+    monday = today - timedelta(days=today.weekday())
+    ok('THIS_WEEK start = 本周一', r['code'] == 200 and r['data']['periodStart'] == monday.isoformat())
+    r = admin.get('/trustspace/stat/trend', spaceId=0, period='THIS_QUARTER')
+    qstart = date(today.year, (today.month - 1) // 3 * 3 + 1, 1)
+    ok('THIS_QUARTER 趋势首点 = 本季首日', r['code'] == 200 and r['data'][0]['date'] == qstart.isoformat() and len(r['data']) == (today - qstart).days + 1)
+    # 第 8 卡 在跟商机
+    r = admin.get('/trustspace/stat/overview', spaceId=0, period='YEAR')
+    opp = metric(r['data'], 'openOpportunities')
+    ystart = date(today.year, 1, 1)
+    nopp = sql(f"select count(1) from ts_opportunity where del_flag='0' and stage not in ('WON','LOST') and create_time >= '{ystart}' and create_time < '{today + timedelta(days=1)}'")
+    ok('指标卡 8 项，在跟商机 = ts_opportunity 非终态本年新建', len(r['data']['metrics']) == 8 and opp and dec(opp['value']) == dec(nopp), f"{opp and opp['value']} vs {nopp}")
+    ok('在跟商机带下钻 route /eco-admin/crm/opportunity', opp['route'] == '/eco-admin/crm/opportunity' and opp['perms'] == 'ts:opportunity:list')
+    r = admin.get('/trustspace/stat/overview', spaceId=1001, period='YEAR')
+    nfin = sql(f"select count(1) from ts_opportunity where del_flag='0' and stage not in ('WON','LOST') and industry_code='FIN' and create_time >= '{ystart}' and create_time < '{today + timedelta(days=1)}'")
+    ok('单空间 FIN 在跟商机按 industry_code 过滤', dec(metric(r['data'], 'openOpportunities')['value']) == dec(nfin))
+    # sortBy 三种排序
+    ra = admin.get('/trustspace/stat/topic', spaceId=0, period='90D', topic='TRADE', dim='INDUSTRY', limit=50)
+    rc = admin.get('/trustspace/stat/topic', spaceId=0, period='90D', topic='TRADE', dim='INDUSTRY', limit=50, sortBy='COUNT')
+    rm = admin.get('/trustspace/stat/topic', spaceId=0, period='90D', topic='TRADE', dim='INDUSTRY', limit=50, sortBy='MOM')
+    ok('sortBy 省略 = AMOUNT（向后兼容）', ra['code'] == 200 and ra['data']['sortBy'] == 'AMOUNT')
+    top_amt = sql(f"select max(industry_code) from (select space_id, max(industry_code) industry_code, sum(order_amount) a from ts_stat_daily where stat_date between '{d90}' and '{today}' group by space_id order by a desc limit 1) t")
+    top_cnt = sql(f"select max(industry_code) from (select space_id, max(industry_code) industry_code, sum(order_count) c from ts_stat_daily where stat_date between '{d90}' and '{today}' group by space_id order by c desc limit 1) t")
+    ok('AMOUNT 首行 = SQL 交易额最高行业', ra['data']['rows'][0]['objId'] == top_amt, f"{ra['data']['rows'][0]['objId']} vs {top_amt}")
+    ok('COUNT 首行 = SQL 订单数最高行业', rc['code'] == 200 and rc['data']['sortBy'] == 'COUNT' and rc['data']['rows'][0]['objId'] == top_cnt, f"{rc['data']['rows'][0]['objId']} vs {top_cnt}")
+    ok('COUNT 排序订单数单调不增', all(int(rc['data']['rows'][i]['orderCount']) >= int(rc['data']['rows'][i + 1]['orderCount']) for i in range(len(rc['data']['rows']) - 1)))
+    p90s = d90 - timedelta(days=90)
+    p90e = d90 - timedelta(days=1)
+    mom_sql = sql(f"""select industry_code from (
+        select c.industry_code, (c.a - p.a) * 100.0 / p.a r from
+          (select space_id, max(industry_code) industry_code, sum(order_amount) a from ts_stat_daily where stat_date between '{d90}' and '{today}' group by space_id) c
+          join (select space_id, sum(order_amount) a from ts_stat_daily where stat_date between '{p90s}' and '{p90e}' group by space_id) p on p.space_id = c.space_id
+        where p.a > 0 order by r desc limit 1) t""")
+    mrows = rm['data']['rows']
+    ok('MOM 首行 = SQL 环比增幅最高行业且带 momRate/prevValue', rm['code'] == 200 and rm['data']['sortBy'] == 'MOM' and mrows[0]['objId'] == mom_sql and mrows[0]['momRate'] is not None and mrows[0]['prevValue'] is not None, f"{mrows[0]['objId']} vs {mom_sql}")
+    rates = [dec(x['momRate']) for x in mrows if x['momRate'] is not None]
+    ok('MOM 排序环比单调不增，上期为 0 者排末尾', rates == sorted(rates, reverse=True) and all(x['momRate'] is None for x in mrows[len(rates):]))
+    ok('MOM 排序 rank 重排连续', [x['rank'] for x in mrows] == list(range(1, len(mrows) + 1)))
+    r = admin.get('/trustspace/stat/topic', spaceId=0, period='90D', topic='DEMAND', dim='TYPE', sortBy='MOM')
+    ok('需求专题 MOM 排序 200（源表口径上期）', r['code'] == 200 and all('momRate' in x for x in r['data']['rows']))
+    r = admin.get('/trustspace/stat/topic', spaceId=0, topic='TRADE', dim='INDUSTRY', sortBy='PRICE')
+    ok('非法 sortBy 被拒', r['code'] != 200)
+    # 导出守卫（W5-R4-6）：limit 超过上限被截到 50（<5000），导出永不超过 5000 行
+    resp = admin.s.post(a.base + '/trustspace/stat/topic/export', headers=admin._h(), params=dict(spaceId=0, period='YEAR', topic='TRADE', dim='TYPE', limit=9999))
+    ok('导出 limit=9999 仍 200 且为 xlsx（上限 50 ≤ 5000 守卫）', resp.status_code == 200 and resp.content[:2] == b'PK')
+    try:
+        import io
+        import zipfile
+        xml = zipfile.ZipFile(io.BytesIO(resp.content)).read('xl/worksheets/sheet1.xml').decode('utf-8', 'ignore')
+        ok('导出行数 ≤ 50 + 表头', 1 <= xml.count('<row ') <= 51, xml.count('<row '))
+    except Exception as e:  # noqa: BLE001
+        ok('导出行数解析', False, str(e))
+
+    print('== 9. 自清理')
     sql(f"delete from ts_stat_target where period_value='{pv}' and remark='smoke'")
     ok('清理 smoke 目标行', sql(f"select count(1) from ts_stat_target where period_value='{pv}'") == '0')
 

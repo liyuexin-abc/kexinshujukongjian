@@ -5,14 +5,15 @@
  * 当前版本：   2.0
  * 创建信息：   AI研发（W6） 2026-12-12
  */
-export type StatPeriod = 'TODAY' | '7D' | '30D' | '90D' | 'YEAR' | 'CUSTOM';
+export type StatPeriod = 'TODAY' | '7D' | '30D' | '90D' | 'THIS_WEEK' | 'THIS_MONTH' | 'THIS_QUARTER' | 'YEAR' | 'CUSTOM';
+export type StatSortBy = 'AMOUNT' | 'COUNT' | 'MOM';
 export type StatCompare = 'MOM' | 'YOY';
 export type StatGranularity = 'DAY' | 'WEEK' | 'MONTH';
 export type StatDim = 'INDUSTRY' | 'REGION' | 'TYPE' | 'TIME';
 export type StatGrowthDim = 'INDUSTRY' | 'REGION' | 'PARTNER' | 'PRODUCT';
 export type StatTopType = 'PRODUCT' | 'PARTNER';
 export type StatTopic = 'TRADE' | 'DEMAND' | 'PARTNER' | 'PRODUCT';
-export type StatMetricKey = 'orderCount' | 'orderAmount' | 'activeUsers' | 'newDemands' | 'newPartners' | 'newSolutions' | 'visitCount';
+export type StatMetricKey = 'orderCount' | 'orderAmount' | 'activeUsers' | 'newDemands' | 'newPartners' | 'newSolutions' | 'visitCount' | 'openOpportunities';
 export type StatTargetMetric = 'order_count' | 'order_amount' | 'active_users' | 'new_demands' | 'new_partners' | 'new_solutions' | 'visit_count';
 export type StatTargetPeriodType = 'MONTH' | 'QUARTER' | 'YEAR';
 
@@ -30,6 +31,8 @@ export interface StatQuery {
   topic?: StatTopic;
   metric?: StatMetricKey | StatTargetMetric;
   compare?: StatCompare;
+  /** topic 排名排序：AMOUNT（默认）/ COUNT / MOM */
+  sortBy?: StatSortBy;
 }
 
 export interface TsStatMetricVo {
@@ -97,6 +100,9 @@ export interface TsStatTopItemVo {
   partnerCount: number | string;
   percent?: number | string | null;
   cumPercent?: number | string | null;
+  /** sortBy=MOM 时：上期主指标值 / 环比增幅 % */
+  prevValue?: number | string | null;
+  momRate?: number | string | null;
 }
 
 export interface TsStatTopicVo {
@@ -106,6 +112,7 @@ export interface TsStatTopicVo {
   periodStart: string;
   periodEnd: string;
   primaryMetric: 'orderAmount' | 'orderCount' | 'demandCount' | 'partnerCount';
+  sortBy: StatSortBy;
   totalCount: number | string;
   totalAmount: number | string;
   rows: TsStatTopItemVo[];
@@ -172,6 +179,12 @@ export interface TsStatRebuildVo {
   dimRows: number;
   costMs: number;
 }
+
+/** 周期选择器统一选项：来自字典 ts_stat_period（value 与 PeriodRange 一致）；pages 为该页展示的子集 */
+export const PERIOD_ORDER: StatPeriod[] = ['TODAY', '7D', '30D', '90D', 'THIS_WEEK', 'THIS_MONTH', 'THIS_QUARTER', 'YEAR', 'CUSTOM'];
+export const COCKPIT_PERIODS: StatPeriod[] = ['TODAY', '7D', '30D', '90D', 'THIS_WEEK', 'THIS_MONTH', 'THIS_QUARTER', 'YEAR', 'CUSTOM'];
+export const TOPIC_PERIODS: StatPeriod[] = ['30D', '90D', 'THIS_WEEK', 'THIS_MONTH', 'THIS_QUARTER', 'YEAR', 'CUSTOM'];
+export const SCALE_PERIODS: StatPeriod[] = ['30D', '90D', 'THIS_MONTH', 'THIS_QUARTER', 'YEAR', 'CUSTOM'];
 
 /** 指标键 ↔ 目标表 metric 映射 */
 export const METRIC_OPTIONS: { key: StatMetricKey; target: StatTargetMetric; label: string; unit: 'COUNT' | 'AMOUNT' }[] = [

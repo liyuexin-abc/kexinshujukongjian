@@ -36,11 +36,8 @@
           <el-option v-if="isAdmin" label="全部空间" value="0" />
           <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
         </el-select>
-        <el-radio-group v-model="period" size="default" @change="onPeriodChange">
-          <el-radio-button value="30D">近 30 天</el-radio-button>
-          <el-radio-button value="90D">近 90 天</el-radio-button>
-          <el-radio-button value="YEAR">本年</el-radio-button>
-          <el-radio-button value="CUSTOM">自定义</el-radio-button>
+        <el-radio-group v-model="period" size="default" class="period-group" @change="onPeriodChange">
+          <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
         </el-radio-group>
         <el-date-picker
           v-if="period === 'CUSTOM'"
@@ -100,8 +97,12 @@
       </el-col>
       <el-col :xs="24" :lg="14" class="mb-4">
         <el-card shadow="never" class="table-card h-full">
-          <div class="table-toolbar"><b>排名明细</b><span class="flex-1" /><span class="text-xs text-gray-400">点击行下钻到总览</span></div>
-          <el-table v-loading="loading" :data="data?.rows || []" size="small" border max-height="560" class="topic-table" @row-click="drill">
+          <div class="table-toolbar">
+            <b>排名明细</b>
+            <el-tag size="small" type="info" class="ml-2 sort-tag">按{{ SORT_LABEL[sortBy] }}排序</el-tag>
+            <span class="flex-1" /><span class="text-xs text-gray-400">点击「交易额 / 订单数 / 环比」表头切换排序；点击行下钻到总览</span>
+          </div>
+          <el-table v-loading="loading" :data="data?.rows || []" size="small" border max-height="560" class="topic-table" :default-sort="defaultSort" @row-click="drill" @sort-change="onSortChange">
             <el-table-column prop="rank" label="#" width="48" align="center" />
             <el-table-column prop="objName" :label="dimMeta.label" min-width="180" show-overflow-tooltip>
               <template #default="{ row }">
@@ -110,10 +111,16 @@
               </template>
             </el-table-column>
             <el-table-column v-if="dim !== 'INDUSTRY' && dim !== 'TIME'" prop="spaceName" label="所属空间" min-width="130" show-overflow-tooltip />
-            <el-table-column prop="orderCount" label="订单数" width="80" align="right" />
-            <el-table-column prop="orderAmount" label="交易额" width="120" align="right"><template #default="{ row }">{{ fmtAmount(row.orderAmount) }}</template></el-table-column>
+            <el-table-column prop="orderCount" label="订单数" width="90" align="right" sortable="custom" :sort-orders="['descending']" />
+            <el-table-column prop="orderAmount" label="交易额" width="130" align="right" sortable="custom" :sort-orders="['descending']"><template #default="{ row }">{{ fmtAmount(row.orderAmount) }}</template></el-table-column>
             <el-table-column v-if="topic === 'DEMAND'" prop="demandCount" label="需求数" width="80" align="right" />
             <el-table-column v-if="topic === 'PARTNER'" prop="partnerCount" label="伙伴数" width="80" align="right" />
+            <el-table-column prop="momRate" label="环比" width="100" align="right" sortable="custom" :sort-orders="['descending']">
+              <template #default="{ row }">
+                <span v-if="sortBy !== 'MOM'" class="text-gray-300">—</span>
+                <span v-else :class="ratioClass(row.momRate === null || row.momRate === undefined ? null : Number(row.momRate))">{{ ratioText(row.momRate === null || row.momRate === undefined ? null : Number(row.momRate)) }}</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="percent" label="占比" width="140">
               <template #default="{ row }">
                 <el-progress :percentage="Math.min(100, Number(row.percent || 0))" :stroke-width="8" :format="(p: number) => p.toFixed(1) + '%'" />
@@ -130,12 +137,14 @@
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts';
 import { getStatTopic, TOPIC_EXPORT_URL } from '@/api/trustspace/stat';
-import type { StatDim, StatPeriod, StatTopic, TsStatTopicVo, TsStatTopItemVo } from '@/api/trustspace/stat/types';
+import { TOPIC_PERIODS } from '@/api/trustspace/stat/types';
+import type { StatDim, StatPeriod, StatSortBy, StatTopic, TsStatTopicVo, TsStatTopItemVo } from '@/api/trustspace/stat/types';
+import { usePeriodOptions } from '../usePeriodOptions';
 import { industryOf } from '@/enums/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { useUserStore } from '@/store/modules/user';
 import { checkRole } from '@/utils/permission';
-import { fmtAmount } from '@/utils/trustspace/format';
+import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
 import StatChart from '../cockpit/components/StatChart.vue';
 
 defineOptions({ name: 'AnalysisTopic' });
@@ -165,6 +174,11 @@ const dim = ref<StatDim>((route.query.dim as StatDim) || 'INDUSTRY');
 const period = ref<StatPeriod>('90D');
 const range = ref<[string, string] | null>(null);
 const limit = ref<20 | 50>(20);
+const sortBy = ref<StatSortBy>('AMOUNT');
+const SORT_LABEL: Record<StatSortBy, string> = { AMOUNT: '交易额', COUNT: '订单量', MOM: '环比增幅' };
+const SORT_PROP: Record<StatSortBy, string> = { AMOUNT: 'orderAmount', COUNT: 'orderCount', MOM: 'momRate' };
+const defaultSort = computed(() => ({ prop: SORT_PROP[sortBy.value], order: 'descending' as const }));
+const periodOptions = usePeriodOptions(TOPIC_PERIODS);
 const spaceId = ref('');
 const loading = ref(false);
 const data = ref<TsStatTopicVo>();
@@ -189,7 +203,8 @@ const params = () => ({
   end: period.value === 'CUSTOM' ? range.value?.[1] : undefined,
   topic: topic.value,
   dim: dim.value,
-  limit: limit.value
+  limit: limit.value,
+  sortBy: sortBy.value
 });
 
 const load = async () => {
@@ -200,6 +215,13 @@ const load = async () => {
   } finally {
     loading.value = false;
   }
+};
+/** 表头排序 → 服务端 sortBy（只允许降序；再次点击同列不变） */
+const onSortChange = ({ prop }: { prop?: string; order?: string | null }) => {
+  const next = (Object.keys(SORT_PROP) as StatSortBy[]).find((k) => SORT_PROP[k] === prop);
+  if (!next || next === sortBy.value) return;
+  sortBy.value = next;
+  load();
 };
 const onTopicChange = () => {
   if (!topicMeta.value.dims.includes(dim.value)) dim.value = topicMeta.value.dims[0];

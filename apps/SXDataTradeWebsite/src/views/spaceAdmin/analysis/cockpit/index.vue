@@ -19,7 +19,7 @@
           </div>
           <div class="page-head__desc">
             统计周期 {{ overview?.periodStart }} ~ {{ overview?.periodEnd }}；{{ compare === 'YOY' ? '同比' : '环比' }}对比 {{ overview?.prevStart }} ~ {{ overview?.prevEnd }}；
-            分母仅含当前可见范围（{{ overview?.spaceCount || 0 }} 个空间），订单与交易额取自一期，汇总至 {{ overview?.lastStatDate || '—' }}。
+            分母仅含当前可见范围（{{ overview?.spaceCount || 0 }} 个空间），订单与交易额取自一期，汇总至 {{ overview?.lastStatDate || '—' }}；在跟商机为实时（非终态商机，按创建时间落周期）。
           </div>
         </div>
       </div>
@@ -28,13 +28,8 @@
           <el-option v-if="isAdmin" label="全部空间" value="0" />
           <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
         </el-select>
-        <el-radio-group v-model="period" v-hasPermi="['ts:cockpit:period']" size="default" @change="onPeriodChange">
-          <el-radio-button value="TODAY">今日</el-radio-button>
-          <el-radio-button value="7D">近 7 天</el-radio-button>
-          <el-radio-button value="30D">近 30 天</el-radio-button>
-          <el-radio-button value="90D">近 90 天</el-radio-button>
-          <el-radio-button value="YEAR">本年</el-radio-button>
-          <el-radio-button value="CUSTOM">自定义</el-radio-button>
+        <el-radio-group v-model="period" v-hasPermi="['ts:cockpit:period']" size="default" class="period-group" @change="onPeriodChange">
+          <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
         </el-radio-group>
         <el-date-picker
           v-if="period === 'CUSTOM'"
@@ -157,7 +152,9 @@
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts';
 import { getStatDistribution, getStatOverview, getStatTop, getStatTrend, rebuildStat } from '@/api/trustspace/stat';
+import { COCKPIT_PERIODS } from '@/api/trustspace/stat/types';
 import type { StatCompare, StatPeriod, StatTopType, TsStatDistributionVo, TsStatMetricVo, TsStatOverviewVo, TsStatTopItemVo, TsStatTrendPointVo } from '@/api/trustspace/stat/types';
+import { usePeriodOptions } from '../usePeriodOptions';
 import { industryOf } from '@/enums/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { useUserStore } from '@/store/modules/user';
@@ -169,6 +166,7 @@ defineOptions({ name: 'AnalysisCockpit' });
 
 const REFRESH_MS = 60_000;
 const router = useRouter();
+const periodOptions = usePeriodOptions(COCKPIT_PERIODS);
 const spaceStore = useSpaceStore();
 const userStore = useUserStore();
 
