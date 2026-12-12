@@ -44,6 +44,25 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/spaceAdmin/space/apply/detail.vue'),
         hidden: true,
         meta: { title: '申请详情', activeMenu: '/space-admin/space/apply' }
+      },
+      // ---- W1：上架（P06 审批 / P07 管理）与运营中心（P05），静态登记保证待办直达可用 ----
+      {
+        path: 'shelf/audit',
+        name: 'ShelfAudit',
+        component: () => import('@/views/spaceAdmin/shelf/audit/index.vue'),
+        meta: { title: '上下架审批', activeMenu: '/space-admin/shelf/audit' }
+      },
+      {
+        path: 'shelf/manage',
+        name: 'ShelfManage',
+        component: () => import('@/views/spaceAdmin/shelf/manage/index.vue'),
+        meta: { title: '上架管理', activeMenu: '/space-admin/shelf/manage' }
+      },
+      {
+        path: 'space/operation-center',
+        name: 'SpaceOperationCenter',
+        component: () => import('@/views/spaceAdmin/space/operationCenter/index.vue'),
+        meta: { title: '子空间运营中心', activeMenu: '/space-admin/space/operation-center' }
       }
     ]
   }
