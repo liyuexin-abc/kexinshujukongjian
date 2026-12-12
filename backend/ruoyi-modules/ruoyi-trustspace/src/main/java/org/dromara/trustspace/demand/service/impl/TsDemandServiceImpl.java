@@ -429,7 +429,20 @@ public class TsDemandServiceImpl implements ITsDemandService {
         s.setPublishTime(null);
         s.setOffTime(null);
         if (exist != null) {
-            shelfMapper.updateById(s);
+            // 架构师修正（W1 R3 联调发现）：MP updateById 忽略 null 字段，被驳回记录复用时旧 audit_* / publish_time / off_time 会残留，
+            // 这里用 LambdaUpdateWrapper 显式置空
+            shelfMapper.update(null, Wrappers.<TsDemandShelf>lambdaUpdate()
+                .eq(TsDemandShelf::getShelfId, s.getShelfId())
+                .set(TsDemandShelf::getSortNo, s.getSortNo())
+                .set(TsDemandShelf::getValidUntil, s.getValidUntil())
+                .set(TsDemandShelf::getShelfDesc, s.getShelfDesc())
+                .set(TsDemandShelf::getAuditStatus, s.getAuditStatus())
+                .set(TsDemandShelf::getAuditUserId, null)
+                .set(TsDemandShelf::getAuditTime, null)
+                .set(TsDemandShelf::getAuditRemark, null)
+                .set(TsDemandShelf::getShelfStatus, s.getShelfStatus())
+                .set(TsDemandShelf::getPublishTime, null)
+                .set(TsDemandShelf::getOffTime, null));
         } else {
             shelfMapper.insert(s);
         }

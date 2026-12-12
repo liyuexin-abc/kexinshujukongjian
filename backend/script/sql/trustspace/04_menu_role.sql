@@ -1127,17 +1127,24 @@ insert into sys_role_menu (role_id, menu_id) values (12, 330703);
 insert into sys_role_menu (role_id, menu_id) values (14, 330703);
 
 -- ---------------- RuoYi 系统按钮权限（附件上传 / 下载）----------------
+insert into sys_role_menu (role_id, menu_id) values (11, 1600);
 insert into sys_role_menu (role_id, menu_id) values (11, 1601);
 insert into sys_role_menu (role_id, menu_id) values (11, 1602);
+insert into sys_role_menu (role_id, menu_id) values (12, 1600);
 insert into sys_role_menu (role_id, menu_id) values (12, 1601);
 insert into sys_role_menu (role_id, menu_id) values (12, 1602);
+insert into sys_role_menu (role_id, menu_id) values (13, 1600);
 insert into sys_role_menu (role_id, menu_id) values (13, 1601);
 insert into sys_role_menu (role_id, menu_id) values (13, 1602);
+insert into sys_role_menu (role_id, menu_id) values (14, 1600);
 insert into sys_role_menu (role_id, menu_id) values (14, 1601);
 insert into sys_role_menu (role_id, menu_id) values (14, 1602);
+insert into sys_role_menu (role_id, menu_id) values (15, 1600);
 insert into sys_role_menu (role_id, menu_id) values (15, 1601);
 insert into sys_role_menu (role_id, menu_id) values (15, 1602);
+insert into sys_role_menu (role_id, menu_id) values (16, 1600);
 insert into sys_role_menu (role_id, menu_id) values (16, 1601);
 insert into sys_role_menu (role_id, menu_id) values (16, 1602);
+insert into sys_role_menu (role_id, menu_id) values (17, 1600);
 insert into sys_role_menu (role_id, menu_id) values (17, 1601);
 insert into sys_role_menu (role_id, menu_id) values (17, 1602);
