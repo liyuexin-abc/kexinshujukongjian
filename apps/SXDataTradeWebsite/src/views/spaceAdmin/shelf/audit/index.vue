@@ -169,15 +169,17 @@ const space = computed(() => spaceStore.currentSpace);
 
 const tab = ref<Tab>((route.query.tab as Tab) || 'RESOURCE');
 const pendingCount = reactive<Record<Tab, number>>({ RESOURCE: 0, PRODUCT: 0, DEMAND: 0 });
+/** 页签角标计数：单个页签无权限（403）或失败时只记 0，不让整页 mounted 抛未处理异常（卖方直达 URL / 仅有部分审核权限的角色） */
+const safeTotal = (p: Promise<{ total?: number }>) => p.then((r) => r.total || 0).catch(() => 0);
 const refreshPending = async () => {
   const [r, p, d] = await Promise.all([
-    listShelfApply({ pageNum: 1, pageSize: 1, objType: 'RESOURCE', auditStatusList: ['PENDING'] }),
-    listShelfApply({ pageNum: 1, pageSize: 1, objType: 'PRODUCT', auditStatusList: ['PENDING'] }),
-    listDemandShelf({ pageNum: 1, pageSize: 1, auditStatusList: ['PENDING'] })
+    safeTotal(listShelfApply({ pageNum: 1, pageSize: 1, objType: 'RESOURCE', auditStatusList: ['PENDING'] })),
+    safeTotal(listShelfApply({ pageNum: 1, pageSize: 1, objType: 'PRODUCT', auditStatusList: ['PENDING'] })),
+    safeTotal(listDemandShelf({ pageNum: 1, pageSize: 1, auditStatusList: ['PENDING'] }))
   ]);
-  pendingCount.RESOURCE = r.total || 0;
-  pendingCount.PRODUCT = p.total || 0;
-  pendingCount.DEMAND = d.total || 0;
+  pendingCount.RESOURCE = r;
+  pendingCount.PRODUCT = p;
+  pendingCount.DEMAND = d;
 };
 
 // ---------------------------------------------------------------- 资源 / 产品 申请
