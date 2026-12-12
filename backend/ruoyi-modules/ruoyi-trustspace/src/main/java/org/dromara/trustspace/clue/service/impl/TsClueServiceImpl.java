@@ -50,6 +50,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TsClueServiceImpl implements ITsClueService {
 
+    /** 导出守卫（统一规则，台账 W5-R4-6）：超过上限不截断，直接提示缩小筛选范围 */
+    private static final int EXPORT_MAX_ROWS = 5000;
+    private static final String EXPORT_LIMIT_MSG = "导出结果超过 5000 行，请缩小筛选范围";
+
     public static final String ST_PENDING = "PENDING";
     public static final String ST_FOLLOWING = "FOLLOWING";
     public static final String ST_CONVERTED = "CONVERTED";
@@ -90,7 +94,10 @@ public class TsClueServiceImpl implements ITsClueService {
 
     @Override
     public List<TsClueVo> listForExport(TsClueQueryBo bo) {
-        List<TsClueVo> list = clueMapper.selectVoList(buildWrapper(bo).orderByDesc(TsClue::getCreateTime).last("limit 5000"));
+        if (clueMapper.selectCount(buildWrapper(bo)) > EXPORT_MAX_ROWS) {
+            throw new ServiceException(EXPORT_LIMIT_MSG);
+        }
+        List<TsClueVo> list = clueMapper.selectVoList(buildWrapper(bo).orderByDesc(TsClue::getCreateTime).last("limit " + EXPORT_MAX_ROWS));
         list.forEach(v -> enrich(v, false));
         return list;
     }

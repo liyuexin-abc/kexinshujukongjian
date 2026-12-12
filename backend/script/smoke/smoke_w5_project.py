@@ -312,8 +312,21 @@ def main():
     sql(f"update ts_project set plan_end_date = current_date - 1 where project_id={p2}")
     r = mgr.post('/trustspace/project/job/overdue')
     ok('负向：客户经理无权触发超期任务（403）', r.get('code') != 200, r)
+    r = mgr2.post('/trustspace/project/overdueScan')
+    ok('负向：ts_manager2 无 ts:project:scan 权限（403）', r.get('code') == 403 or (r.get('code') != 200 and '权限' in r.get('msg', '')), r)
+    r = leader.post('/trustspace/project/overdueScan')
+    ok('负向：部门负责人亦无超期扫描权限（ADMIN_LIKE）', r.get('code') != 200, r)
+    before_scan_msgs = sql("select count(*) from ts_message where biz_type='PROJECT' and title like '%超期%'")
+    r = admin.post('/trustspace/project/overdueScan')
+    sc = r.get('data') or {}
+    ok('管理员超期扫描 200 且返回 {scanned, marked, notified}', r.get('code') == 200 and all(k in sc for k in ('scanned', 'marked', 'notified', 'markedProjectNos')), r)
+    ok('超期扫描 scanned ≥1 / marked ≥1 / notified ≥1 且 marked ≤ scanned', sc.get('scanned', 0) >= 1 and sc.get('marked', 0) >= 1 and sc.get('notified', 0) >= 1 and sc['marked'] <= sc['scanned'], sc)
+    ok('markedProjectNos 含 p2 编号', sql(f"select project_no from ts_project where project_id={p2}") in sc.get('markedProjectNos', []), sc.get('markedProjectNos'))
+    ok('超期扫描后全库超期消息 +notified', int(sql("select count(*) from ts_message where biz_type='PROJECT' and title like '%超期%'")) == int(before_scan_msgs) + sc.get('notified', 0))
+    r = admin.post('/trustspace/project/overdueScan')
+    ok('幂等：同日二次扫描 scanned=0 / marked=0 / notified=0', r.get('code') == 200 and r['data']['scanned'] == 0 and r['data']['marked'] == 0 and r['data']['notified'] == 0, r)
     r = admin.post('/trustspace/project/job/overdue')
-    ok('管理员触发超期任务 ≥1 行', r.get('code') == 200 and r.get('data', 0) >= 1, r)
+    ok('兼容：job/overdue 仍可用且同日返回 0', r.get('code') == 200 and r.get('data') == 0, r)
     d = mgr.get(f'/trustspace/project/{p2}')['data']
     ok('p2 PENDING → DELAYED / overdue=true / remainDays=-1', d['projectStatus'] == 'DELAYED' and d['overdue'] is True and d['remainDays'] == -1, d)
     ok('已结项 p1 不受超期任务影响', sql(f"select project_status from ts_project where project_id={p1}") == 'CLOSED')
@@ -351,6 +364,20 @@ def main():
     ok('项目导出文件非空（xlsx zip 头 PK）', len(resp.content) > 1000 and resp.content[:2] == b'PK', len(resp.content))
     resp = mgr.s.post(mgr.base + '/trustspace/project/export', headers=mgr._h(), params={'keyword': TAG})
     ok('客户经理导出（SELF 范围）HTTP 200 且非空', resp.status_code == 200 and resp.content[:2] == b'PK', resp.status_code)
+    # 导出守卫（台账 W5-R4-6）：SQL 造 5001 行同前缀项目 → 导出被拒并提示缩小范围；清理后恢复
+    guard_tag = TAG + '-GUARD'
+    sql(f"""insert into ts_project(project_id, project_no, project_name, order_id, order_no, sign_amount, customer_name, owner_user_id, owner_dept_id, project_status, plan_start_date, plan_end_date, delivery_content, progress, milestone_total, milestone_done, risk_flag, del_flag, create_by, create_time)
+           select 900000000 + g, 'XMGUARD' || lpad(g::text, 6, '0'), '{guard_tag} ' || g, 0, 'DDGUARD', 0, 'guard', 1003, 201, 'PENDING', current_date, current_date + 30, 'guard', 0, 0, 0, '0', '0', 1003, now() from generate_series(1, 5001) g""")
+    try:
+        ok('守卫夹具：5001 行入库', sql(f"select count(*) from ts_project where project_name like '{guard_tag}%'") == '5001')
+        resp = admin.s.post(admin.base + '/trustspace/project/export', headers=admin._h(), params={'keyword': guard_tag})
+        body = resp.text if 'json' in resp.headers.get('Content-Type', '') else ''
+        ok('导出守卫：超过 5000 行不截断、返回业务错误', 'spreadsheetml' not in resp.headers.get('Content-Type', '') and '超过 5000 行' in body and '缩小筛选范围' in body, (resp.status_code, resp.headers.get('Content-Type'), body[:120]))
+        resp = admin.s.post(admin.base + '/trustspace/project/export', headers=admin._h(), params={'keyword': guard_tag + ' 1'})
+        ok('导出守卫：缩小筛选后（≤5000）正常导出', resp.status_code == 200 and resp.content[:2] == b'PK', (resp.status_code, len(resp.content)))
+    finally:
+        sql(f"delete from ts_project where project_name like '{guard_tag}%'")
+    ok('守卫夹具已清理', sql(f"select count(*) from ts_project where project_name like '{guard_tag}%'") == '0')
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     if not a.keep:

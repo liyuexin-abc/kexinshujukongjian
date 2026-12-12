@@ -5,6 +5,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.trustspace.opportunity.domain.TsOpportunity;
 import org.dromara.trustspace.project.domain.TsProject;
 import org.dromara.trustspace.project.domain.bo.*;
+import org.dromara.trustspace.project.domain.vo.TsProjectOverdueScanVo;
 import org.dromara.trustspace.project.domain.vo.TsProjectVo;
 
 import java.util.Date;
@@ -74,4 +75,7 @@ public interface ITsProjectService {
 
     /** 超期任务：plan_end_date < today 且 PENDING/IN_PROGRESS → DELAYED；返回影响行数 */
     int markOverdue();
+
+    /** 超期扫描（手动触发 / 定时任务共用）：先查后更新、同日幂等、仅对本次翻转的项目通知负责人一次 */
+    TsProjectOverdueScanVo overdueScan();
 }

@@ -377,6 +377,7 @@ page(3305, '项目管理', 3300, 'project', 'ecoAdmin/crm/project/index', 'ts:pr
          (8, '发起验收', 'acceptance', ALL_STAFF),
          (9, '查看详情', 'detail', ALL_STAFF),
          (10, '终止项目', 'terminate', ADMIN_LIKE | {14}),
+         (11, '超期扫描', 'scan', ADMIN_LIKE),
      ])
 page(3306, '交付与结项', 3300, 'acceptance', 'ecoAdmin/crm/acceptance/index', 'ts:projectClose:list', 'checkbox', 6,
      ALL_STAFF, [

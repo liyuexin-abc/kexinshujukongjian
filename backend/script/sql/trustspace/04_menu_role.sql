@@ -234,6 +234,7 @@ insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component,
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330508, '发起验收', 3305, 8, '', null, null, '1', '0', 'F', '0', '0', 'ts:project:acceptance', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330509, '查看详情', 3305, 9, '', null, null, '1', '0', 'F', '0', '0', 'ts:project:detail', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330510, '终止项目', 3305, 10, '', null, null, '1', '0', 'F', '0', '0', 'ts:project:terminate', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330511, '超期扫描', 3305, 11, '', null, null, '1', '0', 'F', '0', '0', 'ts:project:scan', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (3306, '交付与结项', 3300, 6, 'acceptance', 'ecoAdmin/crm/acceptance/index', null, '1', '0', 'C', '0', '0', 'ts:projectClose:list', 'checkbox', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330601, '查看待结项', 3306, 1, '', null, null, '1', '0', 'F', '0', '0', 'ts:projectClose:query', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (330602, '发起结项', 3306, 2, '', null, null, '1', '0', 'F', '0', '0', 'ts:projectClose:close', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
@@ -1104,6 +1105,8 @@ insert into sys_role_menu (role_id, menu_id) values (14, 330509);
 insert into sys_role_menu (role_id, menu_id) values (11, 330510);
 insert into sys_role_menu (role_id, menu_id) values (12, 330510);
 insert into sys_role_menu (role_id, menu_id) values (14, 330510);
+insert into sys_role_menu (role_id, menu_id) values (11, 330511);
+insert into sys_role_menu (role_id, menu_id) values (12, 330511);
 insert into sys_role_menu (role_id, menu_id) values (11, 3306);
 insert into sys_role_menu (role_id, menu_id) values (12, 3306);
 insert into sys_role_menu (role_id, menu_id) values (13, 3306);

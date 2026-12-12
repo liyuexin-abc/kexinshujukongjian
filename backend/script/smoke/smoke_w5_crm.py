@@ -333,6 +333,25 @@ def main():
     ok('直接新建商机 B', r.get('code') == 200, r)
     o2 = r.get('data')
     CREATED['opp'].add(o2)
+    # 跨包 W7 下钻参数：region（客户名 = 伙伴 partner_name → region_city）
+    pr = sql("select partner_name||'|'||region_city from ts_partner where del_flag='0' and region_city is not null and region_city<>'' limit 1")
+    if pr:
+        pname_r, pcity = pr.split('|', 1)
+        r = mgr.post('/trustspace/opportunity/add', {'opportunityName': f'{TAG} 商机R', 'customerName': pname_r, 'industryCode': 'FIN',
+                                                     'expectedAmount': 1000, 'expectedSignDate': today(30)})
+        o3 = r.get('data')
+        if o3:
+            CREATED['opp'].add(o3)
+        r = mgr.get('/trustspace/opportunity/list', pageNum=1, pageSize=50, keyword=TAG, region=pcity)
+        ok(f'跨包 W7 下钻 region={pcity}：仅命中客户为该区域伙伴的商机', r.get('code') == 200 and [x['opportunityId'] for x in r.get('rows', [])] == [o3], (r.get('total'), o3))
+        r = mgr.get('/trustspace/opportunity/list', pageNum=1, pageSize=50, keyword=TAG, region='未知')
+        ok('跨包 W7 下钻 region=未知：命中无法关联伙伴的商机、不含伙伴客户商机', r.get('code') == 200 and o3 not in [x['opportunityId'] for x in r.get('rows', [])] and r.get('total', 0) >= 2, r.get('total'))
+        r = mgr.get('/trustspace/opportunity/list', pageNum=1, pageSize=50, keyword=TAG, region='不存在的区域X')
+        ok('跨包 W7 下钻 region 不存在 → 0 条', r.get('code') == 200 and r.get('total') == 0, r.get('total'))
+        r = mgr.get('/trustspace/opportunity/list', pageNum=1, pageSize=50, keyword=TAG, stageList='CONTACT', industryCodes='FIN', ownerUserId=1003)
+        ok('跨包 W7 下钻 stageList+industryCodes+ownerUserId 组合过滤命中商机R', r.get('code') == 200 and o3 in [x['opportunityId'] for x in r.get('rows', [])] and all(x['stage'] == 'CONTACT' and x['industryCode'] == 'FIN' for x in r.get('rows', [])), r.get('total'))
+    else:
+        ok('跨包 W7 下钻 region：库中无带区域伙伴（跳过）', True)
     r = mgr.post('/trustspace/opportunity/add', {'opportunityName': f'{TAG} 商机C', 'customerName': 'C', 'industryCode': 'LOG', 'expectedAmount': 1000})
     ok('负向：新建缺预计签约日期', r.get('code') != 200, r)
     r = mgr.post('/trustspace/opportunity/lose', {'opportunityId': o2, 'loseReason': 'OTHER'})
@@ -414,13 +433,29 @@ def main():
             r = mgr.post('/trustspace/clue/follow', {'clueId': c_d, 'followType': 'PHONE', 'content': '转线索后首次跟进'})
             ok('跨包 W4：转出线索可正常跟进', r.get('code') == 200 and mgr.get(f'/trustspace/clue/{c_d}')['data']['clueStatus'] == 'FOLLOWING', r)
 
-    print('== 10. Excel 导出（线索 / 商机）')
+    print('== 10. Excel 导出（线索 / 商机）+ 5000 行守卫')
     for name, path, cli in (('线索', '/trustspace/clue/export', mgr), ('商机', '/trustspace/opportunity/export', admin)):
         resp = cli.s.post(cli.base + path, headers=cli._h(), params={'keyword': TAG})
         ctype = resp.headers.get('Content-Type', '')
         ok(f'{name}导出 HTTP 200', resp.status_code == 200, resp.status_code)
         ok(f'{name}导出 content-type 为 xlsx', 'spreadsheetml' in ctype or 'octet-stream' in ctype, ctype)
         ok(f'{name}导出文件非空（xlsx zip 头 PK）', len(resp.content) > 1000 and resp.content[:2] == b'PK', len(resp.content))
+    guard_tag = TAG + '-GUARD'
+    sql(f"""insert into ts_clue(clue_id, clue_no, clue_name, customer_name, clue_source, industry_code, contact_name, contact_phone, intention, owner_user_id, owner_dept_id, clue_level, clue_status, follow_count, del_flag, create_by, create_time)
+           select 910000000 + g, 'XSGUARD' || lpad(g::text, 6, '0'), '{guard_tag} ' || g, 'guard', 'PHONE', 'FIN', 'g', '13900000000', 'g', 1003, 201, 'C', 'PENDING', 0, '0', 1003, now() from generate_series(1, 5001) g""")
+    sql(f"""insert into ts_opportunity(opportunity_id, opportunity_no, opportunity_name, customer_name, industry_code, expected_amount, expected_sign_date, owner_user_id, owner_dept_id, stage, win_rate, del_flag, create_by, create_time)
+           select 920000000 + g, 'SJGUARD' || lpad(g::text, 6, '0'), '{guard_tag} ' || g, 'guard', 'FIN', 1, current_date + 30, 1003, 201, 'CONTACT', 10, '0', 1003, now() from generate_series(1, 5001) g""")
+    try:
+        for name, path, cli in (('线索', '/trustspace/clue/export', admin), ('商机', '/trustspace/opportunity/export', admin)):
+            resp = cli.s.post(cli.base + path, headers=cli._h(), params={'keyword': guard_tag})
+            body = resp.text if 'json' in resp.headers.get('Content-Type', '') else ''
+            ok(f'{name}导出守卫：超过 5000 行不截断、提示缩小筛选范围', 'spreadsheetml' not in resp.headers.get('Content-Type', '') and '超过 5000 行' in body and '缩小筛选范围' in body, (resp.status_code, body[:120]))
+            resp = cli.s.post(cli.base + path, headers=cli._h(), params={'keyword': guard_tag + ' 1'})
+            ok(f'{name}导出守卫：缩小筛选（≤5000）后正常导出', resp.status_code == 200 and resp.content[:2] == b'PK', (resp.status_code, len(resp.content)))
+    finally:
+        sql(f"delete from ts_opportunity where opportunity_name like '{guard_tag}%'")
+        sql(f"delete from ts_clue where clue_name like '{guard_tag}%'")
+    ok('导出守卫夹具已清理', sql(f"select count(*) from ts_clue where clue_name like '{guard_tag}%'") == '0' and sql(f"select count(*) from ts_opportunity where opportunity_name like '{guard_tag}%'") == '0')
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     if not a.keep:

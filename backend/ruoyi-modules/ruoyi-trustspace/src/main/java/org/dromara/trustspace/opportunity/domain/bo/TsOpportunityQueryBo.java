@@ -24,6 +24,8 @@ public class TsOpportunityQueryBo implements Serializable {
     private List<String> industryCodes;
     private List<String> stageList;
     private Long ownerUserId;
+    /** 区域（W7 P13 下钻口径：商机客户名 = 伙伴档案 partner_name → ts_partner.region_city；无法关联的商机不命中） */
+    private String region;
     private Date expectedSignFrom;
     private Date expectedSignTo;
     /** 快捷筛选：MINE 我的 / DEPT 本部门 / ASSIST 我协同的 */

@@ -55,6 +55,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TsOpportunityServiceImpl implements ITsOpportunityService {
 
+    /** 导出守卫（统一规则，台账 W5-R4-6）：超过上限不截断，直接提示缩小筛选范围 */
+    private static final int EXPORT_MAX_ROWS = 5000;
+    private static final String EXPORT_LIMIT_MSG = "导出结果超过 5000 行，请缩小筛选范围";
+
     private static final String ROLE_OWNER = "OWNER";
     private static final String ROLE_ASSIST = "ASSIST";
     private static final int MAX_MEMBERS = 5;
@@ -104,8 +108,11 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
 
     @Override
     public List<TsOpportunityVo> listForExport(TsOpportunityQueryBo bo) {
+        if (oppMapper.selectCount(buildWrapper(bo)) > EXPORT_MAX_ROWS) {
+            throw new ServiceException(EXPORT_LIMIT_MSG);
+        }
         List<TsOpportunityVo> list = oppMapper.selectVoList(buildWrapper(bo).orderByDesc(TsOpportunity::getCreateTime)
-            .last("limit " + 5000));
+            .last("limit " + EXPORT_MAX_ROWS));
         list.forEach(this::enrich);
         return list;
     }
@@ -362,6 +369,15 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
         }
         lqw.in(bo.getIndustryCodes() != null && !bo.getIndustryCodes().isEmpty(), TsOpportunity::getIndustryCode, bo.getIndustryCodes());
         lqw.in(bo.getStageList() != null && !bo.getStageList().isEmpty(), TsOpportunity::getStage, bo.getStageList());
+        if (StringUtils.isNotBlank(bo.getRegion())) {
+            // 与 W7 TsPerfService 区域口径一致：客户所属伙伴 region_city；'未知' = 无法关联到伙伴档案
+            String region = StringUtils.substring(bo.getRegion().trim(), 0, 50);
+            if ("未知".equals(region)) {
+                lqw.notExists("select 1 from ts_partner pt where pt.del_flag = '0' and pt.partner_name = ts_opportunity.customer_name");
+            } else {
+                lqw.exists("select 1 from ts_partner pt where pt.del_flag = '0' and pt.partner_name = ts_opportunity.customer_name and pt.region_city = {0}", region);
+            }
+        }
         lqw.eq(bo.getOwnerUserId() != null, TsOpportunity::getOwnerUserId, bo.getOwnerUserId());
         lqw.ge(bo.getExpectedSignFrom() != null, TsOpportunity::getExpectedSignDate, bo.getExpectedSignFrom());
         lqw.le(bo.getExpectedSignTo() != null, TsOpportunity::getExpectedSignDate, bo.getExpectedSignTo());
