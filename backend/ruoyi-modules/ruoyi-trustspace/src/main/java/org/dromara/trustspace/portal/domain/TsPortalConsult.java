@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 门户咨询 ts_portal_consult（产品 / 需求响应 / 资源 / 伙伴）
+ * 门户咨询 ts_portal_consult（W2 自有表实体；产品 / 需求响应 / 资源 / 伙伴）
  * <p>
  * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11
  *

@@ -4,6 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/demand/{id}（匿名，服务端埋访问点）。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）移动端断点
 -->
 <template>
   <div v-loading="loading" class="sp-dd">
@@ -99,4 +100,5 @@ watch(() => [slug.value, route.params.id], fetch, { immediate: true });
   &__title { font-size: 12px; color: #8c8c8c; margin-bottom: 6px; } &__name { font-size: 17px; font-weight: 600; color: #1f2d3d; margin-bottom: 10px; }
   &__row { font-size: 13px; color: #606266; line-height: 1.9; } &__hint { margin-top: 8px; font-size: 12px; color: #bfbfbf; } }
 @media (max-width: 1024px) { .sp-dd__card { grid-template-columns: 1fr; } .sp-dd__kv { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .sp-dd { padding: 0 16px; } .sp-dd__card { padding: 16px; } .sp-dd__title { font-size: 20px; } .sp-dd__kv { grid-template-columns: 1fr; } }
 </style>

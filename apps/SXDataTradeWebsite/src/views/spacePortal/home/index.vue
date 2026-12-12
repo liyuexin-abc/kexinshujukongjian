@@ -8,6 +8,7 @@
 -->
 <template>
   <div v-loading="loading" class="sp-home">
+    <portal-preview-bar :preview="preview" />
     <portal-error v-if="error" :msg="error.msg" />
     <template v-else-if="data">
       <!-- Hero + Banner -->
@@ -37,25 +38,22 @@
         </div>
       </section>
 
-      <portal-section title="热门数据产品" subtitle="按成交量排序的本空间在架产品" :more="to('trade')">
-        <div v-if="data.hotProducts.length" class="grid grid--4">
+      <portal-section title="热门数据产品" subtitle="按成交量排序的本空间在架产品" :more="to('trade')" :empty="!data.hotProducts.length" empty-text="暂无在架产品">
+        <div class="grid grid--4">
           <trade-card v-for="p in data.hotProducts" :key="p.itemId" :item="p" :slug="slug" />
         </div>
-        <div v-else class="empty-tip">暂无在架产品</div>
       </portal-section>
 
-      <portal-section title="最新需求" subtitle="已发布到本空间的数据需求，欢迎数商响应" :more="to('demand')" tint>
-        <div v-if="data.latestDemands.length" class="grid grid--3">
+      <portal-section title="最新需求" subtitle="已发布到本空间的数据需求，欢迎数商响应" :more="to('demand')" tint :empty="!data.latestDemands.length" empty-text="暂无发布需求">
+        <div class="grid grid--3">
           <demand-card v-for="d in data.latestDemands" :key="d.shelfId" :item="d" :slug="slug" />
         </div>
-        <div v-else class="empty-tip">暂无发布需求</div>
       </portal-section>
 
-      <portal-section title="推荐数商" subtitle="空间运营方推荐的优质合作伙伴" :more="to('merchant')">
-        <div v-if="data.recommendPartners.length" class="grid grid--3">
+      <portal-section title="推荐数商" subtitle="空间运营方推荐的优质合作伙伴" :more="to('merchant')" :empty="!data.recommendPartners.length" empty-text="暂无推荐数商">
+        <div class="grid grid--3">
           <partner-card v-for="p in data.recommendPartners" :key="p.partnerId" :item="p" @open="openPartner" />
         </div>
-        <div v-else class="empty-tip">暂无推荐数商</div>
       </portal-section>
 
       <portal-section v-if="data.solutions.length" title="场景解决方案" subtitle="面向行业典型场景的数据产品组合方案" tint>
@@ -92,13 +90,14 @@ import { getPortalHome } from '@/api/trustspace/portal';
 import type { PortalHomeVo, PortalPartnerVo } from '@/api/trustspace/portal/types';
 import { fmtAmount, fmtDate } from '@/utils/trustspace/format';
 import { usePortal } from '../components/usePortal';
+import PortalPreviewBar from '../components/PortalPreviewBar.vue';
 import PortalError from '../components/PortalError.vue';
 import PortalSection from '../components/PortalSection.vue';
 import TradeCard from '../components/TradeCard.vue';
 import DemandCard from '../components/DemandCard.vue';
 import PartnerCard from '../components/PartnerCard.vue';
 
-const { slug, to, go, router, loading, error, load } = usePortal();
+const { slug, to, go, router, loading, error, load, preview } = usePortal();
 const data = ref<PortalHomeVo>();
 const cfg = computed(() => data.value!.config);
 const banners = computed(() => (cfg.value.banners || []).filter((b) => b.url).slice(0, 5));
@@ -129,7 +128,7 @@ watch(slug, fetch, { immediate: true });
   position: relative;
   background: var(--sp-hero-gradient);
   color: #fff;
-  &__inner { max-width: 1200px; margin: 0 auto; padding: 56px 24px 40px; display: grid; grid-template-columns: 1fr 520px; gap: 40px; align-items: center; }
+  &__inner { max-width: 1200px; margin: 0 auto; padding: 56px 24px 40px; display: grid; grid-template-columns: 1fr 520px; gap: 40px; align-items: center; > * { min-width: 0; } }
   &__tags { display: flex; gap: 8px; margin-bottom: 16px; }
   &__tag { padding: 2px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); font-size: 12px; }
   &__title { margin: 0 0 14px; font-size: 40px; font-weight: 700; letter-spacing: 1px; }
@@ -137,7 +136,7 @@ watch(slug, fetch, { immediate: true });
   &__btn.el-button { height: 44px; padding: 0 28px; font-size: 15px; border-color: #fff; color: #fff; background: transparent;
     &--primary { background: #fff; color: var(--sp-primary-dark); &:hover { background: var(--sp-primary-lighter); color: var(--sp-primary-darker); } }
     &:hover { background: rgba(255, 255, 255, 0.15); color: #fff; } }
-  &__carousel { border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); }
+  &__carousel { border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); max-width: 100%; }
   &__banner { position: relative; display: block; width: 100%; height: 100%; img { width: 100%; height: 100%; object-fit: cover; display: block; } }
   &__banner-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); font-size: 14px; color: #fff; }
   &__stats { max-width: 1200px; margin: 0 auto; padding: 0 24px 32px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
@@ -145,7 +144,7 @@ watch(slug, fetch, { immediate: true });
   &__stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; small { font-size: 12px; margin-left: 4px; font-weight: 400; opacity: 0.85; } }
   &__stat-label { margin-top: 4px; font-size: 12px; opacity: 0.85; }
 }
-.grid { display: grid; gap: 16px; &--4 { grid-template-columns: repeat(4, 1fr); } &--3 { grid-template-columns: repeat(3, 1fr); } &--2 { grid-template-columns: repeat(2, 1fr); } }
+.grid { display: grid; gap: 16px; > * { min-width: 0; } &--4 { grid-template-columns: repeat(4, 1fr); } &--3 { grid-template-columns: repeat(3, 1fr); } &--2 { grid-template-columns: repeat(2, 1fr); } }
 .sol { display: flex; gap: 16px; padding: 16px; background: #fff; border-radius: 10px; border: 1px solid #eef0f4;
   &__img { width: 160px; height: 110px; border-radius: 8px; object-fit: cover; flex-shrink: 0; &--ph { display: flex; align-items: center; justify-content: center; background: var(--sp-primary-lighter); color: var(--sp-primary); font-size: 36px; font-weight: 700; } }
   &__body { flex: 1; min-width: 0; }
@@ -161,5 +160,15 @@ watch(slug, fetch, { immediate: true });
   .hero__stats { grid-template-columns: repeat(3, 1fr); }
   .grid--4, .grid--3 { grid-template-columns: repeat(2, 1fr); }
   .grid--2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .hero__inner { padding: 32px 16px 24px; gap: 20px; }
+  .hero__title { font-size: 26px; }
+  .hero__slogan { font-size: 14px; }
+  .hero__ops { display: flex; flex-wrap: wrap; gap: 8px; :deep(.el-button + .el-button) { margin-left: 0; } }
+  .hero__stats { grid-template-columns: repeat(2, 1fr); padding: 0 16px 24px; }
+  .hero__stat-value { font-size: 20px; }
+  .grid--4, .grid--3 { grid-template-columns: 1fr; }
+  .sol { flex-direction: column; &__img { width: 100%; height: 140px; } }
 }
 </style>

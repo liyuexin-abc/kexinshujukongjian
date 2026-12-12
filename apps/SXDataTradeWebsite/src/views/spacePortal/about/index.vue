@@ -4,6 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/about（匿名）。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）移动端断点
 -->
 <template>
   <div v-loading="loading" class="sp-about">
@@ -104,4 +105,12 @@ watch(slug, fetch, { immediate: true });
   &__title { font-size: 22px; font-weight: 600; margin-bottom: 6px; } &__desc { font-size: 14px; opacity: 0.9; }
   &__btn.el-button { background: #fff; border-color: #fff; color: var(--sp-primary-dark); padding: 0 32px; height: 44px; } }
 @media (max-width: 1024px) { .stats { grid-template-columns: repeat(3, 1fr); } .blk__kv, .adv-grid { grid-template-columns: repeat(2, 1fr); } .pgrid, .sources { grid-template-columns: 1fr; } }
+@media (max-width: 768px) {
+  .sp-about__banner-inner { padding: 32px 16px; h1 { font-size: 24px; } }
+  .sp-about__body { padding: 0 16px; }
+  .blk { padding: 16px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .blk__kv, .adv-grid { grid-template-columns: 1fr; }
+  .cta { flex-direction: column; gap: 16px; text-align: center; padding: 20px; }
+}
 </style>

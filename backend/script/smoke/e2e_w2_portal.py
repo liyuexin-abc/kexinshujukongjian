@@ -3,17 +3,21 @@
 """
 山西（太原）可信数据空间 · 二期 — W2 子空间门户浏览器级联调（Playwright / Chromium headless，结构复制 e2e_golden_sample.py）
 
-链路：匿名访问 fin / log 两个空间的 home / trade / merchant / demand / about（截图）→ fin 交易大厅筛选一次（数据产品 + 固定价）
-      → 产品详情 → 需求详情匿名「响应需求」留资提交 → ts_seller 登录后进入 join 页（4 步表单，营业执照 FileUpload）
-      → 入驻提交（OSS 上传权限未开通前由脚本经接口提交，页面核对「我的入驻申请」出现新编号）。
+链路：匿名遍历 7 个空间 home + trade（各一张截图，主色互不相同）→ fin / log 其余栏目 → 停用空间 chem 友好 404
+      → fin 交易大厅筛选（数据产品 + 固定价）→ 产品详情 → 需求详情匿名「响应需求」留资提交
+      → Header 栏目开关（ts_admin 经 P04 接口 PUT columnsJson 去掉「需求大厅」→ 匿名头部少一项 → 还原）
+      → 移动端视口 375×812（home / trade / merchant 无横向滚动，各一张截图）
+      → ts_seller 登录 → join 页 4 步表单（营业执照必传校验）→ 经接口以种子 OSS 提交 → 「我的申请」页签出现新记录 + 审批进度
+      → ts_admin 登录 → /space/fin/home?preview=1 预览模式（预览条可见，config 请求带 preview=true）。
 每步截图到 shots/w2/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
+匿名段若出现 el-message-box（如「登录状态已过期」）直接判失败，不做兜底关闭。
 用法：python3 e2e_w2_portal.py [--base http://localhost:5177] [--api http://localhost:8080] [--redis-pwd trustspace123]
-前置：前端 dev server(5177) 与后端(8080) 已启动。
-注意：匿名访问依赖 permission.ts 白名单覆盖 /space/** 多级路径（见 W2 回报【需架构师】）。
+前置：前端 dev server(5177) 与后端(8080) 已启动；沙盒无 MinIO，不做真实文件上传（FileUpload 组件保留，营业执照用种子 OSS 5003）。
 
-版本：v2.0.0-m1   创建：AI研发（W2）   日期：2026-12-11
+版本：v3.0.0   创建：AI研发（W2）   日期：2026-12-11
+修改记录：2026-12-12 AI研发（W2）去掉 dismiss_relogin 兜底；7 slug 走查；Header 栏目开关段；移动端段；preview=1 段；「我的申请」进度
 """
-import argparse, os, random, string, sys, time
+import argparse, json, os, random, string, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from playwright.sync_api import sync_playwright
 from smoke_space_flow import Client
@@ -22,8 +26,9 @@ SHOTS = os.path.join(os.path.dirname(__file__), 'shots', 'w2')
 ERRORS = []
 STEP = 0
 PHASE = ['init']
-SLUGS = ['fin', 'log']
+SLUGS = ['fin', 'cul', 'med', 'ind', 'geo', 'met', 'log']
 PAGES = ['home', 'trade', 'merchant', 'demand', 'about']
+FIN_SPACE_ID = 1001
 
 
 def shot(page, name):
@@ -32,21 +37,16 @@ def shot(page, name):
     page.screenshot(path=os.path.join(SHOTS, f'{STEP:02d}_{name}.png'), full_page=True)
 
 
-def dismiss_relogin(page):
-    """公共 store 匿名调用 /trustspace/space/effective 触发「登录状态已过期」弹窗（已报架构师），不影响门户渲染，关闭即可"""
-    box = page.locator('.el-message-box')
-    if box.count():
-        btn = box.locator('button', has_text='取消')
-        if btn.count():
-            btn.click()
-            page.wait_for_timeout(300)
-
-
 def goto(page, base, path, selector='.space-portal__main'):
     page.goto(base + path)
     page.wait_for_selector(selector, timeout=20000)
     page.wait_for_timeout(1200)
-    dismiss_relogin(page)
+    # 不再兜底关闭弹窗：门户任何页面出现 el-message-box（如「登录状态已过期」）即判失败
+    assert page.locator('.el-message-box').count() == 0, f'{path} 出现 el-message-box 弹窗'
+
+
+def no_hscroll(page):
+    return page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
 
 
 def login_ui(page, base, api, redis_pwd, user, pwd):
@@ -69,6 +69,20 @@ def login_ui(page, base, api, redis_pwd, user, pwd):
     page.wait_for_timeout(800)
 
 
+def attach_listeners(page):
+    page.on('console', lambda m: ERRORS.append(f'[{PHASE[0]}][console.{m.type}] {m.text}') if m.type == 'error' else None)
+    page.on('pageerror', lambda e: ERRORS.append(f'[{PHASE[0]}][pageerror] {e}'[:600]))
+    page.on('response', lambda r: ERRORS.append(f'[{PHASE[0]}][http {r.status}] {r.url}') if r.status >= 400 and '/dev-api/' in r.url else None)
+
+
+def portal_config_body(d):
+    """由 GET /trustspace/space/portal/{id} 的返回拼 P04 PUT 请求体（只改 columnsJson，其它原样回写）"""
+    body = {k: d.get(k) for k in ('portalTitle', 'logoOssId', 'themeColor', 'slogan', 'intro', 'recommendPartnerIds')}
+    body['banners'] = [{'ossId': b.get('ossId'), 'title': b.get('title'), 'linkUrl': b.get('linkUrl')} for b in (d.get('banners') or [])]
+    body['columnsJson'] = d.get('columnsJson')
+    return body
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default='http://localhost:5177')
@@ -82,27 +96,38 @@ def main():
         browser = p.chromium.launch()
         ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, locale='zh-CN')
         page = ctx.new_page()
-        page.on('console', lambda m: ERRORS.append(f'[{PHASE[0]}][console.{m.type}] {m.text}') if m.type == 'error' else None)
-        page.on('pageerror', lambda e: ERRORS.append(f'[{PHASE[0]}][pageerror] {e}'[:600]))
-        page.on('response', lambda r: ERRORS.append(f'[{PHASE[0]}][http {r.status}] {r.url}') if r.status >= 400 and '/dev-api/' in r.url else None)
+        attach_listeners(page)
 
-        print('== 1. 匿名遍历 fin / log 五个栏目')
-        colors = set()
+        print('== 1. 匿名走查 7 个空间 home + trade（各一张截图）')
+        colors = {}
         for slug in SLUGS:
-            for col in PAGES:
+            for col in ('home', 'trade'):
+                PHASE[0] = f'{slug}-{col}'
+                goto(page, a.base, f'/space/{slug}/{col}')
+                assert page.locator('.sp-error').count() == 0, f'{slug}/{col} 渲染为错误页'
+                assert page.locator('.sp-header__nav-item').count() >= 5, f'{slug}/{col} 头部栏目缺失'
+                assert no_hscroll(page), f'{slug}/{col} 桌面端出现横向滚动'
+                shot(page, f'{slug}_{col}')
+            colors[slug] = page.evaluate("getComputedStyle(document.querySelector('.space-portal')).getPropertyValue('--sp-primary').trim()")
+            print(f'   {slug}: home / trade 渲染正常，主色 {colors[slug]}')
+        assert len(set(colors.values())) == len(SLUGS), f'7 个空间主色应互不相同：{colors}'
+
+        print('== 1b. fin / log 其余栏目 + 停用空间')
+        for slug in ('fin', 'log'):
+            for col in PAGES[2:]:
                 PHASE[0] = f'{slug}-{col}'
                 goto(page, a.base, f'/space/{slug}/{col}')
                 assert page.locator('.sp-error').count() == 0, f'{slug}/{col} 渲染为错误页'
                 shot(page, f'{slug}_{col}')
-            color = page.evaluate("getComputedStyle(document.querySelector('.space-portal')).getPropertyValue('--sp-primary').trim()")
-            colors.add(color)
-            print(f'   {slug}: 5 页渲染正常，主色 {color}')
-        assert len(colors) == 2, '两个空间主色应不同'
+        # 匿名 join 页应是登录引导而非表单
+        PHASE[0] = 'join-anon'
+        goto(page, a.base, '/space/fin/join')
+        assert page.locator('.gate').count() == 1 and page.locator('.wizard').count() == 0, '匿名 join 应显示登录引导'
         PHASE[0] = 'disabled'
         goto(page, a.base, '/space/chem/home')
         assert page.locator('.sp-error').count() == 1, '停用空间应显示友好 404'
         shot(page, 'chem_disabled_404')
-        print('   停用空间 chem → 友好 404')
+        print('   fin / log merchant / demand / about 正常；匿名 join 为登录引导；停用空间 chem → 友好 404')
 
         print('== 2. fin 交易大厅筛选 → 产品详情')
         PHASE[0] = 'trade-filter'
@@ -117,8 +142,16 @@ def main():
         assert 'objType=PRODUCT' in page.url and 'priceType=FIXED' in page.url, '筛选条件应同步到 URL'
         assert page.locator('.tcard__price.is-neg').count() == 0, '固定价筛选不应出现面议'
         shot(page, 'fin_trade_filtered')
-        print(f'   筛选 {total_all} → {total_f}，URL 已同步')
+        # 关键词无结果 → 空态 + 分页隐藏
+        page.locator('.list__search input').first.fill(f'不存在的关键词{stamp}')
+        page.keyboard.press('Enter')
+        page.wait_for_timeout(1200)
+        assert int(page.locator('.list__total b').inner_text()) == 0, '无结果关键词 total 应为 0'
+        assert page.locator('.el-pagination').count() == 0, 'total=0 时分页应隐藏'
+        shot(page, 'fin_trade_empty')
+        print(f'   筛选 {total_all} → {total_f}，URL 已同步；无结果时分页隐藏')
         PHASE[0] = 'product'
+        goto(page, a.base, '/space/fin/trade')
         page.locator('.tcard').first.click()
         page.wait_for_selector('.sp-detail__title', timeout=15000)
         page.wait_for_timeout(1000)
@@ -150,7 +183,47 @@ def main():
         shot(page, 'fin_demand_responded')
         print(f'   匿名响应成功，浏览/响应 {before} → {after}')
 
-        print('== 4. ts_seller 登录 → 入驻申请')
+        print('== 4. Header 栏目开关（P04 columnsJson → 匿名头部）')
+        PHASE[0] = 'header-toggle'
+        admin = Client(a.api, a.redis_pwd)
+        admin.login('ts_admin', 'admin123')
+        cfg = admin.get(f'/trustspace/space/portal/{FIN_SPACE_ID}')['data']
+        orig_cols = cfg['columnsJson']
+        body = portal_config_body(cfg)
+        nav_before = page.locator('.sp-header__nav-item')
+        goto(page, a.base, '/space/fin/home')
+        n0 = page.locator('.sp-header__nav-item').count()
+        assert page.locator('.sp-header__nav-item', has_text='需求大厅').count() == 1
+        try:
+            body['columnsJson'] = json.dumps([c for c in json.loads(orig_cols) if c['code'] != 'demand'], ensure_ascii=False)
+            r = admin.put(f'/trustspace/space/portal/{FIN_SPACE_ID}', body)
+            assert r.get('code') == 200, f'P04 PUT 失败：{r}'
+            goto(page, a.base, '/space/fin/home')
+            n1 = page.locator('.sp-header__nav-item').count()
+            assert n1 == n0 - 1 and page.locator('.sp-header__nav-item', has_text='需求大厅').count() == 0, f'关闭栏目后头部应少一项：{n0} → {n1}'
+            shot(page, 'fin_header_without_demand')
+        finally:
+            body['columnsJson'] = orig_cols
+            r = admin.put(f'/trustspace/space/portal/{FIN_SPACE_ID}', body)
+            assert r.get('code') == 200, f'还原 columnsJson 失败：{r}'
+        goto(page, a.base, '/space/fin/home')
+        assert page.locator('.sp-header__nav-item').count() == n0, '还原后头部栏目数应恢复'
+        print(f'   关闭「需求大厅」后头部 {n0} → {n1}，已还原')
+
+        print('== 5. 移动端视口 375×812（无横向滚动）')
+        mctx = browser.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='zh-CN')
+        mpage = mctx.new_page()
+        attach_listeners(mpage)
+        for col in ('home', 'trade', 'merchant', 'demand', 'join'):
+            PHASE[0] = f'mobile-{col}'
+            goto(mpage, a.base, f'/space/fin/{col}')
+            assert no_hscroll(mpage), f'移动端 fin/{col} 出现横向滚动'
+            assert mpage.locator('.sp-header__nav-item').count() >= 5, '移动端头部栏目应保留（横向滚动）'
+            shot(mpage, f'mobile_fin_{col}')
+        mctx.close()
+        print('   home / trade / merchant / demand / join 均无横向滚动')
+
+        print('== 6. ts_seller 登录 → 入驻申请')
         PHASE[0] = 'login-seller'
         login_ui(page, a.base, a.api, a.redis_pwd, 'ts_seller', 'admin123')
         PHASE[0] = 'join'
@@ -170,13 +243,14 @@ def main():
         page.locator('.wizard__ops button', has_text='下一步').click()
         page.wait_for_timeout(600)
         assert page.locator('.el-step__title.is-process').inner_text().strip() == '资质上传', '应进入第 2 步'
+        assert page.locator('.upload-tip').count() == 1, '第 2 步应显示上传失败排查提示'
         shot(page, 'join_step2_upload')
         # 营业执照必传校验：不上传直接下一步应被拦截
         page.locator('.wizard__ops button', has_text='下一步').click()
         page.wait_for_timeout(500)
         assert page.locator('.el-form-item__error', has_text='请上传营业执照').count() == 1, '缺营业执照应提示'
-        print('   第 1 步校验通过，第 2 步营业执照必传校验生效')
-        # 门户角色（ts_seller）暂无 system:oss:upload 权限（已报架构师），营业执照以种子 OSS 经接口提交，页面核对记录
+        print('   第 1 步校验通过，第 2 步营业执照必传校验生效，上传提示可见')
+        # 沙盒无 MinIO，不做真实上传：营业执照以种子 OSS 5003 经接口提交，页面核对「我的申请」记录与进度
         api = Client(a.api, a.redis_pwd)
         api.login('ts_seller', 'admin123')
         r = api.post('/trustspace/portal/join/submit', {
@@ -186,10 +260,47 @@ def main():
         assert r.get('code') == 200, f'入驻提交失败：{r}'
         PHASE[0] = 'join-mine'
         goto(page, a.base, '/space/fin/join')
+        page.locator('[data-testid=join-tab-mine]').click()
+        page.wait_for_timeout(1000)
+        assert page.locator('[data-testid=join-mine]').is_visible(), '点击「我的申请」页签应显示记录区'
+        prog = page.locator('[data-testid=join-progress]')
+        assert prog.count() == 1 and f'E2E 入驻企业 {stamp}' in prog.inner_text() and '审核中' in prog.inner_text(), '进度卡应展示最新申请且为审核中'
+        assert prog.locator('.el-step__title.is-process', has_text='运营审核').count() == 1, '进度应停在「运营审核」'
         row = page.locator('.mine .el-table__row', has_text=f'E2E 入驻企业 {stamp}')
         assert row.count() == 1 and '审核中' in row.inner_text(), '「我的入驻申请」应出现新记录且为审核中'
-        shot(page, 'join_mine_pending')
-        print('   入驻申请已提交并在「我的入驻申请」可见：', row.locator('td').first.inner_text())
+        shot(page, 'join_mine_progress')
+        # ?tab=mine 直达
+        goto(page, a.base, '/space/fin/join?tab=mine')
+        assert page.locator('[data-testid=join-progress]').is_visible(), '?tab=mine 应直达「我的申请」'
+        print('   入驻申请已提交，「我的申请」显示记录与进度：', row.locator('td').first.inner_text())
+
+        print('== 7. ts_admin 预览模式 ?preview=1')
+        PHASE[0] = 'login-admin'
+        page.goto(a.base + '/login')  # 切换账号：清 token 后重新登录
+        page.evaluate("localStorage.clear(); document.cookie.split(';').forEach(c => document.cookie = c.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date(0).toUTCString() + ';path=/'))")
+        login_ui(page, a.base, a.api, a.redis_pwd, 'ts_admin', 'admin123')
+        PHASE[0] = 'preview'
+        preview_reqs = []
+        page.on('request', lambda rq: preview_reqs.append(rq.url) if '/trustspace/portal/fin/config' in rq.url and 'preview=true' in rq.url else None)
+        goto(page, a.base, '/space/fin/home?preview=1')
+        assert page.locator('[data-testid=portal-preview-bar]').is_visible(), '预览模式应显示预览条'
+        assert preview_reqs, 'preview=1 应以 preview=true 请求门户配置'
+        assert page.locator('.sp-error').count() == 0
+        shot(page, 'fin_home_preview')
+        # 预览条「退出预览」→ 普通模式
+        page.locator('.sp-preview-bar__exit').click()
+        page.wait_for_selector('.space-portal__main', timeout=20000)
+        page.wait_for_timeout(1200)
+        assert 'preview' not in page.url and page.locator('[data-testid=portal-preview-bar]').count() == 0, '退出预览后应回到普通模式'
+        # 匿名带 preview=1 不应出现预览条
+        actx = browser.new_context(viewport={'width': 1440, 'height': 900}, locale='zh-CN')
+        apage = actx.new_page()
+        attach_listeners(apage)
+        PHASE[0] = 'preview-anon'
+        goto(apage, a.base, '/space/fin/home?preview=1')
+        assert apage.locator('[data-testid=portal-preview-bar]').count() == 0, '匿名 preview=1 不应显示预览条'
+        actx.close()
+        print(f'   预览条可见，config 请求 {len(preview_reqs)} 次带 preview=true；退出预览正常；匿名忽略 preview')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')

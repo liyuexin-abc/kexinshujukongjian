@@ -210,5 +210,70 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
       color: var(--sp-primary);
     }
   }
+
+  /* 移动端 ≤768px：品牌缩短、栏目导航横向滚动（不换行、不溢出页面）、隐藏次要链接 —— 仅样式调整（W2） */
+  @media (max-width: 768px) {
+    &__inner {
+      padding: 6px 12px 0;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    &__brand {
+      gap: 6px;
+      min-width: 0;
+    }
+
+    &__logo {
+      width: 28px;
+      height: 28px;
+      font-size: 14px;
+    }
+
+    &__title {
+      font-size: 15px;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &__sub {
+      display: none;
+    }
+
+    &__nav {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin-left: 0;
+      gap: 18px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    &__nav-item {
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    &__right {
+      gap: 8px;
+    }
+
+    &__btn.el-button {
+      padding: 0 12px;
+      height: 30px;
+      font-size: 13px;
+    }
+
+    &__link {
+      display: none;
+    }
+  }
 }
 </style>

@@ -3,11 +3,15 @@
   功能：      子空间门户 · 入驻申请：4 步（基本信息 → 资质上传 → 身份选择 → 确认提交）+ 我的申请记录
   说明：      登录态接口 POST /trustspace/portal/join/submit（写 ts_partner_apply PENDING，W3 审核队列可见）；
               未登录展示引导并跳 /login?redirect=；营业执照必传（FileUpload → ossId 列表）；校验与 TsPortalJoinBo 一致。
-  当前版本：   2.0
+              提交成功后切换到「我的申请」页签并展示审批进度（GET /join/mine 的 auditStatus + logs）；
+              ?preview=1 预览模式由 usePortal 统一处理（读未发布配置）并显示 PortalPreviewBar。
+  当前版本：   3.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2） 预览模式提示条；成功后跳「我的申请」+ 进度；上传失败可读提示；移动端 ≤768px 适配
 -->
 <template>
   <div class="sp-join">
+    <portal-preview-bar :preview="preview" />
     <div class="sp-join__banner">
       <div class="sp-join__banner-inner">
         <h1>入驻申请</h1>
@@ -25,7 +29,12 @@
       </div>
 
       <template v-else>
-        <div class="wizard">
+        <div class="tabs">
+          <span :class="{ 'is-active': tab === 'apply' }" @click="tab = 'apply'">填写申请</span>
+          <span :class="{ 'is-active': tab === 'mine' }" data-testid="join-tab-mine" @click="switchMine">我的申请<i v-if="mine.length">{{ mine.length }}</i></span>
+        </div>
+
+        <div v-show="tab === 'apply'" class="wizard">
           <el-steps :active="step" finish-status="success" align-center class="wizard__steps">
             <el-step v-for="s in STEPS" :key="s" :title="s" />
           </el-steps>
@@ -51,11 +60,13 @@
             <div v-show="step === 1">
               <el-form-item label="营业执照" prop="licenseOssIds" required>
                 <file-upload v-model="license" :limit="2" :file-size="20" :file-type="['pdf', 'png', 'jpg', 'jpeg']" />
+                <div class="form-hint">必传：营业执照扫描件（pdf / png / jpg，≤20MB）。上传成功后此处会显示文件名</div>
               </el-form-item>
               <el-form-item label="资质证书" prop="certOssIds">
                 <file-upload v-model="cert" :limit="5" :file-size="20" :file-type="['pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx']" />
                 <div class="form-hint">可选：数据安全 / 等保 / 行业资质等证明文件</div>
               </el-form-item>
+              <el-alert v-if="uploadTip" type="info" :closable="true" show-icon class="upload-tip" :title="uploadTip" @close="uploadTip = ''" />
             </div>
             <!-- 第 3 步 身份选择 -->
             <div v-show="step === 2">
@@ -101,9 +112,27 @@
           </div>
         </div>
 
-        <div v-if="mine.length" class="mine">
+        <div v-show="tab === 'mine'" ref="mineRef" class="mine" data-testid="join-mine">
           <div class="mine__title">我的入驻申请</div>
-          <el-table :data="mine" size="small" stripe>
+          <!-- 最新一条申请的审批进度 -->
+          <div v-if="latest" class="progress" data-testid="join-progress">
+            <div class="progress__head">
+              <span class="progress__no">{{ latest.applyNo }}</span>
+              <span class="progress__name">{{ latest.subjectName }}</span>
+              <span :class="pillClass(latest.auditStatus)">{{ label(AUDIT_STATUS_LABEL, latest.auditStatus) }}</span>
+            </div>
+            <el-steps :active="progressActive" :process-status="progressStatus" :finish-status="progressStatus === 'error' ? 'error' : 'success'" align-center class="progress__steps">
+              <el-step title="提交申请" :description="fmtTime(latest.applyTime)" />
+              <el-step title="运营审核" :description="latest.auditStatus === 'PENDING' ? '待运营人员审核' : fmtTime(latest.auditTime)" />
+              <el-step :title="latest.auditStatus === 'REJECTED' ? '已驳回' : '入驻完成'" :description="latest.auditStatus === 'REJECTED' ? latest.rejectReason || '' : latest.auditStatus === 'APPROVED' ? '已成为空间伙伴' : ''" />
+            </el-steps>
+            <el-timeline v-if="latest.logs?.length" class="progress__logs">
+              <el-timeline-item v-for="l in latest.logs" :key="String(l.logId)" :timestamp="fmtTime(l.operateTime)" placement="top">
+                <b>{{ l.nodeName }} · {{ l.action }}</b><span v-if="l.operatorName"> · {{ l.operatorName }}</span><span v-if="l.opinion"> · {{ l.opinion }}</span>
+              </el-timeline-item>
+            </el-timeline>
+          </div>
+          <el-table v-if="mine.length" :data="mine" size="small" stripe>
             <el-table-column prop="applyNo" label="申请编号" width="180" />
             <el-table-column prop="subjectName" label="主体名称" min-width="180" />
             <el-table-column label="身份" width="100"><template #default="{ row }">{{ label(PARTNER_ROLE_LABEL, row.applyRole) }}</template></el-table-column>
@@ -111,6 +140,7 @@
             <el-table-column label="提交时间" width="160"><template #default="{ row }">{{ fmtTime(row.applyTime) }}</template></el-table-column>
             <el-table-column prop="rejectReason" label="审核意见" min-width="160" show-overflow-tooltip />
           </el-table>
+          <div v-else class="mine__empty">暂无入驻申请记录，<a @click="tab = 'apply'">去填写申请</a></div>
         </div>
       </template>
     </div>
@@ -127,6 +157,7 @@ import { fmtTime } from '@/utils/trustspace/format';
 import { listMyPortalJoin, submitPortalJoin } from '@/api/trustspace/portal';
 import type { PortalJoinBo, PortalJoinVo } from '@/api/trustspace/portal/types';
 import { usePortal } from '../components/usePortal';
+import PortalPreviewBar from '../components/PortalPreviewBar.vue';
 import { AUDIT_STATUS_LABEL, PARTNER_ROLE_LABEL, PARTNER_ROLE_OPTIONS, SUBJECT_TYPE_LABEL, SUBJECT_TYPE_OPTIONS, label } from '../components/portalLabels';
 
 const STEPS = ['基本信息', '资质上传', '身份选择', '确认提交'];
@@ -137,9 +168,14 @@ const STEP_FIELDS: (keyof PortalJoinBo)[][] = [
   ['applyRole', 'industryCodes', 'capabilityDesc', 'joinDesc']
 ];
 
-const { slug, space, industry, route, router } = usePortal();
+const { slug, space, industry, route, router, preview } = usePortal();
 const loggedIn = computed(() => !!getToken());
 const step = ref(0);
+/** 页签：apply 填写申请 / mine 我的申请（?tab=mine 可直达） */
+const tab = ref<'apply' | 'mine'>(String(route.query.tab || '') === 'mine' ? 'mine' : 'apply');
+const mineRef = ref<HTMLElement>();
+/** 上传失败的可读提示（FileUpload 内部只弹 toast，这里补常驻说明） */
+const uploadTip = ref('');
 const agree = ref(false);
 const submitting = ref(false);
 const formRef = ref<FormInstance>();
@@ -153,6 +189,11 @@ const cert = ref('');
 const toIds = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 watch(license, (v) => (form.licenseOssIds = toIds(v)));
 watch(cert, (v) => (form.certOssIds = toIds(v)));
+/** 进入第 2 步时展示上传注意事项（FileUpload 失败仅弹一次 toast「上传文件失败」，此处给出常驻可读说明） */
+watch(step, (s) => {
+  if (s === 1 && !form.licenseOssIds.length) uploadTip.value = '上传失败排查：① 文件格式需为 pdf / png / jpg，单文件 ≤20MB；② 登录态过期请重新登录；③ 持续提示「上传文件失败」请联系空间运营人员（对象存储未就绪）';
+  else uploadTip.value = '';
+});
 
 const rules: FormRules<PortalJoinBo> = {
   subjectName: [{ required: true, message: '请输入主体名称', trigger: 'blur' }, { max: 100, message: '最长 100 字', trigger: 'blur' }],
@@ -180,6 +221,21 @@ const loadMine = async () => {
     mine.value = [];
   }
 };
+/** 最新一条申请（按 applyTime 倒序） */
+const latest = computed<PortalJoinVo | undefined>(() => [...mine.value].sort((a, b) => String(b.applyTime || '').localeCompare(String(a.applyTime || '')))[0]);
+const progressActive = computed(() => {
+  const s = latest.value?.auditStatus;
+  if (s === 'APPROVED') return 3;
+  if (s === 'REJECTED') return 2;
+  return 1;
+});
+const progressStatus = computed<'process' | 'error' | 'success'>(() => (latest.value?.auditStatus === 'REJECTED' ? 'error' : latest.value?.auditStatus === 'APPROVED' ? 'success' : 'process'));
+const switchMine = async () => {
+  tab.value = 'mine';
+  await loadMine();
+  await nextTick();
+  mineRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 const submit = async () => {
   await formRef.value?.validate();
   submitting.value = true;
@@ -192,7 +248,9 @@ const submit = async () => {
     cert.value = '';
     formRef.value?.resetFields();
     form.industryCodes = industry.value ? [industry.value.code] : [];
-    await loadMine();
+    uploadTip.value = '';
+    router.replace({ path: route.path, query: { ...route.query, tab: 'mine' } });
+    await switchMine();
   } finally {
     submitting.value = false;
   }
@@ -212,6 +270,13 @@ watch(slug, () => { form.slug = slug.value; if (loggedIn.value) loadMine(); }, {
   &__desc { font-size: 14px; color: #8c8c8c; max-width: 520px; margin: 0 auto 24px; line-height: 1.8; }
   &__btn.el-button { background: var(--sp-primary); border-color: var(--sp-primary); padding: 0 36px; }
   &__steps { display: flex; justify-content: center; gap: 28px; margin-top: 32px; font-size: 13px; color: #606266; b { display: inline-flex; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; align-items: center; justify-content: center; background: var(--sp-primary); color: #fff; font-size: 12px; } } }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px;
+  span { padding: 8px 18px; border-radius: 20px; background: #fff; border: 1px solid #eef0f4; font-size: 14px; color: #606266; cursor: pointer; transition: all 0.15s;
+    &:hover { color: var(--sp-primary); border-color: var(--sp-primary-light); }
+    &.is-active { background: var(--sp-primary); border-color: var(--sp-primary); color: #fff; }
+    i { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 10px; font-size: 11px; background: var(--sp-primary-lighter); color: var(--sp-primary-darker); }
+    &.is-active i { background: rgba(255, 255, 255, 0.25); color: #fff; } } }
+.upload-tip { margin: 0 0 0 120px; width: auto; }
 .wizard { padding: 28px 32px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4;
   &__steps { margin-bottom: 32px; }
   &__form { min-height: 320px; }
@@ -221,5 +286,21 @@ watch(slug, () => { form.slug = slug.value; if (loggedIn.value) loadMine(); }, {
 .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
 .role { padding: 16px; border: 2px solid #eef0f4; border-radius: 10px; cursor: pointer; transition: all 0.15s; &:hover { border-color: var(--sp-primary-light); } &.is-active { border-color: var(--sp-primary); background: var(--sp-primary-lighter); }
   &__name { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 4px; } &__desc { font-size: 12px; color: #8c8c8c; line-height: 1.6; } }
-.mine { margin-top: 20px; padding: 20px 24px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4; &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 12px; } }
+.mine { padding: 20px 24px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4; &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 12px; }
+  &__empty { padding: 32px 0; text-align: center; font-size: 13px; color: #8c8c8c; a { color: var(--sp-primary); cursor: pointer; } } }
+.progress { margin-bottom: 20px; padding: 16px 20px; border-radius: 10px; background: var(--sp-primary-lighter); border: 1px solid var(--sp-primary-light);
+  &__head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; }
+  &__no { font-family: Menlo, Consolas, monospace; color: var(--sp-primary-darker); }
+  &__name { font-weight: 600; color: #1f2d3d; }
+  &__steps { padding: 4px 0 8px; :deep(.el-step__title.is-process), :deep(.el-step__title.is-success), :deep(.el-step__head.is-process), :deep(.el-step__head.is-success) { color: var(--sp-primary); border-color: var(--sp-primary); } :deep(.el-step__line) { background: var(--sp-primary-light); } }
+  &__logs { margin-top: 12px; padding-left: 4px; font-size: 13px; color: #606266; :deep(.el-timeline-item__node) { background: var(--sp-primary); } } }
+@media (max-width: 768px) {
+  .sp-join { &__banner-inner { padding: 24px 16px; h1 { font-size: 22px; } } &__body { padding: 0 12px; margin: 16px auto 32px; } }
+  .gate { padding: 36px 16px; &__steps { flex-wrap: wrap; gap: 12px 16px; } }
+  .wizard { padding: 16px 12px; &__steps { margin-bottom: 20px; :deep(.el-step__title) { font-size: 12px; } } &__form { :deep(.el-form-item__label) { width: 96px !important; } :deep(.el-form-item__content) { margin-left: 96px !important; } } }
+  .upload-tip { margin-left: 0; }
+  .roles { grid-template-columns: 1fr; }
+  .mine { padding: 16px 12px; }
+  .progress { padding: 12px; &__head { flex-wrap: wrap; gap: 6px 10px; } }
+}
 </style>

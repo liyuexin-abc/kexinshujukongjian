@@ -4,6 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/merchant[/{id}]（匿名，联系方式后端已脱敏）；?id= 直接打开抽屉（首页推荐 / 产品详情跳入）。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页、抽屉全宽
 -->
 <template>
   <div class="sp-merchant">
@@ -41,12 +42,12 @@
         </div>
         <div v-else-if="!loading" class="empty-tip">没有符合条件的数商</div>
       </div>
-      <div v-if="total > pageSize" class="page">
+      <div v-if="total > 0 && total > pageSize" class="page">
         <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="prev, pager, next" background @current-change="fetch" />
       </div>
     </div>
 
-    <el-drawer v-model="drawer" size="640px" :with-header="false" destroy-on-close @closed="onDrawerClosed">
+    <el-drawer v-model="drawer" :size="drawerSize" :with-header="false" destroy-on-close @closed="onDrawerClosed">
       <div v-loading="detailLoading" class="pd">
         <template v-if="detail">
           <div class="pd__head">
@@ -132,6 +133,7 @@ const set = <K extends keyof Q>(k: K, v: Q[K]) => { query[k] = v; search(); };
 
 // ---- 详情抽屉
 const drawer = ref(false);
+const drawerSize = computed(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? '100%' : '640px'));
 const detailLoading = ref(false);
 const detail = ref<PortalPartnerVo>();
 const detailError = ref('');
@@ -198,4 +200,13 @@ watch(slug, () => { pageNum.value = 1; fetch(); if (route.query.id) openDetail(S
   &__hint { font-size: 12px; color: #bfbfbf; }
 }
 @media (max-width: 1024px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) {
+  .sp-merchant__banner-inner { padding: 24px 16px; h1 { font-size: 22px; } }
+  .sp-merchant__body { padding: 0 16px; margin-top: 16px; }
+  .pd__products { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .bar { padding: 6px 12px; &__label { width: 100%; padding-top: 4px; } &__search { flex-wrap: wrap; .el-input { width: 100%; } } &__total { margin-left: 0; } }
+  .grid { grid-template-columns: 1fr; }
+}
 </style>
