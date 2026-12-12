@@ -15,6 +15,7 @@ import type {
   TsPartnerAuditBo,
   TsPartnerBo,
   TsPartnerContactVo,
+  TsPartnerContributionVo,
   TsPartnerCoopLogBo,
   TsPartnerCoopLogVo,
   TsPartnerLevelBo,
@@ -77,6 +78,9 @@ export const changePartnerStatus = (partnerId: number | string, data: TsPartnerS
 
 export const listPartnerCoop = (partnerId: number | string, logType?: string): AxiosPromise<TsPartnerCoopLogVo[]> =>
   request({ url: `${BASE}/${partnerId}/coop`, method: 'get', params: { logType } });
+
+export const getPartnerContribution = (partnerId: number | string): AxiosPromise<TsPartnerContributionVo> =>
+  request({ url: `${BASE}/${partnerId}/contribution`, method: 'get' });
 
 export const addPartnerCoop = (partnerId: number | string, data: TsPartnerCoopLogBo): AxiosPromise<number> =>
   request({ url: `${BASE}/${partnerId}/coop`, method: 'post', data });
