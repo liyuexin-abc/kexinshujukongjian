@@ -74,6 +74,7 @@ public class TsKnowledgeController extends BaseController {
         return R.ok(service.add(bo));
     }
 
+    /** 编辑知识（草稿 / 已发布均可改；saveAsDraft=true 回到草稿；附件整体替换） */
     @SaCheckPermission("ts:knowledge:edit")
     @Log(title = "知识体系", businessType = BusinessType.UPDATE)
     @RepeatSubmit
@@ -101,6 +102,7 @@ public class TsKnowledgeController extends BaseController {
         return R.ok();
     }
 
+    /** 删除知识（逻辑删除；同时清理附件） */
     @SaCheckPermission("ts:knowledge:remove")
     @Log(title = "知识体系", businessType = BusinessType.DELETE)
     @DeleteMapping("/{knowledgeId}")
