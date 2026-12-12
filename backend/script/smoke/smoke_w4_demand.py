@@ -8,6 +8,7 @@
     1. 需求库列表 / 统计 / 详情 / 数据权限（ts_manager1 一部 vs ts_manager3 二部）
     2. 录入（STAFF）→ 待认领 → 部门待办 → 一部认领 → 二部不可认领 / 已认领他人不可再认领
     3. 跟进（计数 + 最近跟进时间）→ 匹配（分数 + 理由 + ts_match_log）→ 转线索（ts_clue + clue_id 回填 + 重复拦截）
+    9b. 知识门户匿名只读 /knowledge/public/**；10. 跨包集成：W1 驳回→重新发布→审核通过→门户可见→下架 / W5 线索列表 / W3 方案引用→refSolutions
     4. 发布到需求超市（ts_demand_shelf PENDING/AUDITING + ts_admin 待办）→ 重复发布拦截 → 撤回
     5. 释放（原因必填）/ 关闭（原因必填、关闭后不可编辑）/ 草稿删除 / 负向校验（行业非法、预算倒挂、手机号格式）
     6. P03 需求超市 tab 过滤 / P06 能力库检索 + 联系留痕 / P07 知识树 + 发布 + 置顶 ≤3 + 阅读量
@@ -43,6 +44,9 @@ def cleanup():
     ids = ','.join(str(i) for i in CREATED['demand'] if i) or '0'
     psql(f"delete from ts_clue where demand_id in ({ids}) or clue_name like '冒烟W4%'")
     psql(f"delete from ts_match_log where demand_id in ({ids})")
+    psql(f"delete from ts_solution_ref where demand_id in ({ids})")
+    psql(f"delete from ts_visit_log where obj_type='DEMAND' and obj_id in ({ids})")
+    psql(f"delete from ts_portal_consult where obj_type='DEMAND' and obj_id in ({ids})")
     psql(f"delete from ts_demand_claim where demand_id in ({ids})")
     psql(f"delete from ts_demand_follow where demand_id in ({ids})")
     psql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id in (select shelf_id from ts_demand_shelf where demand_id in ({ids}))")
@@ -304,17 +308,20 @@ def main():
     ok('知识树固定 9 栏目', tree.get('code') == 200 and len(tree['data']) == 9 and tree['data'][7]['columnCode'] == 'POLICY', str(tree)[:200])
     top_now = int(psql("select count(*) from ts_knowledge where del_flag='0' and top_flag='1'"))
     ok('树置顶计数与库一致', sum(n['topCount'] for n in tree['data']) == top_now)
-    kb = {'columnCode': 'POLICY', 'title': f'冒烟W4政策解读{sfx}', 'summary': '冒烟摘要', 'content': '<h2>要点</h2><p>正文内容<script>alert(1)</script><a href="#" onclick="x()">链接</a></p>',
+    rich = ('<h2>要点</h2><p>正文内容<script>alert(1)</script><a href="#" onclick="x()">链接</a></p>'
+            '<img src="https://example.com/a.png" alt="图" /><table><tr><td>单元格</td></tr></table>'
+            '<p><a href="javascript:alert(2)">坏链</a><iframe src="https://x"></iframe></p>')
+    kb = {'columnCode': 'POLICY', 'title': f'冒烟W4政策解读{sfx}', 'summary': '冒烟摘要', 'content': rich,
           'source': '冒烟来源', 'effectiveDate': '2026-12-01', 'tags': '政策,解读'}
     r = m1.post('/trustspace/knowledge/add', kb)
     ok('发布知识', r.get('code') == 200 and r.get('data'), str(r)[:200])
     kid = r.get('data')
     CREATED['knowledge'].append(kid)
     d = m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']
-    ok('富文本已过滤 script / onclick', '<script' not in d['content'] and 'onclick' not in d['content'], d['content'][:120])
-    # RuoYi 全局 xss 过滤器会剥掉请求体全部 HTML（application.yml xss.excludeUrls 需加 /trustspace/knowledge，见【需架构师】）；这里仅提示不判失败
-    if '<h2>' not in d['content']:
-        print('  [WARN] 富文本标签被全局 XSS 过滤器剥离（需架构师在 xss.excludeUrls 放行 /trustspace/knowledge）')
+    c = d['content']
+    ok('后端 sanitize 剥离 <script> / on*= / javascript: / <iframe>', '<script' not in c and 'onclick' not in c and 'javascript:' not in c and '<iframe' not in c, c[:200])
+    # application.yml xss.excludeUrls 已放行 /trustspace/knowledge/*（架构师 R3 处理）：常规富文本标签必须保留
+    ok('富文本 <h2>/<img>/<table> 保留（XSS excludeUrls 生效）', '<h2>' in c and '<img' in c and '<table>' in c, c[:200])
     ok('默认直接 PUBLISHED / columnName 回填', d['publishStatus'] == 'PUBLISHED' and d['columnName'] == '政策法规')
     rc0 = d['readCount']
     m2.get(f'/trustspace/knowledge/{kid}')
@@ -327,6 +334,30 @@ def main():
     CREATED['knowledge'].append(kid2)
     r = m3.get(f'/trustspace/knowledge/{kid2}')
     ok('他人草稿不可见', r.get('code') != 200, str(r)[:200])
+
+    print('== 9b. 知识门户匿名只读 /trustspace/knowledge/public/**（契约冻结，W2 接入）')
+    anon = Client(a.base, a.redis_pwd)  # 不登录
+    r = anon.get('/trustspace/knowledge/public/list', spaceId=1001, category='POLICY', limit=5)
+    rows = r.get('data') or []
+    ok('匿名 public/list 200 且 ≤limit', r.get('code') == 200 and 0 < len(rows) <= 5, str(r)[:200])
+    ok('public/list 仅 POLICY、不含正文、字段 id/title/category/publishTime/summary', all(x.get('category') == 'POLICY' and not x.get('content') and x.get('id') and x.get('title') is not None and 'publishTime' in x and 'summary' in x for x in rows), str(rows[:1])[:300])
+    ok('public/list 含刚发布的知识、不含草稿', any(x['id'] == kid for x in (anon.get('/trustspace/knowledge/public/list', category='POLICY', limit=20).get('data') or []))
+       and all(x['id'] != kid2 for x in (anon.get('/trustspace/knowledge/public/list', limit=20).get('data') or [])))
+    r = anon.get('/trustspace/knowledge/public/list', limit=100)
+    ok('public/list limit 上限 20', r.get('code') == 200 and len(r.get('data') or []) <= 20, str(len(r.get('data') or [])))
+    r = anon.get('/trustspace/knowledge/public/list', category='BAD')
+    ok('public/list 栏目非法被拒', r.get('code') != 200, str(r)[:200])
+    rc_pub = int(psql(f"select read_count from ts_knowledge where knowledge_id={kid}"))
+    vl_pub = int(psql(f"select count(*) from ts_visit_log where obj_type='KNOWLEDGE' and obj_id={kid}"))
+    r = anon.get(f'/trustspace/knowledge/public/{kid}', spaceId=1001)
+    ok('匿名 public/{id} 返回正文', r.get('code') == 200 and '<h2>' in (r.get('data') or {}).get('content', ''), str(r)[:200])
+    ok('public/{id} 阅读量 +1 且 ts_visit_log(space 1001) +1', int(psql(f"select read_count from ts_knowledge where knowledge_id={kid}")) == rc_pub + 1
+       and int(psql(f"select count(*) from ts_visit_log where obj_type='KNOWLEDGE' and obj_id={kid} and space_id=1001")) >= 1
+       and int(psql(f"select count(*) from ts_visit_log where obj_type='KNOWLEDGE' and obj_id={kid}")) == vl_pub + 1)
+    r = anon.get(f'/trustspace/knowledge/public/{kid2}')
+    ok('public/{id} 草稿不可见', r.get('code') != 200, str(r)[:200])
+    r = anon.get('/trustspace/knowledge/list', pageNum=1, pageSize=1)
+    ok('匿名访问管理端 /knowledge/list 被拒', r.get('code') != 200, str(r)[:200])
     r = m3.get('/trustspace/knowledge/list', pageNum=1, pageSize=100, columnCode='POLICY')
     ok('列表不含他人草稿且不返回 content', all(x['knowledgeId'] != kid2 and not x.get('content') for x in r.get('rows', [])))
     r = m1.put(f'/trustspace/knowledge/{kid2}/top')
@@ -363,8 +394,10 @@ def main():
     ok('置顶还原', int(psql("select count(*) from ts_knowledge where del_flag='0' and top_flag='1'")) == top_now)
     r = m3.put('/trustspace/knowledge/edit', dict(kb, knowledgeId=kid, title='他人改'))
     ok('非发布人不可编辑', r.get('code') != 200, str(r)[:200])
-    r = m1.put('/trustspace/knowledge/edit', dict(kb, knowledgeId=kid, title=f'冒烟W4政策解读改{sfx}'))
-    ok('发布人编辑', r.get('code') == 200 and m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']['title'].endswith(f'改{sfx}'))
+    r = m1.put('/trustspace/knowledge/edit', dict(kb, knowledgeId=kid, title=f'冒烟W4政策解读改{sfx}', content=rich.replace('要点', '要点改')))
+    d = m1.get(f'/trustspace/knowledge/{kid}', preview='true')['data']
+    ok('发布人编辑', r.get('code') == 200 and d['title'].endswith(f'改{sfx}'))
+    ok('编辑后富文本标签保留且脚本仍被剥离', '<h2>要点改</h2>' in d['content'] and '<table>' in d['content'] and '<script' not in d['content'] and 'onclick' not in d['content'], d['content'][:200])
     r = m1.post('/trustspace/knowledge/add', dict(kb, columnCode='BAD'))
     ok('栏目非法被拒', r.get('code') != 200)
     r = m1.post('/trustspace/knowledge/add', dict(kb, content='<p> </p>'))
@@ -373,6 +406,63 @@ def main():
     ok('非发布人不可删除', r.get('code') != 200)
     r = adm.delete(f'/trustspace/knowledge/{kid2}')
     ok('管理员删除', r.get('code') == 200)
+
+    print('== 10. 跨包集成（W1 上架审核 → 门户 / 驳回 → 重新发布；W5 线索；W3 方案引用）')
+    # ① did 在第 5 节已重新发布（AUDITING / 同一 shelf_id）。先驳回 → P03/P02 显示驳回原因并可重新发布 → 审核通过 → shelf ON → 门户可见
+    r = adm.post('/trustspace/shelf/demand/reject', {'shelfId': shelf_id})
+    ok('W1 驳回不填意见被拒', r.get('code') != 200, str(r)[:200])
+    r = adm.post('/trustspace/shelf/demand/reject', {'shelfId': shelf_id, 'remark': '冒烟驳回：说明不完整'})
+    ok('W1 驳回需求上架', r.get('code') == 200, str(r)[:200])
+    d = m1.get(f'/trustspace/demand/{did}')['data']
+    ok('驳回后 P02 详情 shelfAuditStatus=REJECTED / OFF / 显示驳回原因 / canPublish', d.get('shelfAuditStatus') == 'REJECTED' and d.get('shelfStatus') == 'OFF'
+       and '冒烟驳回' in (d.get('shelfAuditRemark') or '') and d.get('canPublish') is True, str(d)[:300])
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='MINE')
+    row = next((x for x in r.get('rows', []) if x['demandId'] == did), None)
+    ok('P03「我认领的」卡片带驳回原因', row is not None and row.get('shelfAuditStatus') == 'REJECTED' and '冒烟驳回' in (row.get('shelfAuditRemark') or ''), str(row)[:300])
+    anon = Client(a.base, a.redis_pwd)
+    r = anon.get('/trustspace/portal/fin/demand', pageNum=1, pageSize=100)
+    ok('驳回态门户需求大厅不可见', r.get('code') == 200 and all(x.get('demandId') != did for x in r.get('rows', [])), str(r.get('total')))
+    r = m1.post('/trustspace/demand/publish', {'demandId': did, 'shelfDesc': '冒烟重新发布（已补充说明）'})
+    ok('驳回后重新发布复用同一 shelf 记录', r.get('code') == 200 and r.get('data') == shelf_id, str(r)[:200])
+    ok('重新发布后审核字段清空（audit_status=PENDING / remark 空 / AUDITING）',
+       psql(f"select audit_status||'|'||coalesce(audit_remark,'')||'|'||shelf_status||'|'||coalesce(audit_user_id::text,'') from ts_demand_shelf where shelf_id={shelf_id}") == 'PENDING||AUDITING|')
+    r = m1.post('/trustspace/shelf/demand/approve', {'shelfId': shelf_id})
+    ok('客户经理无权审核上架', r.get('code') != 200, str(r)[:200])
+    r = adm.post('/trustspace/shelf/demand/approve', {'shelfId': shelf_id, 'remark': '冒烟通过'})
+    ok('W1 审核通过需求上架', r.get('code') == 200, str(r)[:200])
+    ok('ts_demand_shelf ON + publish_time', psql(f"select shelf_status||'|'||audit_status||'|'||(publish_time is not null) from ts_demand_shelf where shelf_id={shelf_id}") in ('ON|APPROVED|t', 'ON|APPROVED|true'))
+    d = m1.get(f'/trustspace/demand/{did}')['data']
+    ok('P02 详情 shelfStatus=ON 且不可再发布 / 不可撤回', d.get('shelfStatus') == 'ON' and d.get('canPublish') is False and d.get('canWithdrawPublish') is False, str(d)[:300])
+    r = anon.get('/trustspace/portal/fin/demand', pageNum=1, pageSize=100)
+    ok('W2 门户需求大厅（匿名）可见已上架需求', r.get('code') == 200 and any(x.get('demandId') == did for x in r.get('rows', [])), str(r.get('total')))
+    r = anon.get(f'/trustspace/portal/fin/demand/{did}')
+    ok('门户需求详情联系人脱敏', r.get('code') == 200 and '****' in (r['data'].get('contactPhone') or '****'), str(r)[:200])
+    r = adm.put(f'/trustspace/shelf/demand/{shelf_id}/offline', reason='冒烟下架')
+    ok('W1 下架', r.get('code') == 200, str(r)[:200])
+    d = m1.get(f'/trustspace/demand/{did}')['data']
+    ok('下架后 P02 可再次发布', d.get('shelfStatus') == 'OFF' and d.get('canPublish') is True, str(d)[:200])
+    # ② 转线索（第 4 节已转）：ts_clue 存在 + clue_id 回填 + W5 线索列表可见并带 demandId
+    ok('W5 ts_clue 存在且 demand_id 回填', psql(f"select count(*) from ts_clue where clue_id={clue_id} and demand_id={did}") == '1')
+    ok('ts_demand.clue_id 回填', psql(f"select clue_id from ts_demand where demand_id={did}") == str(clue_id))
+    r = m1.get('/trustspace/clue/list', pageNum=1, pageSize=100, keyword='冒烟W4')
+    crow = next((x for x in r.get('rows', []) if str(x.get('clueId')) == str(clue_id)), None)
+    ok('W5 P08 线索列表可见该线索且 demandId 指向需求', r.get('code') == 200 and crow is not None and str(crow.get('demandId')) == str(did), str(r)[:300])
+    ok('线索来源按提出方映射（CUSTOMER→OTHER / PARTNER→PARTNER / 门户→WEBSITE）', crow is not None and crow.get('clueSource') in ('OTHER', 'PARTNER', 'WEBSITE'), str(crow and crow.get('clueSource')))
+    # ③ 方案引用：POST /trustspace/reslib/solution/{id}/reference?demandId → P02 详情 refSolutions
+    sol = psql("select solution_id from ts_solution where del_flag='0' and publish_status='PUBLISHED' order by solution_id limit 1")
+    d = m1.get(f'/trustspace/demand/{did}')['data']
+    ref0 = len(d.get('refSolutions') or [])
+    r = m1.post(f'/trustspace/reslib/solution/{sol}/reference', demandId=did)
+    ok('W3 引用方案到需求', r.get('code') == 200 and r.get('data'), str(r)[:200])
+    d = m1.get(f'/trustspace/demand/{did}')['data']
+    rs = d.get('refSolutions') or []
+    ok('P02 详情 refSolutions +1 且含方案名 / 引用人 / 引用时间', len(rs) == ref0 + 1 and str(rs[0].get('solutionId')) == sol and rs[0].get('solutionName') and rs[0].get('refUserName') and rs[0].get('refTime'), str(rs)[:300])
+    r = m1.get('/trustspace/demand/list', pageNum=1, pageSize=100, keyword=f'冒烟W4采购需求{sfx}')
+    ok('列表接口不带 refSolutions（仅详情）', r.get('code') == 200 and all(x.get('refSolutions') is None for x in r.get('rows', [])))
+    draft_sol = psql("select solution_id from ts_solution where del_flag='0' and publish_status<>'PUBLISHED' order by solution_id limit 1")
+    if draft_sol:
+        r = m1.post(f'/trustspace/reslib/solution/{draft_sol}/reference', demandId=did)
+        ok('未发布方案不可引用', r.get('code') != 200, str(r)[:200])
 
     cleanup()
     left = psql("select count(*) from ts_demand where demand_name like '冒烟W4%'") + psql("select count(*) from ts_knowledge where title like '冒烟W4%'")
