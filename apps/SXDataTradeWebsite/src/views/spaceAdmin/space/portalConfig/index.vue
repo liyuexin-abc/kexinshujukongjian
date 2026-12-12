@@ -115,7 +115,12 @@ import { fmtTime } from '@/utils/trustspace/format';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 
-interface BannerRow { key: number; ossIds: string; title: string; linkUrl: string }
+/** ImageUpload v-model：已有图片传 [{ossId,url}]（组件直接回显，不再调 /resource/oss/listByIds，该接口需 system:oss:query）；新上传后组件回写逗号分隔 ossId 字符串 */
+type UploadModel = string | { ossId: string; url: string }[];
+interface BannerRow { key: number; ossIds: UploadModel; title: string; linkUrl: string }
+const toUploadModel = (ossId?: number | string | null, url?: string | null): UploadModel =>
+  ossId ? (url ? [{ ossId: String(ossId), url }] : String(ossId)) : '';
+const firstOssId = (v: UploadModel): string => (Array.isArray(v) ? String(v[0]?.ossId || '') : (v || '').split(',')[0]);
 interface PartnerOption { partnerId: number | string; label: string; partnerLevel?: string }
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -132,7 +137,7 @@ const editable = computed(() => !!cfg.value && cfg.value.spaceStatus === SpaceSt
 
 const formRef = ref<FormInstance>();
 const form = reactive({ portalTitle: '', themeColor: '#177FFF', slogan: '', intro: '' });
-const logoIds = ref('');
+const logoIds = ref<UploadModel>('');
 const columns = ref<PortalColumn[]>([]);
 const banners = ref<BannerRow[]>([]);
 const recommendIds = ref<(number | string)[]>([]);
@@ -174,9 +179,9 @@ const load = async () => {
     form.themeColor = (c.data.themeColor || '#177FFF').toUpperCase();
     form.slogan = c.data.slogan || '';
     form.intro = c.data.intro || '';
-    logoIds.value = c.data.logoOssId ? String(c.data.logoOssId) : '';
+    logoIds.value = toUploadModel(c.data.logoOssId, c.data.logoUrl);
     columns.value = parseColumns(c.data.columnsJson);
-    banners.value = (c.data.banners || []).map((b) => ({ key: ++bannerKey, ossIds: String(b.ossId), title: b.title || '', linkUrl: b.linkUrl || '' }));
+    banners.value = (c.data.banners || []).map((b) => ({ key: ++bannerKey, ossIds: toUploadModel(b.ossId, b.url), title: b.title || '', linkUrl: b.linkUrl || '' }));
     recommendIds.value = (c.data.recommends || []).map((r) => r.partnerId);
     const rows: any[] = (p as any).rows || [];
     partnerOptions.value = rows.map((r) => ({ partnerId: r.partnerId, label: r.displayName || r.partnerName, partnerLevel: r.partnerLevel }));
@@ -215,18 +220,18 @@ const onRecommendChange = (val: (number | string)[]) => {
 // ---------------------------------------------------------------- 保存 / 发布 / 预览
 const buildBo = () => ({
   portalTitle: form.portalTitle.trim(),
-  logoOssId: logoIds.value ? logoIds.value.split(',')[0] : undefined,
+  logoOssId: firstOssId(logoIds.value) || undefined,
   themeColor: form.themeColor?.toUpperCase(),
   slogan: form.slogan?.trim() || undefined,
   intro: form.intro || undefined,
   columnsJson: JSON.stringify(columns.value.map((c, i) => ({ code: c.code, name: c.name, sort: i + 1, enabled: c.enabled !== false }))),
-  banners: banners.value.map((b) => ({ ossId: b.ossIds.split(',')[0], title: b.title?.trim() || undefined, linkUrl: b.linkUrl?.trim() || undefined })),
+  banners: banners.value.map((b) => ({ ossId: firstOssId(b.ossIds), title: b.title?.trim() || undefined, linkUrl: b.linkUrl?.trim() || undefined })),
   recommendPartnerIds: recommendIds.value
 });
 const save = async () => {
   await formRef.value?.validate();
   if (banners.value.length > 5) { ElMessage.warning('Banner 最多 5 张'); return; }
-  if (banners.value.some((b) => !b.ossIds)) { ElMessage.warning('存在未上传图片的 Banner，请补充或删除'); return; }
+  if (banners.value.some((b) => !firstOssId(b.ossIds))) { ElMessage.warning('存在未上传图片的 Banner，请补充或删除'); return; }
   if (recommendIds.value.length > 6) { ElMessage.warning('推荐伙伴最多 6 个'); return; }
   saving.value = true;
   try {
