@@ -464,7 +464,11 @@ def main():
         ok('扫描返回 scanned/marked/notified/skipped', r.get('code') == 200 and all(k in r['data'] for k in ('scanned', 'marked', 'notified', 'skipped')), str(r)[:200])
         ok('夹具任务被提醒（notifiedTaskNos 含其编号）', any(no == admin.get(f'/trustspace/task/{tid3}')['data']['taskNo'] for no in r['data'].get('notifiedTaskNos') or []), str(r['data'].get('notifiedTaskNos'))[:200])
         ok('夹具任务状态置 OVERDUE', psql(f'select task_status from ts_task where task_id={tid3}') == 'OVERDUE')
-        ok('逾期消息 +1（受理人 + 分派人）', psql(cnt_sql) == '1' and provider.get('/trustspace/message/unreadCount').get('data') == p_unread1 + 1)
+        # 架构师 R4 修正：当天首次扫描（如刚重载 06 种子）会同时通知种子中已逾期的任务，受理人未读数增量 ≥1 而非恰好 1；
+        # 精确对账改为「夹具的逾期消息恰 1 条且 target_ids 含受理人 1007」，未读数用 ≥ 断言
+        ok('逾期消息 +1（受理人 + 分派人）', psql(cnt_sql) == '1'
+           and '1007' in psql(f"select target_ids from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'")
+           and provider.get('/trustspace/message/unreadCount').get('data') >= p_unread1 + 1)
         msg_targets = psql(f"select target_ids from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'")
         ok('消息目标含受理人 1007 与分派人 1001，routePath 指向 P20', '1007' in msg_targets and '1001' in msg_targets
            and psql(f"select route_path from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'") == '/space-admin/eco/task', msg_targets)
