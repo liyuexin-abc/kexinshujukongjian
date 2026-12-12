@@ -7,7 +7,7 @@
  */
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
-import type { TsInsightGapVo, TsInsightItemVo, TsInsightQuery, TsInsightSummaryVo, TsInsightTrendVo } from './types';
+import type { TsInsightGapVo, TsInsightItemVo, TsInsightQuery, TsInsightSummaryVo, TsInsightTrendVo, TsPerfBoardVo, TsPerfQuery, TsPerfRowVo } from './types';
 
 const BASE = '/trustspace/insight';
 
@@ -18,3 +18,9 @@ export const getInsightSimilarTop = (params: TsInsightQuery): AxiosPromise<TsIns
 export const getInsightSummary = (params: TsInsightQuery): AxiosPromise<TsInsightSummaryVo> => request({ url: `${BASE}/summary`, method: 'get', params });
 export const getInsightPrice = (params: TsInsightQuery): AxiosPromise<TsInsightTrendVo> => request({ url: `${BASE}/price`, method: 'get', params });
 export const getInsightGap = (params: TsInsightQuery): AxiosPromise<TsInsightGapVo[]> => request({ url: `${BASE}/gap`, method: 'get', params });
+
+// P12 / P13 业绩分析（TsPerfController）
+const PERF = '/trustspace/perf';
+export const getPerfTeam = (params: TsPerfQuery): AxiosPromise<TsPerfRowVo[]> => request({ url: `${PERF}/team`, method: 'get', params });
+export const getPerfChannel = (params: TsPerfQuery): AxiosPromise<TsPerfRowVo[]> => request({ url: `${PERF}/channel`, method: 'get', params });
+export const getPerfBoard = (params: TsPerfQuery): AxiosPromise<TsPerfBoardVo> => request({ url: `${PERF}/board`, method: 'get', params });

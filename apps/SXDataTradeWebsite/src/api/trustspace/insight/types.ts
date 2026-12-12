@@ -76,3 +76,54 @@ export interface TsInsightGapVo {
   gap: number;
   level: GapLevel;
 }
+
+// ---------------------------------------------------------------- P12 / P13 业绩分析（/trustspace/perf/**）
+export type PerfPeriod = 'THIS_MONTH' | 'THIS_QUARTER' | 'YEAR' | '30D' | '90D' | 'CUSTOM';
+export type PerfDim = 'INDUSTRY' | 'REGION' | 'STAGE' | 'OWNER';
+
+export interface TsPerfQuery {
+  period?: PerfPeriod;
+  start?: string;
+  end?: string;
+  dim?: PerfDim;
+  deptId?: number | string;
+  limit?: number;
+}
+
+export interface TsPerfRowVo {
+  rank?: number;
+  dimValue?: string;
+  dimName?: string;
+  color?: string | null;
+  memberCount: number;
+  clueCount: number;
+  oppCount: number;
+  wonCount: number;
+  lostCount: number;
+  oppAmount: number;
+  signAmount: number;
+  prevSignAmount: number;
+  ratio?: number | null;
+  convertRate?: number | null;
+  winRate?: number | null;
+  avgCycleDays?: number | null;
+  perCapita?: number | null;
+  targetAmount?: number | null;
+  attainRate?: number | null;
+  projectCount: number;
+}
+
+export interface TsPerfBoardVo {
+  scope: 'ALL' | 'DEPT' | 'SELF';
+  scopeName: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  total: TsPerfRowVo;
+  funnel: { name: string; value: number; percent: number; amount?: number }[];
+  dim: PerfDim;
+  rows: TsPerfRowVo[];
+  trend: { label: string; oppCount: number; wonCount: number; signAmount: number }[];
+  cross: Record<string, any>[];
+  targetAmount?: number | null;
+}

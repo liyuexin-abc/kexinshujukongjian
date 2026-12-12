@@ -56,6 +56,18 @@ const routes: RouteRecordRaw[] = [
         name: 'DemandCustomer',
         component: () => import('@/views/ecoAdmin/demand/customer/index.vue'),
         meta: { title: '客户需求画像', activeMenu: '/eco-admin/demand/customer' }
+      },
+      {
+        path: 'crm/performance',
+        name: 'CrmPerformance',
+        component: () => import('@/views/ecoAdmin/crm/performance/index.vue'),
+        meta: { title: '业绩分析', activeMenu: '/eco-admin/crm/performance' }
+      },
+      {
+        path: 'crm/dashboard',
+        name: 'CrmDashboard',
+        component: () => import('@/views/ecoAdmin/crm/dashboard/index.vue'),
+        meta: { title: '多维分析看板', activeMenu: '/eco-admin/crm/dashboard' }
       }
     ]
   }
