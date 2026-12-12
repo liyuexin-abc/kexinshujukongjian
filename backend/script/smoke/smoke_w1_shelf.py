@@ -81,6 +81,18 @@ def main():
     ok('ts_admin / ts_seller / ts_manager1 登录', all([admin.token, seller.token, mgr.token]))
 
     # ------------------------------------------------------------------ P07 候选 + 发起上架
+    print('== 0.5 卖方无 X-Space-Id 回退伙伴所属空间（ShelfScopeSupport.resolveSpaceId）')
+    seller_noctx = SpaceClient(a.base, a.redis_pwd, None)   # 不带 X-Space-Id
+    seller_noctx.token = seller.token
+    partner_space = sql(f"select space_id from ts_partner where account_user_id=1006 and del_flag='0' order by partner_id limit 1")
+    r = seller_noctx.get('/trustspace/shelf/item/list', pageNum=1, pageSize=50)
+    ok('卖方无 X-Space-Id：/shelf/item/list 返回本主体在架对象', r.get('code') == 200 and r.get('total', 0) > 0
+       and all(x.get('subjectId') == SELLER_SUBJECT for x in r.get('rows', [])), str(r)[:300])
+    ok(f'卖方无 X-Space-Id：spaceId 回退为伙伴所属空间 {partner_space}', bool(r.get('rows')) and all(str(x.get('spaceId')) == partner_space for x in r.get('rows', [])),
+       str([x.get('spaceId') for x in r.get('rows', [])])[:100])
+    r = seller_noctx.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=20)
+    ok('卖方无 X-Space-Id：候选产品仍叠加伙伴空间在架状态', r.get('code') == 200 and any(x.get('spaceShelfStatus') for x in r.get('rows', [])), str(r)[:200])
+
     print('== 1. P07 候选检索 → 卖方发起产品上架')
     # 种子中卖方主体的产品在 FIN 均已在架：先把其中 1 个置为 OFF（模拟历史下架），保证存在可勾选候选
     sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id=(select min(item_id) from ts_shelf_item "
