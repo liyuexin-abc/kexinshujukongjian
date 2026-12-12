@@ -5,7 +5,8 @@
 
 用途：
   在真实浏览器中以 ts_admin 跑通：P10 登记线索 → 详情跟进 → 转商机 → P11 看板拖拽到「需求确认」（确认弹窗）
-  → 详情关联一期订单并赢单 → 列表显示「赢单」且项目自动生成（ts_project PENDING，查库校验）。
+  → 详情关联一期订单并赢单 → 列表显示「赢单」且项目自动生成（ts_project PENDING，查库校验）
+  → P14 进入项目填周报 → 发起验收 → ts_leader 登录 P15 确认 → 发起结项 → ts_leader 确认 → 项目详情只读（12 步）。
   每步截图到 shots/w5/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。结束后清理本次数据。
 用法：python3 e2e_w5_crm.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
@@ -21,7 +22,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e2e_golden_sample import captcha_code, login  # noqa: E402,F401
+from e2e_golden_sample import captcha_code, login, logout  # noqa: E402,F401
 
 SHOTS = os.path.join(os.path.dirname(__file__), 'shots', 'w5')
 ERRORS = []
@@ -47,7 +48,12 @@ def cleanup():
     sql("delete from ts_todo where (biz_type='CLUE' and biz_id in (select clue_id from ts_clue where clue_name like 'E2EW5-%'))"
         " or (biz_type='OPPORTUNITY' and biz_id in (select opportunity_id from ts_opportunity where opportunity_name like 'E2EW5-%'))"
         " or (biz_type='PROJECT' and biz_id in (select project_id from ts_project where project_name like 'E2EW5-%'))")
-    sql("delete from ts_project_member where project_id in (select project_id from ts_project where project_name like 'E2EW5-%')")
+    pj = "select project_id from ts_project where project_name like 'E2EW5-%'"
+    sql(f"delete from ts_message_read where message_id in (select message_id from ts_message where biz_type='PROJECT' and biz_id in ({pj}))")
+    sql(f"delete from ts_message where biz_type='PROJECT' and biz_id in ({pj})")
+    sql(f"delete from ts_attachment where biz_type='PROJECT' and biz_id in (select deliverable_id from ts_project_deliverable where project_id in ({pj}))")
+    for t in ('ts_project_member', 'ts_project_milestone', 'ts_project_weekly', 'ts_project_deliverable', 'ts_project_minutes', 'ts_project_acceptance'):
+        sql(f"delete from {t} where project_id in ({pj})")
     sql("delete from ts_project where project_name like 'E2EW5-%'")
     sql("delete from ts_opportunity_stage_log where opportunity_id in (select opportunity_id from ts_opportunity where opportunity_name like 'E2EW5-%')")
     sql("delete from ts_opportunity_member where opportunity_id in (select opportunity_id from ts_opportunity where opportunity_name like 'E2EW5-%')")
@@ -115,6 +121,13 @@ def main():
             dlg.locator('.el-form-item', has_text='联系人').first.locator('input').fill('王处长')
             dlg.locator('.el-form-item', has_text='联系电话').locator('input').fill('13912345678')
             dlg.locator('.el-form-item', has_text='预算').locator('input').fill('500000')
+            # 负责人指定 ts_manager1（客户经理一部），使后续验收由 ts_leader（一部负责人）确认
+            dlg.locator('.el-form-item', has_text='负责人').locator('.el-select').click()
+            page.wait_for_timeout(300)
+            dlg.locator('.el-form-item', has_text='负责人').locator('input').first.fill('赵强')
+            page.wait_for_timeout(1200)
+            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='赵强').first.click()
+            page.wait_for_timeout(200)
             dlg.locator('.el-form-item', has_text='需求意向').locator('textarea').fill('E2E：能源企业碳排数据服务，自动化联调创建，可删除。')
             shot(page, 'clue_form_filled')
             dlg.locator('button', has_text='登记').click()
@@ -228,14 +241,122 @@ def main():
             prow = sql(f"select project_status||'|'||order_no||'|'||owner_user_id from ts_project where opportunity_id={opp_id}")
             assert prow.startswith('PENDING|' + order_no), f'项目未自动生成或字段不符: {prow}'
             assert sql(f"select count(*) from ts_opportunity where opportunity_id={opp_id} and stage='WON' and sign_date is not null and sign_amount > 0") == '1', 'sign_* 未回填'
-            print('   项目已生成:', sql(f"select project_no from ts_project where opportunity_id={opp_id}"))
+            project_id = sql(f"select project_id from ts_project where opportunity_id={opp_id}")
+            print('   项目已生成:', sql(f"select project_no from ts_project where project_id={project_id}"))
+            passed += 1
+
+            PHASE[0] = 'project-weekly'
+            print('== 8. 项目管理：进入项目填周报')
+            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}&tab=weekly')
+            pdr = drawer_of(page, '项目编号')
+            page.wait_for_timeout(1000)
+            assert '待启动' in pdr.inner_text(), '项目初始状态不是待启动'
+            shot(page, 'project_detail')
+            pdr.locator('.weekly-card .el-slider__input input').fill('60')
+            page.keyboard.press('Enter')
+            pdr.locator('.weekly-card textarea').first.fill('E2E：本周完成数据接入与清洗，进度 60%。')
+            pdr.locator('.weekly-card button', has_text='提交周报').click()
+            page.wait_for_timeout(1500)
+            shot(page, 'project_weekly_saved')
+            pdr = drawer_of(page, '项目编号')
+            assert '进行中' in pdr.inner_text() and 'E2E：本周完成' in pdr.inner_text(), '周报后状态未变进行中或记录缺失'
+            assert sql(f"select project_status||'|'||progress from ts_project where project_id={project_id}") == 'IN_PROGRESS|60', '库中状态/进度未更新'
+            passed += 1
+
+            PHASE[0] = 'project-accept-initiate'
+            print('== 9. 发起验收')
+            pdr.locator('.el-drawer__footer button', has_text='发起验收').click()
+            page.wait_for_selector('.el-dialog', timeout=10000)
+            adlg = page.locator('.el-dialog').last
+            adlg.locator('textarea').fill('E2E：交付物齐备，申请验收')
+            shot(page, 'accept_initiate_dialog')
+            adlg.locator('button', has_text='提交').click()
+            page.wait_for_timeout(1500)
+            assert '待部门负责人确认' in drawer_of(page, '项目编号').inner_text(), '发起验收后未显示待确认提示'
+            assert sql(f"select acceptance_status from ts_project where project_id={project_id}") == 'PENDING', '库中 acceptance_status 不是 PENDING'
+            passed += 1
+
+            PHASE[0] = 'leader-confirm-accept'
+            print('== 10. ts_leader 登录 P15 确认验收')
+            page.keyboard.press('Escape')
+            logout(page, a.base)
+            login(page, a.base, a.redis_pwd, 'ts_leader', 'admin123')
+            page.goto(a.base + '/eco-admin/crm/acceptance')
+            page.wait_for_selector('.el-table', timeout=20000)
+            page.wait_for_timeout(1200)
+            shot(page, 'acceptance_queue')
+            arow = page.locator('.el-table__row', has_text=clue_name).first
+            assert arow.count(), '待验收队列未看到项目'
+            arow.locator('button', has_text='确认验收').click()
+            page.wait_for_selector('.el-dialog', timeout=10000)
+            page.wait_for_timeout(800)
+            cdlg2 = page.locator('.el-dialog').last
+            assert 'E2E：交付物齐备' in cdlg2.inner_text(), '确认弹窗未显示发起说明'
+            cdlg2.locator('textarea').fill('E2E：验收通过')
+            shot(page, 'accept_confirm_dialog')
+            cdlg2.locator('button', has_text='通过').last.click()
+            page.wait_for_selector('.el-message-box', timeout=10000)
+            page.locator('.el-message-box button', has_text='确定').click()
+            page.wait_for_timeout(1500)
+            assert sql(f"select project_status||'|'||acceptance_status from ts_project where project_id={project_id}") == 'DELIVERED|PASS', '验收通过后状态不是 DELIVERED'
+            shot(page, 'accept_confirmed')
+            passed += 1
+
+            PHASE[0] = 'close'
+            print('== 11. 负责人发起结项 → ts_leader 确认结项')
+            logout(page, a.base)
+            login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
+            pdr = drawer_of(page, '项目编号')
+            page.wait_for_timeout(1000)
+            assert '已交付' in pdr.inner_text(), '负责人视角状态不是已交付'
+            pdr.locator('.el-drawer__footer button', has_text='发起结项').click()
+            page.wait_for_selector('.el-dialog', timeout=10000)
+            page.locator('.el-dialog').last.locator('textarea').fill('E2E：项目交付完成，申请结项')
+            page.locator('.el-dialog').last.locator('button', has_text='提交').click()
+            page.wait_for_timeout(1500)
+            assert sql(f"select acceptance_status from ts_project where project_id={project_id}") == 'CLOSING', '发起结项后不是 CLOSING'
+            shot(page, 'close_initiated')
+            page.keyboard.press('Escape')
+            logout(page, a.base)
+            login(page, a.base, a.redis_pwd, 'ts_leader', 'admin123')
+            page.goto(a.base + f'/eco-admin/crm/acceptance?projectId={project_id}')
+            page.wait_for_selector('.el-dialog', timeout=20000)
+            page.wait_for_timeout(1000)
+            cdlg3 = page.locator('.el-dialog').last
+            assert '确认结项' in cdlg3.inner_text(), '未打开结项确认弹窗'
+            cdlg3.locator('textarea').fill('E2E：同意结项')
+            shot(page, 'close_confirm_dialog')
+            cdlg3.locator('button', has_text='通过').last.click()
+            page.wait_for_selector('.el-message-box', timeout=10000)
+            page.locator('.el-message-box button', has_text='确定').click()
+            page.wait_for_timeout(1500)
+            assert sql(f"select project_status||'|'||acceptance_status from ts_project where project_id={project_id}") == 'CLOSED|CLOSED', '结项后状态不是 CLOSED'
+            passed += 1
+
+            PHASE[0] = 'readonly'
+            print('== 12. 结项后项目详情只读')
+            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
+            pdr = drawer_of(page, '项目编号')
+            page.wait_for_timeout(1000)
+            shot(page, 'project_closed_readonly')
+            txt = pdr.inner_text()
+            assert '已结项' in txt and '（只读）' in txt, '结项后未显示只读'
+            assert pdr.locator('.el-drawer__footer button', has_text='编辑').count() == 0, '只读态仍显示编辑按钮'
+            assert pdr.locator('.weekly-card').count() == 0, '只读态仍显示周报表单'
+            page.goto(a.base + '/eco-admin/crm/acceptance')
+            page.wait_for_selector('.el-table', timeout=20000)
+            page.locator('.stat-card', has_text='已结项').click()
+            page.wait_for_timeout(1200)
+            assert page.locator('.el-table__row', has_text=clue_name).count(), '已结项队列未看到项目'
+            shot(page, 'acceptance_done_queue')
             passed += 1
         finally:
             browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')
     real = [e for e in ERRORS if not any(n in e for n in noise)]
-    print(f'\n== 步骤通过：{passed}/7')
+    print(f'\n== 步骤通过：{passed}/12')
     print('== 控制台/请求异常：', len(real))
     for e in real[:30]:
         print('  ', e[:300])
@@ -243,7 +364,7 @@ def main():
         print('  （仅已知噪音：', len(ERRORS), '条，已忽略）')
     cleanup()
     print('  数据已清理；截图目录:', SHOTS)
-    sys.exit(1 if real or passed < 7 else 0)
+    sys.exit(1 if real or passed < 12 else 0)
 
 
 if __name__ == '__main__':
