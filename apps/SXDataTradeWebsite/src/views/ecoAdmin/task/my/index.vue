@@ -85,12 +85,20 @@
             <el-table :data="detail.data.deliverables || []" border size="small">
               <el-table-column prop="versionNo" label="版本" width="70" align="center"><template #default="{ row }">v{{ row.versionNo }}</template></el-table-column>
               <el-table-column prop="fileName" label="文件" min-width="220">
-                <template #default="{ row }"><a v-if="row.url" class="link" :href="row.url" target="_blank">{{ row.fileName }}</a><span v-else>{{ row.fileName }}</span></template>
+                <template #default="{ row }"><b class="link" @click="preview(row)">{{ row.fileName }}</b></template>
               </el-table-column>
+              <el-table-column label="预览" width="90" align="center"><template #default="{ row }"><el-button type="primary" link icon="View" class="btn-preview" @click="preview(row)">预览</el-button></template></el-table-column>
               <el-table-column prop="receiverName" label="提交人" width="100" />
               <el-table-column prop="status" label="状态" width="90"><template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_deliverable_status, row.status) }}</span></template></el-table-column>
               <el-table-column prop="uploadTime" label="上传时间" width="140"><template #default="{ row }">{{ parseTime(row.uploadTime, '{y}-{m}-{d} {h}:{i}') }}</template></el-table-column>
               <el-table-column prop="rejectReason" label="驳回原因" min-width="160" show-overflow-tooltip><template #default="{ row }">{{ row.rejectReason || '-' }}</template></el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane :label="`任务附件（${detail.data.attachments?.length || 0}）`" name="attachments">
+            <el-table :data="detail.data.attachments || []" border size="small">
+              <el-table-column prop="fileName" label="文件" min-width="240"><template #default="{ row }"><b class="link" @click="preview(row)">{{ row.fileName }}</b></template></el-table-column>
+              <el-table-column prop="fileSize" label="大小" width="100"><template #default="{ row }">{{ row.fileSize ? `${Math.max(1, Math.round(row.fileSize / 1024))} KB` : '-' }}</template></el-table-column>
+              <el-table-column label="操作" width="90" align="center"><template #default="{ row }"><el-button type="primary" link icon="View" class="btn-preview" @click="preview(row)">预览</el-button></template></el-table-column>
             </el-table>
           </el-tab-pane>
           <el-tab-pane label="操作日志" name="logs">
@@ -109,6 +117,8 @@
         <el-button v-if="has(detail.data, 'transfer')" v-hasPermi="['ts:task:accept']" type="warning" @click="openTransfer(detail.data!)">转交</el-button>
       </template>
     </el-drawer>
+
+    <file-preview-drawer ref="previewRef" />
 
     <!-- 交付 -->
     <el-dialog v-model="deliver.visible" title="上传交付物并提交验收" width="600px" destroy-on-close>
@@ -156,6 +166,8 @@ import { pillClass } from '@/enums/trustspace';
 import { usePageList, useConfirmAction } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
 import type { FormInstance } from 'element-plus';
+import FilePreviewDrawer from '@/views/spaceAdmin/eco/task/components/FilePreviewDrawer.vue';
+import type { PreviewFile } from '@/views/spaceAdmin/eco/task/components/FilePreviewDrawer.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_task_type, ts_task_status, ts_priority, ts_deliverable_status } = toRefs<any>(proxy?.useDict('ts_task_type', 'ts_task_status', 'ts_priority', 'ts_deliverable_status'));
@@ -178,6 +190,8 @@ const handleReset = () => {
 };
 
 const detail = reactive<{ visible: boolean; tab: string; data?: TsTaskVo }>({ visible: false, tab: 'deliverables' });
+const previewRef = ref<InstanceType<typeof FilePreviewDrawer>>();
+const preview = (f: PreviewFile) => previewRef.value?.open(f);
 const openDetail = async (row: TsTaskVo) => {
   detail.data = (await getTask(row.taskId)).data;
   detail.tab = 'deliverables';

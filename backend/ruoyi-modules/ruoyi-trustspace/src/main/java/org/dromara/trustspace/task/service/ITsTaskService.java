@@ -6,6 +6,7 @@ import org.dromara.trustspace.task.domain.bo.TsTaskActionBo;
 import org.dromara.trustspace.task.domain.bo.TsTaskBo;
 import org.dromara.trustspace.task.domain.bo.TsTaskQueryBo;
 import org.dromara.trustspace.task.domain.vo.TsTaskLogVo;
+import org.dromara.trustspace.task.domain.vo.TsTaskOverdueScanVo;
 import org.dromara.trustspace.task.domain.vo.TsTaskVo;
 
 import java.util.List;
@@ -51,4 +52,10 @@ public interface ITsTaskService {
 
     /** 验收驳回（逐项 / 全部，原因必填） */
     void reject(TsTaskActionBo bo);
+
+    /**
+     * 逾期扫描（定时 09:00 / 手动 POST /overdueScan）：deadline 已过且未完成 → 置 OVERDUE，并向受理人 + 分派人发 TASK_REMIND；
+     * 同一任务同一天只发一次（以 ts_message biz_type=TASK + biz_id + 当日 send_time 判重）。无登录态亦可运行。
+     */
+    TsTaskOverdueScanVo overdueScan();
 }

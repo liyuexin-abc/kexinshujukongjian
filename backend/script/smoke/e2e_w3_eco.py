@@ -11,6 +11,7 @@
     4. 回到 ts_manager1：顶栏消息角标未读 ≥ 1（审核结果 AUDIT_RESULT 站内消息）
     5. 任务协同（第 3 轮）：ts_admin P20 创建并分派给 ACTIVE 伙伴「山西省融资担保集团」→ ts_provider /eco-admin/task/my 受理 →
        交付（沙箱无 MinIO，交付步骤用页面内 fetch 调 /task/deliver 带种子 ossId）→ ts_admin P20 验收通过（评分）→ 列表状态「已完成」
+    6. 第 4 轮：P20「逾期扫描」→ P19 收件箱出现「任务已逾期」提醒并可打开 → P20 交付物「预览」抽屉（PDF iframe / 下载）
   每步截图到 shots/w3/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 用法：python3 e2e_w3_eco.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
@@ -334,10 +335,69 @@ def main():
         row = page.locator('.el-table__row', has_text=task_title).first
         assert '已完成' in row.inner_text(), '验收后状态不是已完成'
         print('   任务已完成')
+
+        PHASE[0] = 'overdue-scan'
+        print('== 8. 逾期扫描（P20 手动触发，定时任务同逻辑）')
+        page.locator('.query-card button', has_text='重置').click()
+        page.wait_for_timeout(800)
+        page.locator('.page-head .btn-overdue-scan').click()
+        page.wait_for_selector('.el-message-box', timeout=10000)
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_timeout(2000)
+        shot(page, 'overdue_scan_done')
+        toast = page.locator('.el-message--success', has_text='逾期任务')
+        assert toast.count() >= 1 or page.locator('.el-message', has_text='扫描').count() >= 1, '未出现逾期扫描结果提示'
+        overdue_rows = page.locator('.el-table__row', has_text='逾期')
+        assert overdue_rows.count() >= 1, 'P20 列表未见逾期任务'
+        print('   逾期扫描完成，列表逾期任务 ≥1')
+
+        PHASE[0] = 'overdue-message'
+        print('== 9. 消息中心出现逾期提醒（分派人 ts_admin 收件箱）')
+        page.goto(a.base + '/space-admin/eco/message')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(1200)
+        shot(page, 'message_inbox')
+        mrow = page.locator('.el-table__row', has_text='任务已逾期').first
+        assert mrow.count(), '收件箱未出现「任务已逾期」提醒'
+        mrow.click()
+        page.wait_for_timeout(1200)
+        shot(page, 'message_overdue_detail')
+        dtxt = page.locator('.el-drawer:visible, .el-dialog:visible').last.inner_text()
+        assert '已逾期' in dtxt and ('RW' in dtxt or '截止' in dtxt), '逾期消息详情内容不符'
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(400)
+        print('   逾期提醒已出现并可打开')
+
+        PHASE[0] = 'preview'
+        print('== 10. 交付物在线预览抽屉')
+        page.goto(a.base + '/space-admin/eco/task')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(800)
+        page.locator('.query-card input').first.fill(task_title)
+        page.locator('.query-card button', has_text='查询').click()
+        page.wait_for_timeout(1000)
+        row = page.locator('.el-table__row', has_text=task_title).first
+        row.locator('button', has_text='详情').click()
+        page.wait_for_selector('.el-drawer:visible', timeout=10000)
+        page.wait_for_timeout(500)
+        page.locator('.el-drawer:visible .el-tabs__item', has_text='交付物').click()
+        page.wait_for_timeout(400)
+        page.locator('.el-drawer:visible .btn-preview').first.click()
+        page.wait_for_selector('.el-drawer:visible .file-preview', timeout=10000)
+        page.wait_for_timeout(800)
+        shot(page, 'deliverable_preview_drawer')
+        pv = page.locator('.el-drawer:visible', has_text='预览 ·').last
+        assert pv.count(), '预览抽屉未打开'
+        ptxt = pv.inner_text()
+        assert 'license-3.pdf' in ptxt and ('PDF' in ptxt or '下载' in ptxt), f'预览抽屉内容不符: {ptxt[:120]}'
+        assert pv.locator('.file-preview__iframe, .file-preview__img, .el-result').count() >= 1, '预览区域未渲染'
+        print('   预览抽屉：PDF iframe / 下载按钮已渲染')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse')
-    real = [e for e in ERRORS if not any(n in e for n in noise)]
+    # 沙箱无 MinIO：预览抽屉 iframe/img 直链（sys_oss.url → 127.0.0.1:9000）加载 404 属环境噪音，仅在 preview 阶段忽略该签名
+    real = [e for e in ERRORS if not any(n in e for n in noise)
+            and not (e.startswith('[preview]') and 'Failed to load resource' in e and '404' in e)]
     print('\n== 控制台/请求异常：', len(real))
     for e in real[:30]:
         print('  ', e[:300])

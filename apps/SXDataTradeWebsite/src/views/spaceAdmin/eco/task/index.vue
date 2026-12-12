@@ -2,7 +2,8 @@
   标题：      spaceAdmin/eco/task/index.vue
   功能：      P20 任务协同（行业空间端 · 生态管理）
   说明：      任务列表（类型 / 状态 / 优先级 / 仅逾期筛选，逾期红标）+ 创建分派（伙伴仅 ACTIVE 可选，内部人员经 searchUserOptions）
-              + 详情抽屉（受理人 / 交付物版本 / 操作日志）+ 追加分派 / 转交 / 验收通过（评分）/ 逐项驳回（原因必填）。
+              + 详情抽屉（受理人 / 交付物版本 / 任务附件 / 操作日志，附件与交付物可在线预览）+ 追加分派 / 转交 / 验收通过（评分）/ 逐项驳回（原因必填）
+              + 「逾期扫描」手动触发（ts:task:scan；定时任务每日 09:00 同逻辑，同日幂等）。
               接口 /trustspace/task/**；PAUSED / TERMINATED 伙伴由后端拒绝分派。
   当前版本：   2.0
   创建信息：   AI研发(W3) 2026-12-12
@@ -15,6 +16,7 @@
         <div class="page-head__desc">向生态伙伴或内部人员分派任务，跟踪受理、交付物版本与验收；截止已过且未完成的任务标红为「逾期」。</div>
       </div>
       <div>
+        <el-button v-hasPermi="['ts:task:scan']" icon="AlarmClock" :loading="scanning" class="btn-overdue-scan" @click="runOverdueScan">逾期扫描</el-button>
         <el-button v-hasPermi="['ts:task:assign']" type="primary" icon="Plus" @click="openCreate">创建任务</el-button>
       </div>
     </div>
@@ -121,12 +123,25 @@
             <el-table :data="detail.data.deliverables || []" border size="small">
               <el-table-column prop="versionNo" label="版本" width="70" align="center"><template #default="{ row }">v{{ row.versionNo }}</template></el-table-column>
               <el-table-column prop="fileName" label="文件" min-width="220">
-                <template #default="{ row }"><a v-if="row.url" v-hasPermi="['ts:task:viewDeliverable']" class="link" :href="row.url" target="_blank">{{ row.fileName }}</a><span v-else>{{ row.fileName }}</span></template>
+                <template #default="{ row }"><b class="link" @click="preview(row)">{{ row.fileName }}</b></template>
+              </el-table-column>
+              <el-table-column label="预览" width="110" align="center">
+                <template #default="{ row }">
+                  <el-button v-hasPermi="['ts:task:viewDeliverable']" type="primary" link icon="View" class="btn-preview" @click="preview(row)">预览</el-button>
+                </template>
               </el-table-column>
               <el-table-column prop="receiverName" label="提交人" width="100" />
               <el-table-column prop="status" label="状态" width="90"><template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_deliverable_status, row.status) }}</span></template></el-table-column>
               <el-table-column prop="uploadTime" label="上传时间" width="140"><template #default="{ row }">{{ parseTime(row.uploadTime, '{y}-{m}-{d} {h}:{i}') }}</template></el-table-column>
               <el-table-column prop="rejectReason" label="驳回原因" min-width="160" show-overflow-tooltip><template #default="{ row }">{{ row.rejectReason || '-' }}</template></el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane :label="`任务附件（${detail.data.attachments?.length || 0}）`" name="attachments">
+            <el-table :data="detail.data.attachments || []" border size="small">
+              <el-table-column prop="fileName" label="文件" min-width="240"><template #default="{ row }"><b class="link" @click="preview(row)">{{ row.fileName }}</b></template></el-table-column>
+              <el-table-column prop="fileSuffix" label="类型" width="80"><template #default="{ row }">{{ (row.fileSuffix || '').replace('.', '').toUpperCase() || '-' }}</template></el-table-column>
+              <el-table-column prop="fileSize" label="大小" width="100"><template #default="{ row }">{{ row.fileSize ? `${Math.max(1, Math.round(row.fileSize / 1024))} KB` : '-' }}</template></el-table-column>
+              <el-table-column label="操作" width="110" align="center"><template #default="{ row }"><el-button type="primary" link icon="View" class="btn-preview" @click="preview(row)">预览</el-button></template></el-table-column>
             </el-table>
           </el-tab-pane>
           <el-tab-pane label="操作日志" name="logs">
@@ -205,6 +220,8 @@
       </template>
     </el-dialog>
 
+    <file-preview-drawer ref="previewRef" />
+
     <!-- 驳回 -->
     <el-dialog v-model="rej.visible" title="驳回交付物" width="620px" destroy-on-close>
       <el-form ref="rejRef" :model="rej" label-width="90px">
@@ -231,13 +248,15 @@
 </template>
 
 <script setup lang="ts" name="EcoTask">
-import { listTask, getTask, createTask, assignTask, transferTask, acceptanceTask, rejectTask } from '@/api/trustspace/task';
+import { listTask, getTask, createTask, assignTask, transferTask, acceptanceTask, rejectTask, overdueScanTask } from '@/api/trustspace/task';
 import type { TsTaskBo, TsTaskDeliverableVo, TsTaskQuery, TsTaskReceiverBo, TsTaskVo, TaskAction } from '@/api/trustspace/task/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
 import type { FormInstance, FormRules } from 'element-plus';
 import ReceiverPicker from './components/ReceiverPicker.vue';
+import FilePreviewDrawer from './components/FilePreviewDrawer.vue';
+import type { PreviewFile } from './components/FilePreviewDrawer.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_task_type, ts_task_status, ts_priority, ts_deliverable_status } = toRefs<any>(proxy?.useDict('ts_task_type', 'ts_task_status', 'ts_priority', 'ts_deliverable_status'));
@@ -263,6 +282,24 @@ const statCards = computed(() => {
     { key: 'OVERDUE', label: '逾期', value: rows.value.filter((r) => r.overdue).length, cls: 'text-danger' }
   ];
 });
+// ---------------------------------------------------------------- 逾期扫描（手动触发；定时任务每日 09:00 同逻辑，同日幂等）
+const scanning = ref(false);
+const runOverdueScan = async () => {
+  try {
+    await ElMessageBox.confirm('扫描截止已过且未完成的任务：置为「已逾期」并向受理人与分派人发送站内提醒（同一任务每天最多提醒一次）。是否继续？', '逾期扫描', { type: 'warning' });
+  } catch {
+    return;
+  }
+  scanning.value = true;
+  try {
+    const r = (await overdueScanTask()).data;
+    ElMessage.success(`扫描 ${r.scanned} 条逾期任务：新标记 ${r.marked}，本次提醒 ${r.notified}，今日已提醒跳过 ${r.skipped}`);
+    load();
+  } finally {
+    scanning.value = false;
+  }
+};
+
 const toggleStat = (k: string) => {
   statusFilter.value = statusFilter.value === k ? '' : k;
   search();
@@ -274,6 +311,9 @@ const handleReset = () => {
 
 // ---------------------------------------------------------------- 详情
 const detail = reactive<{ visible: boolean; tab: string; data?: TsTaskVo }>({ visible: false, tab: 'receivers' });
+const previewRef = ref<InstanceType<typeof FilePreviewDrawer>>();
+/** 交付物 / 任务附件在线预览（图片 / PDF 内嵌，其他下载） */
+const preview = (f: PreviewFile) => previewRef.value?.open(f);
 const openDetail = async (row: TsTaskVo) => {
   detail.data = (await getTask(row.taskId)).data;
   detail.tab = 'receivers';
