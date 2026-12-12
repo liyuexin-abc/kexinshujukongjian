@@ -1,10 +1,10 @@
 <!--
   标题：      spacePortal/demand/detail.vue
   功能：      门户需求详情：需求信息（类型 / 紧急度 / 预算 / 期望日期 / 描述 / 标签）+ 提出方（脱敏）+「响应需求」→ 发起咨询写 ts_portal_consult
-  说明：      数据来源 GET /trustspace/portal/{slug}/demand/{id}（匿名，服务端埋访问点）。
-  当前版本：   2.0
+  说明：      数据来源 GET /trustspace/portal/{slug}/demand/{id}（匿名）；进入页面调用 visit 埋点一次（DEMAND）；document.title 为需求名。
+  当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点
+  修改记录：   2026-12-12 AI研发（W2）移动端断点；页面埋点 / 标题
 -->
 <template>
   <div v-loading="loading" class="sp-dd">
@@ -62,7 +62,7 @@ import PortalError from '../components/PortalError.vue';
 import ConsultDialog from '../components/ConsultDialog.vue';
 import { DEMAND_STATUS_LABEL, DEMAND_TYPE_LABEL, URGENCY_LABEL, label } from '../components/portalLabels';
 
-const { slug, to, route, loading, error, load } = usePortal();
+const { slug, to, route, loading, error, load, setTitle, visit } = usePortal();
 const d = ref<PortalDemandVo>();
 const consultRef = ref<InstanceType<typeof ConsultDialog>>();
 const tags = computed(() => (d.value?.tags || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean));
@@ -75,7 +75,12 @@ const budget = computed(() => {
 const onResponded = () => {
   if (d.value) d.value.consultCount = (d.value.consultCount || 0) + 1;
 };
-const fetch = () => load(async () => (d.value = (await getPortalDemand(slug.value, String(route.params.id))).data));
+const fetch = () =>
+  load(async () => {
+    d.value = (await getPortalDemand(slug.value, String(route.params.id))).data;
+    setTitle(d.value?.demandName);
+    visit('DEMAND', d.value?.demandId);
+  });
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 

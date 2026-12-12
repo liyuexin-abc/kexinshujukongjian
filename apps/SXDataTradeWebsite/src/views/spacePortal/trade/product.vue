@@ -1,10 +1,12 @@
 <!--
   标题：      spacePortal/trade/product.vue
   功能：      门户产品详情：头部（名称 / 主体 / 价格 / 立即订购·发起咨询）+ Tab（接口说明 / 数据规格 / 应用场景 / 客户评价 / 成交记录）+ 相关推荐
-  说明：      数据来源 GET /trustspace/portal/{slug}/product/{id}（匿名，服务端埋访问点）；
-              「立即订购」：未登录 → 引导登录；已登录 → 确认弹窗后以咨询形式提交订购意向（一期订单 Gateway 对接待 W7 收口）。
-  当前版本：   2.0
+  说明：      数据来源 GET /trustspace/portal/{slug}/product/{id}（匿名）；进入页面调用 visit 埋点一次（PRODUCT）。
+              「立即订购」：二期不做在线下单（一期订单只经 Gateway 只读）——已登录 → ConsultDialog 预填产品名以 consult_type=ORDER 写 ts_portal_consult，由运营跟进；
+              匿名 → 登录引导（/login?redirect=）。
+  当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）订购统一为 ORDER 意向；页面埋点；document.title
 -->
 <template>
   <div v-loading="loading" class="sp-detail">
@@ -36,7 +38,7 @@
           <div class="sp-detail__price" :class="{ 'is-neg': d.priceType !== 'FIXED' }">{{ fmtPrice(d.priceType, d.price, d.priceUnit) }}</div>
           <el-button type="primary" size="large" class="sp-detail__order" @click="order">立即订购</el-button>
           <el-button size="large" plain class="sp-detail__consult" @click="consultRef?.open()">发起咨询</el-button>
-          <div class="sp-detail__hint">订购需登录并完成主体认证；咨询可匿名留资</div>
+          <div class="sp-detail__hint">订购需登录，提交后由运营人员联系签约交付；咨询可匿名留资</div>
         </div>
       </div>
 
@@ -87,7 +89,6 @@
       </portal-section>
 
       <consult-dialog ref="consultRef" :slug="slug" obj-type="PRODUCT" :obj-id="d.objId" :obj-name="d.objName" title="产品咨询" />
-      <consult-dialog ref="orderRef" :slug="slug" obj-type="PRODUCT" :obj-id="d.objId" :obj-name="d.objName" title="提交订购意向" placeholder="请填写采购数量 / 使用场景 / 期望交付时间，运营人员将在 1 个工作日内联系您完成签约与交付" />
     </template>
   </div>
 </template>
@@ -106,11 +107,10 @@ import ConsultDialog from '../components/ConsultDialog.vue';
 import { HEAT_TAG_LABEL, ORDER_STATUS_LABEL, PARTNER_LEVEL_LABEL, label, subTypeLabel } from '../components/portalLabels';
 
 interface SceneItem { title: string; desc: string }
-const { slug, to, route, router, loading, error, load } = usePortal();
+const { slug, to, route, router, loading, error, load, setTitle, visit } = usePortal();
 const d = ref<PortalProductDetailVo>();
 const tab = ref('api');
 const consultRef = ref<InstanceType<typeof ConsultDialog>>();
-const orderRef = ref<InstanceType<typeof ConsultDialog>>();
 
 const parseList = (json?: string): SceneItem[] => {
   if (!json) return [];
@@ -134,16 +134,26 @@ const pretty = (s: string) => {
 const openPartner = () => {
   if (d.value?.partnerId) router.push({ path: to('merchant'), query: { id: String(d.value.partnerId) } });
 };
+/** 立即订购：匿名 → 登录引导；已登录 → ORDER 意向（预填产品名与价格） */
 const order = async () => {
   if (!getToken()) {
-    await ElMessageBox.confirm('订购需要先登录空间账号，是否前往登录？', '提示', { confirmButtonText: '去登录', cancelButtonText: '取消', type: 'info' });
-    router.push({ path: '/login', query: { redirect: route.fullPath } });
+    const go = await ElMessageBox.confirm('订购需要先登录空间账号，是否前往登录？', '提示', { confirmButtonText: '去登录', cancelButtonText: '取消', type: 'info' }).then(() => true).catch(() => false);
+    if (go) router.push({ path: '/login', query: { redirect: route.fullPath } });
     return;
   }
-  await ElMessageBox.confirm(`确认订购「${d.value!.objName}」？价格：${fmtPrice(d.value!.priceType, d.value!.price, d.value!.priceUnit)}。提交后由运营人员与您确认合同并完成交付。`, '确认订购', { confirmButtonText: '确认订购', cancelButtonText: '再想想', type: 'warning' });
-  orderRef.value?.open();
+  const p = d.value!;
+  consultRef.value?.open({
+    consultType: 'ORDER',
+    title: '订购申请',
+    preset: `申请订购「${p.objName}」（${fmtPrice(p.priceType, p.price, p.priceUnit)}）。采购数量 / 使用场景 / 期望交付时间：`
+  });
 };
-const fetch = () => load(async () => (d.value = (await getPortalProduct(slug.value, String(route.params.id))).data));
+const fetch = () =>
+  load(async () => {
+    d.value = (await getPortalProduct(slug.value, String(route.params.id))).data;
+    setTitle(d.value?.objName);
+    visit('PRODUCT', d.value?.objId);
+  });
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 

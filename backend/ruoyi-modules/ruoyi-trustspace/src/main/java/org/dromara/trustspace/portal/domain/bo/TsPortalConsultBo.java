@@ -11,7 +11,8 @@ import java.io.Serializable;
 /**
  * 门户发起咨询入参（产品 / 需求响应 / 资源 / 伙伴）；未登录需留资（姓名 + 手机号）
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11
+ * consultType：CONSULT 咨询（默认，可匿名留资）/ ORDER 订购·申请使用意向（仅 PRODUCT / RESOURCE，须登录；二期不做下单流程）
+ * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11  修改：2026-12-12 增加 consultType
  *
  * @author AI研发
  */
@@ -32,4 +33,7 @@ public class TsPortalConsultBo implements Serializable {
     private String consultName;
     @Size(max = 20, message = "手机号最长 20 位")
     private String consultPhone;
+    /** CONSULT（默认）/ ORDER */
+    @Size(max = 10, message = "咨询类型非法")
+    private String consultType;
 }
