@@ -57,7 +57,7 @@ public class TsClueServiceImpl implements ITsClueService {
     private static final int WARN_DAYS = 7;
     private static final int DANGER_DAYS = 15;
     private static final int FOLLOW_LIMIT = 30;
-    private static final String BIZ = "CLUE";
+    private static final String BIZ = TsConstants.TodoBiz.CLUE;
     private static final String ROUTE_CLUE = "/eco-admin/crm/clue";
     private static final Set<String> SOURCES = Set.of("PARTNER", "WEBSITE", "EXPO", "PHONE", "REFERRAL", "OTHER");
     private static final Set<String> FOLLOW_TYPES = Set.of("PHONE", "VISIT", "WECHAT", "EMAIL", "MEETING");
@@ -314,6 +314,8 @@ public class TsClueServiceImpl implements ITsClueService {
             }
             pageQuery.setOrderByColumn(null);
         } else {
+            // 非白名单列一律忽略（清空后 PageQuery 不再参与排序，避免 SqlUtil 校验抛 500）
+            pageQuery.setOrderByColumn(null);
             lqw.orderByDesc(TsClue::getCreateTime);
         }
     }
