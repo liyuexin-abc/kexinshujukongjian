@@ -138,8 +138,22 @@ def main():
             assert '待跟进' in row.inner_text(), '新线索状态不是待跟进'
             passed += 1
 
+            PHASE[0] = 'clue-export'
+            print('== 3. 线索导出下载（xlsx）')
+            with page.expect_download(timeout=30000) as dl_info:
+                page.locator('.page-head button', has_text='导出').click()
+            dl = dl_info.value
+            dl_path = dl.path()
+            page.wait_for_timeout(800)
+            raw = open(dl_path, 'rb').read()
+            print('   下载文件:', dl.suggested_filename, len(raw), 'bytes')
+            assert dl.suggested_filename.endswith('.xlsx'), '导出文件名不是 .xlsx'
+            assert len(raw) > 1000 and raw[:2] == b'PK', '导出文件为空或不是 xlsx(zip)'
+            shot(page, 'clue_exported')
+            passed += 1
+
             PHASE[0] = 'clue-follow'
-            print('== 3. 详情抽屉：查看完整电话 + 跟进')
+            print('== 4. 详情抽屉：查看完整电话 + 跟进')
             row.locator('b.link').click()
             drawer = drawer_of(page, '线索编号')
             page.wait_for_timeout(800)
@@ -156,7 +170,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'clue-convert'
-            print('== 4. 转商机')
+            print('== 5. 转商机')
             drawer.locator('.el-drawer__footer button', has_text='转为商机').click()
             page.wait_for_selector('.el-dialog', timeout=10000)
             cdlg = page.locator('.el-dialog').last
@@ -179,7 +193,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'board-drag'
-            print('== 5. 商机看板拖拽 → 需求确认')
+            print('== 6. 商机看板拖拽 → 需求确认')
             page.goto(a.base + '/eco-admin/crm/opportunity?view=board')
             page.wait_for_selector('.board', timeout=20000)
             page.wait_for_timeout(1200)
@@ -202,7 +216,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'win'
-            print('== 6. 详情关联订单并赢单')
+            print('== 7. 详情关联订单并赢单')
             page.locator('.board-col').nth(1).locator('.opp-card', has_text=clue_name).first.click()
             odr = drawer_of(page, '商机编号')
             page.wait_for_timeout(800)
@@ -228,7 +242,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'verify'
-            print('== 7. 列表显示 WON + 项目自动生成')
+            print('== 8. 列表显示 WON + 项目自动生成')
             page.keyboard.press('Escape')
             page.goto(a.base + '/eco-admin/crm/opportunity')
             page.wait_for_selector('.el-table', timeout=20000)
@@ -246,7 +260,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'project-weekly'
-            print('== 8. 项目管理：进入项目填周报')
+            print('== 9. 项目管理：进入项目填周报')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}&tab=weekly')
             pdr = drawer_of(page, '项目编号')
             page.wait_for_timeout(1000)
@@ -263,8 +277,39 @@ def main():
             assert sql(f"select project_status||'|'||progress from ts_project where project_id={project_id}") == 'IN_PROGRESS|60', '库中状态/进度未更新'
             passed += 1
 
+            PHASE[0] = 'project-milestone-sort'
+            print('== 10. 里程碑新建 ×2 + 上下箭头排序')
+            pdr.locator('.el-tabs__item', has_text='里程碑').click()
+            page.wait_for_timeout(500)
+            for nm, dt in (('E2E-里程碑A', '2026-12-20'), ('E2E-里程碑B', '2026-12-25')):
+                pdr.locator('button', has_text='新建里程碑').click()
+                page.wait_for_selector('.el-dialog', timeout=10000)
+                mdlg = page.locator('.el-dialog').last
+                mdlg.locator('.el-form-item', has_text='名称').locator('input').fill(nm)
+                mdlg.locator('.el-form-item', has_text='计划日期').locator('input').fill(dt)
+                page.keyboard.press('Enter')
+                page.wait_for_timeout(300)
+                mdlg.locator('button', has_text='保存').click()
+                page.wait_for_timeout(1200)
+            pdr = drawer_of(page, '项目编号')
+            rows = pdr.locator('.gantt-row')
+            assert rows.count() == 2, f'里程碑数不是 2：{rows.count()}'
+            names_before = [rows.nth(i).locator('.gantt-row__name').inner_text() for i in range(2)]
+            assert 'A' in names_before[0] and 'B' in names_before[1], f'初始顺序异常 {names_before}'
+            shot(page, 'milestone_before_sort')
+            rows.first.locator('button[title="下移"]').click()
+            page.wait_for_timeout(1500)
+            pdr = drawer_of(page, '项目编号')
+            rows = pdr.locator('.gantt-row')
+            names_after = [rows.nth(i).locator('.gantt-row__name').inner_text() for i in range(2)]
+            assert 'B' in names_after[0] and 'A' in names_after[1], f'下移后顺序未变 {names_after}'
+            db_order = sql(f"select string_agg(milestone_name, ',' order by sort_no) from ts_project_milestone where project_id={project_id}")
+            assert db_order == 'E2E-里程碑B,E2E-里程碑A', f'库中 sort_no 未更新：{db_order}'
+            shot(page, 'milestone_after_sort')
+            passed += 1
+
             PHASE[0] = 'project-accept-initiate'
-            print('== 9. 发起验收')
+            print('== 11. 发起验收')
             pdr.locator('.el-drawer__footer button', has_text='发起验收').click()
             page.wait_for_selector('.el-dialog', timeout=10000)
             adlg = page.locator('.el-dialog').last
@@ -277,7 +322,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'leader-confirm-accept'
-            print('== 10. ts_leader 登录 P15 确认验收')
+            print('== 12. ts_leader 登录 P15 确认验收')
             page.keyboard.press('Escape')
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_leader', 'admin123')
@@ -303,7 +348,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'close'
-            print('== 11. 负责人发起结项 → ts_leader 确认结项')
+            print('== 13. 负责人发起结项 → ts_leader 确认结项')
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
@@ -335,7 +380,7 @@ def main():
             passed += 1
 
             PHASE[0] = 'readonly'
-            print('== 12. 结项后项目详情只读')
+            print('== 14. 结项后项目详情只读')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
             pdr = drawer_of(page, '项目编号')
             page.wait_for_timeout(1000)
@@ -356,7 +401,7 @@ def main():
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')
     real = [e for e in ERRORS if not any(n in e for n in noise)]
-    print(f'\n== 步骤通过：{passed}/12')
+    print(f'\n== 步骤通过：{passed}/14')
     print('== 控制台/请求异常：', len(real))
     for e in real[:30]:
         print('  ', e[:300])
@@ -364,7 +409,7 @@ def main():
         print('  （仅已知噪音：', len(ERRORS), '条，已忽略）')
     cleanup()
     print('  数据已清理；截图目录:', SHOTS)
-    sys.exit(1 if real or passed < 12 else 0)
+    sys.exit(1 if real or passed < 14 else 0)
 
 
 if __name__ == '__main__':

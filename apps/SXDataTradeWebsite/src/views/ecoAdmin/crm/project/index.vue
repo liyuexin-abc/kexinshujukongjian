@@ -154,7 +154,7 @@
                 <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:plan']" type="primary" size="small" icon="Plus" class="ml-auto" @click="openMilestone()">新建里程碑</el-button>
               </div>
               <div v-if="detail.data.milestones?.length" class="gantt">
-                <div v-for="m in detail.data.milestones" :key="m.milestoneId" class="gantt-row" :class="{ 'gantt-row--done': m.doneFlag === '1', 'gantt-row--overdue': m.overdue }">
+                <div v-for="(m, idx) in detail.data.milestones" :key="m.milestoneId" class="gantt-row" :class="{ 'gantt-row--done': m.doneFlag === '1', 'gantt-row--overdue': m.overdue }" :data-milestone-id="m.milestoneId">
                   <div class="gantt-row__name">
                     <el-checkbox :model-value="m.doneFlag === '1'" :disabled="!detail.data.canEdit || !hasPermi('ts:project:plan')" @change="(v: any) => toggleMilestone(m, !!v)" />
                     <span class="ml-2">{{ m.milestoneName }}</span>
@@ -163,6 +163,8 @@
                   <div class="gantt-row__bar"><div class="gantt-bar" :style="ganttStyle(m)"><span>{{ m.planDate }}</span></div></div>
                   <div class="gantt-row__ops">
                     <template v-if="detail.data.canEdit && hasPermi('ts:project:plan')">
+                      <el-button link size="small" icon="Top" title="上移" :disabled="idx === 0 || sorting" @click="moveMilestone(idx, -1)" />
+                      <el-button link size="small" icon="Bottom" title="下移" :disabled="idx === detail.data.milestones!.length - 1 || sorting" @click="moveMilestone(idx, 1)" />
                       <el-button link type="primary" size="small" @click="openMilestone(m)">编辑</el-button>
                       <el-button link type="danger" size="small" @click="doRemoveMilestone(m)">删除</el-button>
                     </template>
@@ -342,7 +344,7 @@
 </template>
 
 <script setup lang="ts" name="CrmProject">
-import { addDeliverable, addMinutes, addProject, editProject, getProject, initiateAcceptance, initiateClose, listProject, markRisk, removeDeliverable, removeMilestone, saveMilestone, saveWeekly, terminateProject } from '@/api/trustspace/project';
+import { addDeliverable, addMinutes, addProject, editProject, getProject, initiateAcceptance, initiateClose, listProject, markRisk, removeDeliverable, removeMilestone, saveMilestone, saveWeekly, sortMilestones, terminateProject } from '@/api/trustspace/project';
 import { isProjectReadonly } from '@/api/trustspace/project/types';
 import type { ProjectQuick, TsProjectBo, TsProjectDeliverableBo, TsProjectDeliverableVo, TsProjectMilestoneBo, TsProjectMilestoneVo, TsProjectMinutesBo, TsProjectQuery, TsProjectVo, TsProjectWeeklyBo } from '@/api/trustspace/project/types';
 import { searchUserOptions } from '@/api/trustspace/common';
@@ -491,6 +493,21 @@ const toggleMilestone = async (m: TsProjectMilestoneVo, done: boolean) => {
   await refreshDetail();
 };
 const { run } = useConfirmAction();
+/** 里程碑排序：vuedraggable 不在依赖中，采用上下箭头按钮调整顺序，整表 PUT 批量更新 sort_no */
+const sorting = ref(false);
+const moveMilestone = async (idx: number, delta: number) => {
+  const list = detail.data?.milestones;
+  if (!list || !detail.data) return;
+  const target = idx + delta;
+  if (target < 0 || target >= list.length) return;
+  const ids = list.map((x) => x.milestoneId);
+  [ids[idx], ids[target]] = [ids[target], ids[idx]];
+  sorting.value = true;
+  try {
+    await sortMilestones(detail.data.projectId, ids);
+    await refreshDetail();
+  } finally { sorting.value = false; }
+};
 const doRemoveMilestone = (m: TsProjectMilestoneVo) => run({ message: `确定删除里程碑「${m.milestoneName}」？`, successText: '已删除' }, () => removeMilestone(m.projectId, m.milestoneId), refreshDetail);
 
 // ---------------------------------------------------------------- 周报

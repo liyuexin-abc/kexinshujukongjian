@@ -297,13 +297,17 @@ public class TsProjectServiceImpl implements ITsProjectService {
     @Transactional(rollbackFor = Exception.class)
     public void sortMilestones(Long projectId, List<Long> milestoneIds) {
         requireWritable(projectId);
+        if (milestoneIds == null || milestoneIds.isEmpty()) {
+            throw new ServiceException("排序列表不能为空");
+        }
         int i = 1;
         for (Long id : milestoneIds) {
             TsProjectMilestone m = milestoneMapper.selectById(id);
-            if (m != null && Objects.equals(m.getProjectId(), projectId)) {
-                m.setSortNo(i++);
-                milestoneMapper.updateById(m);
+            if (m == null || !Objects.equals(m.getProjectId(), projectId)) {
+                throw new ServiceException("里程碑 " + id + " 不属于该项目");
             }
+            m.setSortNo(i++);
+            milestoneMapper.updateById(m);
         }
     }
 
@@ -514,9 +518,29 @@ public class TsProjectServiceImpl implements ITsProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int markOverdue() {
-        return jdbcTemplate.update(
+        // 口径：DELAYED = plan_end_date < today 且 project_status ∈ {PENDING, IN_PROGRESS}；终态（CLOSED/TERMINATED）与已 DELAYED 的不重复处理
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+            "select project_id, project_no, project_name, owner_user_id from ts_project where del_flag = '0' and plan_end_date < current_date"
+                + " and project_status in ('PENDING','IN_PROGRESS') order by project_id");
+        if (rows.isEmpty()) {
+            return 0;
+        }
+        List<Long> ids = rows.stream().map(r -> ((Number) r.get("project_id")).longValue()).toList();
+        int n = jdbcTemplate.update(
             "update ts_project set project_status = 'DELAYED', update_time = now() where del_flag = '0' and plan_end_date < current_date"
-                + " and project_status in ('PENDING','IN_PROGRESS')");
+                + " and project_status in ('PENDING','IN_PROGRESS') and project_id = any(?)", (Object) ids.toArray(new Long[0]));
+        // 幂等：仅对本次真正翻转为 DELAYED 的项目发一次提醒；第二次触发时上面查询为空，不会重复发消息
+        for (Map<String, Object> r : rows) {
+            Object owner = r.get("owner_user_id");
+            if (owner == null) {
+                continue;
+            }
+            Long pid = ((Number) r.get("project_id")).longValue();
+            messageService.sendToUsers(MsgTypeEnum.TASK_REMIND.getCode(), null,
+                "项目「" + r.get("project_name") + "」已超期", "项目编号 " + r.get("project_no") + " 计划结束日期已过，状态置为“延期”，请及时处理",
+                BIZ, pid, ROUTE_PROJECT + "?projectId=" + pid, List.of(((Number) owner).longValue()));
+        }
+        return n;
     }
 
     // ================================================================== private · 查询
