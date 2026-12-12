@@ -25,6 +25,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         // W3：伙伴侧「我的任务」（角色 15/16；ts_todo / ts_message 的 route_path 指向此处）
+        // 架构师 R3 决策：作为跳转目标页保留静态 hidden 路由，不走菜单下发（无需侧栏入口、无按钮权限）
         path: 'task/my',
         name: 'EcoMyTask',
         component: () => import('@/views/ecoAdmin/task/my/index.vue'),
