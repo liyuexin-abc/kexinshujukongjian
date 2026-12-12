@@ -186,8 +186,9 @@ const openDetail = async (row: TsMessageVo) => {
     await readMessage(row.messageId);
     row.readFlag = true;
     detail.data.readFlag = true;
+    // 先本地 -1 即时反馈，再强制拉取服务端未读数（绕过 store 30s 节流），保证顶栏角标与收件箱一致
     messageStore.setUnread(messageStore.unreadCount - 1);
-    messageStore.refreshUnread(true);
+    await messageStore.refreshUnread(true);
   }
 };
 const readingAll = ref(false);
@@ -197,7 +198,7 @@ const handleReadAll = async () => {
     const n = (await readAllMessage()).data || 0;
     ElMessage.success(`已将 ${n} 条消息标记为已读`);
     messageStore.setUnread(0);
-    messageStore.refreshUnread(true);
+    await messageStore.refreshUnread(true);
     load();
   } finally {
     readingAll.value = false;
@@ -247,7 +248,8 @@ const doPublish = async () => {
     await publishMessage(pub.data);
     ElMessage.success('通知已发布');
     pub.visible = false;
-    messageStore.refreshUnread(true);
+    // 发布目标可能包含自己（ROLE / SPACE / ALL），强制刷新角标
+    await messageStore.refreshUnread(true);
     if (view.value === 'sent') load();
   } finally {
     pub.saving = false;

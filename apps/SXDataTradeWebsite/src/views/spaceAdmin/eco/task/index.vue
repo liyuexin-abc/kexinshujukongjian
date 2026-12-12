@@ -2,7 +2,8 @@
   标题：      spaceAdmin/eco/task/index.vue
   功能：      P20 任务协同（行业空间端 · 生态管理）
   说明：      任务列表（类型 / 状态 / 优先级 / 仅逾期筛选，逾期红标）+ 创建分派（伙伴仅 ACTIVE 可选，内部人员经 searchUserOptions）
-              + 详情抽屉（受理人 / 交付物版本 / 操作日志）+ 追加分派 / 转交 / 验收通过（评分）/ 逐项驳回（原因必填）。
+              + 详情抽屉（受理人 / 交付物版本 / 任务附件 / 操作日志，附件与交付物可在线预览）+ 追加分派 / 转交 / 验收通过（评分）/ 逐项驳回（原因必填）
+              + 「逾期扫描」手动触发（ts:task:scan；定时任务每日 09:00 同逻辑，同日幂等）。
               接口 /trustspace/task/**；PAUSED / TERMINATED 伙伴由后端拒绝分派。
   当前版本：   2.0
   创建信息：   AI研发(W3) 2026-12-12
@@ -15,6 +16,7 @@
         <div class="page-head__desc">向生态伙伴或内部人员分派任务，跟踪受理、交付物版本与验收；截止已过且未完成的任务标红为「逾期」。</div>
       </div>
       <div>
+        <el-button v-hasPermi="['ts:task:scan']" icon="AlarmClock" :loading="scanning" class="btn-overdue-scan" @click="runOverdueScan">逾期扫描</el-button>
         <el-button v-hasPermi="['ts:task:assign']" type="primary" icon="Plus" @click="openCreate">创建任务</el-button>
       </div>
     </div>
@@ -246,7 +248,7 @@
 </template>
 
 <script setup lang="ts" name="EcoTask">
-import { listTask, getTask, createTask, assignTask, transferTask, acceptanceTask, rejectTask } from '@/api/trustspace/task';
+import { listTask, getTask, createTask, assignTask, transferTask, acceptanceTask, rejectTask, overdueScanTask } from '@/api/trustspace/task';
 import type { TsTaskBo, TsTaskDeliverableVo, TsTaskQuery, TsTaskReceiverBo, TsTaskVo, TaskAction } from '@/api/trustspace/task/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
@@ -280,6 +282,24 @@ const statCards = computed(() => {
     { key: 'OVERDUE', label: '逾期', value: rows.value.filter((r) => r.overdue).length, cls: 'text-danger' }
   ];
 });
+// ---------------------------------------------------------------- 逾期扫描（手动触发；定时任务每日 09:00 同逻辑，同日幂等）
+const scanning = ref(false);
+const runOverdueScan = async () => {
+  try {
+    await ElMessageBox.confirm('扫描截止已过且未完成的任务：置为「已逾期」并向受理人与分派人发送站内提醒（同一任务每天最多提醒一次）。是否继续？', '逾期扫描', { type: 'warning' });
+  } catch {
+    return;
+  }
+  scanning.value = true;
+  try {
+    const r = (await overdueScanTask()).data;
+    ElMessage.success(`扫描 ${r.scanned} 条逾期任务：新标记 ${r.marked}，本次提醒 ${r.notified}，今日已提醒跳过 ${r.skipped}`);
+    load();
+  } finally {
+    scanning.value = false;
+  }
+};
+
 const toggleStat = (k: string) => {
   statusFilter.value = statusFilter.value === k ? '' : k;
   search();

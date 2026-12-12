@@ -1,13 +1,13 @@
 /**
  * 标题：      api/trustspace/task/index.ts
- * 功能：      任务协同接口（list / my / {id} / logs / create / assign / transfer / accept / deliver / acceptance / reject）
+ * 功能：      任务协同接口（list / my / {id} / logs / create / assign / transfer / accept / deliver / acceptance / reject / overdueScan）
  * 说明：      路由前缀 /trustspace/task/**，与 TsTaskController 一致；数组查询参数转逗号分隔。
  * 当前版本：   2.0
  * 创建信息：   AI研发(W3) 2026-12-12
  */
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
-import type { TsTaskActionBo, TsTaskBo, TsTaskLogVo, TsTaskQuery, TsTaskVo } from './types';
+import type { TsTaskActionBo, TsTaskBo, TsTaskLogVo, TsTaskOverdueScanVo, TsTaskQuery, TsTaskVo } from './types';
 
 const BASE = '/trustspace/task';
 
@@ -43,3 +43,6 @@ export const deliverTask = (data: TsTaskActionBo): AxiosPromise<void> => request
 export const acceptanceTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/acceptance`, method: 'post', data });
 
 export const rejectTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/reject`, method: 'post', data });
+
+/** 逾期扫描（手动触发；定时任务每日 09:00 同逻辑，同日幂等） */
+export const overdueScanTask = (): AxiosPromise<TsTaskOverdueScanVo> => request({ url: `${BASE}/overdueScan`, method: 'post' });

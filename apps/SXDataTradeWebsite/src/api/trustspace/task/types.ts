@@ -128,3 +128,12 @@ export interface TsTaskActionBo {
   opinion?: string;
   score?: number;
 }
+
+/** 逾期扫描结果 */
+export interface TsTaskOverdueScanVo {
+  scanned: number;
+  marked: number;
+  notified: number;
+  skipped: number;
+  notifiedTaskNos: string[];
+}
