@@ -586,6 +586,7 @@ create table ts_portal_consult (
     obj_type     varchar(10)   not null,
     obj_id       int8          not null,
     obj_name     varchar(200),
+    consult_type varchar(10)   not null default 'CONSULT',
     consult_user_id int8,
     consult_name varchar(60),
     consult_phone varchar(20),
@@ -597,5 +598,7 @@ create table ts_portal_consult (
     primary key (consult_id)
 );
 create index idx_ts_portal_consult on ts_portal_consult (space_id, status, create_time);
+create index idx_ts_portal_consult_type on ts_portal_consult (space_id, consult_type, create_time);
 comment on table  ts_portal_consult          is '门户咨询（产品 / 需求响应 / 资源咨询提供方）';
 comment on column ts_portal_consult.obj_type is 'PRODUCT / DEMAND / RESOURCE / PARTNER';
+comment on column ts_portal_consult.consult_type is 'CONSULT 咨询 / ORDER 订购·申请使用意向（二期不做下单，由运营跟进；W2 R4 折入）';

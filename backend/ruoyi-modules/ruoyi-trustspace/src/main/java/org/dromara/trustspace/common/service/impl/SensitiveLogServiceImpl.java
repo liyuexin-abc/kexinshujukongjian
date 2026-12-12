@@ -44,17 +44,39 @@ public class SensitiveLogServiceImpl implements SensitiveLogService {
         viewLogMapper.insert(log);
     }
 
+    /**
+     * 访问埋点：在调用线程（有 Sa-Token / Servlet 上下文）取 userId 与 IP，再交给异步线程落库。
+     * 修复（2026-12-12，W2 R4 发现）：原实现整个方法 @Async，异步线程无请求上下文导致 user_id / visit_ip 恒为空。
+     */
     @Override
-    @Async
     public void visit(String objType, Long objId, Long spaceId) {
         TsVisitLog log = new TsVisitLog();
         log.setObjType(objType);
         log.setObjId(objId);
         log.setSpaceId(spaceId);
-        log.setUserId(LoginHelper.isLogin() ? LoginHelper.getUserId() : null);
+        log.setUserId(safeUserId());
         log.setVisitIp(safeIp());
         log.setVisitTime(new Date());
+        self().insertVisitAsync(log);
+    }
+
+    /** 异步落库（仅做 insert，不再读任何线程上下文） */
+    @Async
+    public void insertVisitAsync(TsVisitLog log) {
         visitLogMapper.insert(log);
+    }
+
+    /** 通过代理调用自身以使 @Async 生效（同类内部直接调用不会经过 AOP） */
+    private SensitiveLogServiceImpl self() {
+        return org.dromara.common.core.utils.SpringUtils.getBean(SensitiveLogServiceImpl.class);
+    }
+
+    private Long safeUserId() {
+        try {
+            return LoginHelper.isLogin() ? LoginHelper.getUserId() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private String safeIp() {

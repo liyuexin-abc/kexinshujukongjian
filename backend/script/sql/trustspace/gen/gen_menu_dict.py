@@ -481,6 +481,7 @@ DICTS = [
     ('ts_export_format', '导出格式', [('PDF', 'PDF', ''), ('DOCX', 'DOCX', '')]),
     ('ts_space_scope', '空间范围', [('ALL', '全部子空间', ''), ('SPACE', '指定子空间', '')]),
     ('ts_topic_type', '专题类型', [('INDUSTRY', '行业专题', ''), ('REGION', '区域专题', ''), ('PARTNER', '伙伴专题', ''), ('PRODUCT', '产品专题', '')]),
+    ('ts_consult_type', '门户咨询类型', [('CONSULT', '咨询', ''), ('ORDER', '订购·申请使用', 'warning')]),  # W2 R4 折入（架构师）
     ('ts_compare_mode', '对比方式', [('MOM', '环比', ''), ('YOY', '同比', ''), ('TARGET', '与目标对比', '')]),
     ('ts_growth_line', '增长主线', [('SUBJECT', '主体规模', ''), ('PRODUCT', '产品规模', ''), ('TRADE', '交易规模', ''), ('ACTIVITY', '活跃度', '')]),
     ('ts_perf_dim', '统计维度', [('DEPT', '部门', ''), ('USER', '人员', ''), ('INDUSTRY', '行业', ''), ('PARTNER_SOURCE', '伙伴来源', '')]),
