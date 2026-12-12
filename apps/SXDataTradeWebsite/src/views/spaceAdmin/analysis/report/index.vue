@@ -16,7 +16,7 @@
         <div class="page-head__title">报告中心</div>
         <div class="page-head__desc">按模板（日 / 周 / 月 / 季 / 专题）勾选章节生成经营报告；生成任务异步执行，完成后可在线预览并下载（下载链接 30 分钟有效）。</div>
       </div>
-      <el-button v-hasPermi="['ts:report:generate']" type="primary" icon="Plus" @click="openCreate">生成报告</el-button>
+      <el-button v-hasPermi="['ts:report:generate']" type="primary" icon="Plus" @click="openCreate()">生成报告</el-button>
     </div>
 
     <!-- 统计卡 -->
@@ -81,7 +81,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="taskStatus" label="状态" width="100" sortable="custom">
-          <template #default="{ row }"><span :class="pillClass(row.taskStatus)">{{ dictLabel(ts_report_task_status, row.taskStatus) }}</span></template>
+          <template #default="{ row }"><span :class="isCanceled(row) ? pillClass('CANCELED') : pillClass(row.taskStatus)">{{ statusText(row) }}</span></template>
         </el-table-column>
         <el-table-column label="进度" width="170">
           <template #default="{ row }">
@@ -94,7 +94,8 @@
         </el-table-column>
         <el-table-column label="失败原因" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">
-            <span v-if="row.taskStatus === 'FAILED'" style="color: #f56c6c">{{ row.failReason || '-' }}<span v-if="row.retryCount">（已重试 {{ row.retryCount }} 次）</span></span>
+            <span v-if="isCanceled(row)" style="color: #909399">用户取消<span v-if="row.retryCount">（已重试 {{ row.retryCount }} 次）</span></span>
+            <span v-else-if="row.taskStatus === 'FAILED'" style="color: #f56c6c">{{ row.failReason || '-' }}<span v-if="row.retryCount">（已重试 {{ row.retryCount }} 次）</span></span>
             <span v-else>-</span>
           </template>
         </el-table-column>
@@ -191,7 +192,7 @@
         <el-steps :active="stepOf(detail.data.taskStatus)" :finish-status="detail.data.taskStatus === 'FAILED' ? 'error' : 'success'" simple class="mb-4">
           <el-step title="排队中" />
           <el-step title="生成中" />
-          <el-step :title="detail.data.taskStatus === 'FAILED' ? '失败' : '成功'" />
+          <el-step :title="isCanceled(detail.data) ? '已取消' : detail.data.taskStatus === 'FAILED' ? '失败' : '成功'" />
         </el-steps>
         <el-descriptions :column="2" border>
           <el-descriptions-item label="报告标题" :span="2">{{ detail.data.reportTitle }}</el-descriptions-item>
@@ -199,7 +200,7 @@
           <el-descriptions-item label="统计周期">{{ detail.data.periodValue }}</el-descriptions-item>
           <el-descriptions-item label="空间范围">{{ detail.data.spaceName }}</el-descriptions-item>
           <el-descriptions-item label="导出格式">{{ detail.data.exportFormat }}</el-descriptions-item>
-          <el-descriptions-item label="状态"><span :class="pillClass(detail.data.taskStatus)">{{ dictLabel(ts_report_task_status, detail.data.taskStatus) }}</span></el-descriptions-item>
+          <el-descriptions-item label="状态"><span :class="isCanceled(detail.data) ? pillClass('CANCELED') : pillClass(detail.data.taskStatus)">{{ statusText(detail.data) }}</span></el-descriptions-item>
           <el-descriptions-item label="进度"><el-progress :percentage="detail.data.progress || 0" :stroke-width="8" /></el-descriptions-item>
           <el-descriptions-item label="章节" :span="2">
             <el-tag v-for="c in detail.data.sectionList" :key="c" size="small" class="mr-1">{{ sectionTitle(c) }}</el-tag>
@@ -275,6 +276,7 @@ import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList, useConfirmAction } from '@/hooks/trustspace';
+import { useRoute } from 'vue-router';
 import { useSpaceStore } from '@/store/modules/space';
 import { parseTime } from '@/utils/ruoyi';
 
@@ -307,6 +309,7 @@ const stats = computed(() => {
 });
 
 // ---------------------------------------------------------------- 模板
+const route = useRoute();
 const templates = ref<TsReportTemplateVo[]>([]);
 const sectionMap = computed(() => {
   const m: Record<string, string> = {};
@@ -387,9 +390,13 @@ const onTemplateChange = () => {
 const onTopicRange = (v: string[] | null) => {
   form.data.periodValue = v && v.length === 2 ? `${v[0]}-${v[1]}` : '';
 };
-const openCreate = async () => {
+/** 取消 = FAILED + fail_reason「用户取消」（架构师裁定不改 DDL，前端单独呈现为「已取消」） */
+const isCanceled = (row?: TsReportTaskVo | null) => !!row && row.taskStatus === 'FAILED' && row.failReason === '用户取消';
+const statusText = (row: TsReportTaskVo) => (isCanceled(row) ? '已取消' : dictLabel(ts_report_task_status.value, row.taskStatus));
+const openCreate = async (templateCode?: string) => {
   await Promise.all([loadTemplates(), spaceStore.loadMySpaces()]);
-  form.data = { templateCode: 'MONTHLY', periodValue: '', spaceScope: 'ALL', spaceId: null, sections: [], exportFormat: 'PDF', reportTitle: '', notifyUserIds: [] };
+  const tpl = (templateCode && templates.value.some((t) => t.templateCode === templateCode) ? templateCode : 'MONTHLY') as TsReportTaskBo['templateCode'];
+  form.data = { templateCode: tpl, periodValue: '', spaceScope: 'ALL', spaceId: null, sections: [], exportFormat: 'PDF', reportTitle: '', notifyUserIds: [] };
   onTemplateChange();
   form.visible = true;
 };
@@ -526,7 +533,13 @@ watch(
   }
 );
 
-onMounted(loadTemplates);
+onMounted(async () => {
+  await loadTemplates();
+  // P04 需求洞察「生成需求热点分析报告」入口：/space-admin/analysis/report?action=create&template=TOPIC
+  if (route.query.action === 'create') {
+    openCreate(String(route.query.template || ''));
+  }
+});
 </script>
 
 <style lang="scss" scoped>

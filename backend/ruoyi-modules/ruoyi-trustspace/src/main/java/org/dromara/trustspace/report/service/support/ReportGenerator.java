@@ -1,5 +1,7 @@
 package org.dromara.trustspace.report.service.support;
 
+import cn.dev33.satoken.context.mock.SaTokenContextMockUtil;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,10 +30,11 @@ import java.time.LocalDate;
 import java.util.*;
 
 /**
- * 报告异步生成器：QUEUED → RUNNING → SUCCESS / FAILED；进度按章节推进；产出 PDF（占位实现）→ 文件存储 → 通知收件人
+ * 报告异步生成器：QUEUED → RUNNING → SUCCESS / FAILED；进度按章节推进；产出 PDF（openhtmltopdf，字体缺失回退 SimplePdfWriter）→ 文件存储 → 通知收件人
  * <p>
- * 说明：运行在 Spring 异步线程池（application.yml spring.task.execution），无登录上下文，创建人信息由调用方显式传入。
- * 版本：v2.0.0-m1  创建：AI研发(W7)  日期：2026-12-12
+ * 说明：运行在 Spring 异步线程池（application.yml spring.task.execution）。章节指标取自 W6 ITsStatService（按登录态收敛空间范围），
+ * 因此异步线程内以操作人的 Sa-Token 令牌挂载 Mock 上下文（SaTokenContextMockUtil + setTokenValueToStorage），数据范围与操作人在 P21–P23 页面所见一致。
+ * 版本：v2.0.0-m2  创建：AI研发(W7)  日期：2026-12-12
  *
  * @author AI研发
  */
@@ -47,6 +50,7 @@ public class ReportGenerator {
     private final TsReportMapper reportMapper;
     private final TsReportSectionMapper sectionMapper;
     private final ReportSectionBuilder sectionBuilder;
+    private final ReportPdfRenderer pdfRenderer;
     private final ReportFileStore fileStore;
     private final ITsSpaceService spaceService;
     private final ITsMessageService messageService;
@@ -54,12 +58,24 @@ public class ReportGenerator {
     private final JdbcTemplate jdbc;
 
     @Async
-    public void generateAsync(Long taskId, Long operatorId, String operatorName) {
-        generate(taskId, operatorId, operatorName);
+    public void generateAsync(Long taskId, Long operatorId, String operatorName, String token) {
+        generate(taskId, operatorId, operatorName, token);
     }
 
-    /** 同步生成（供异步入口与测试调用） */
-    public void generate(Long taskId, Long operatorId, String operatorName) {
+    /** 同步生成（供异步入口与测试调用）：在操作人令牌的 Mock 上下文中执行 */
+    public void generate(Long taskId, Long operatorId, String operatorName, String token) {
+        SaTokenContextMockUtil.setMockContext();
+        try {
+            if (StringUtils.isNotBlank(token)) {
+                StpUtil.setTokenValueToStorage(token);
+            }
+            doGenerate(taskId, operatorId, operatorName);
+        } finally {
+            SaTokenContextMockUtil.clearContext();
+        }
+    }
+
+    private void doGenerate(Long taskId, Long operatorId, String operatorName) {
         TsReportTask task = taskMapper.selectById(taskId);
         if (task == null) {
             return;
@@ -113,7 +129,7 @@ public class ReportGenerator {
             // 3) 逐章节生成（每章后检查是否被取消）
             ReportSectionBuilder.Ctx ctx = ReportSectionBuilder.Ctx.of(spaceId, scopeName, range[0], range[1]);
             List<Map<String, Object>> structure = new ArrayList<>();
-            List<SimplePdfWriter.Section> pdfSections = new ArrayList<>();
+            List<ReportPdfRenderer.Section> pdfSections = new ArrayList<>();
             for (int i = 0; i < codes.size(); i++) {
                 ensureRunning(taskId, runNo);
                 ReportSectionBuilder.Built b = sectionBuilder.build(codes.get(i), ctx);
@@ -131,17 +147,36 @@ public class ReportGenerator {
                 st.put("title", b.title());
                 st.put("sectionId", sec.getSectionId());
                 structure.add(st);
-                pdfSections.add(new SimplePdfWriter.Section((i + 1) + "、" + b.title(), SimplePdfWriter.htmlToText(b.html())));
-                progress(taskId, (int) Math.floor(5 + 85.0 * (i + 1) / codes.size()), runNo);
+                pdfSections.add(new ReportPdfRenderer.Section(b.code(), b.title(), b.html(), b.chartJson()));
+                progress(taskId, (int) Math.floor(5 + 80.0 * (i + 1) / codes.size()), runNo);
             }
 
-            // 4) 产出文件（占位：零依赖 PDF；架构师批准 openhtmltopdf 后替换为 HTML→PDF）
+            // 4) 产出文件：openhtmltopdf（页眉 / 页脚 / 目录 / 图表 PNG）；CJK 字体不可用或渲染异常时回退零依赖 SimplePdfWriter
             ensureRunning(taskId, runNo);
-            String sub = "统计周期：" + range[0] + " 至 " + range[1] + "　范围：" + scopeName + "　生成人：" + (operatorName == null ? "系统" : operatorName)
-                + "　生成时间：" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date());
-            SimplePdfWriter.Result pdf = SimplePdfWriter.render(task.getReportTitle(), sub, pdfSections);
+            String period = "统计周期：" + range[0] + " 至 " + range[1];
+            String meta = "生成人：" + (operatorName == null ? "系统" : operatorName) + "　生成时间：" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date());
+            byte[] pdfBytes;
+            int pageCount;
+            if (pdfRenderer.available()) {
+                try {
+                    ReportPdfRenderer.Result pdf = pdfRenderer.render(task.getReportTitle(), scopeName, period, meta, pdfSections, true);
+                    pdfBytes = pdf.bytes();
+                    pageCount = pdf.pageCount();
+                } catch (Exception e) {
+                    log.warn("[W7] openhtmltopdf 渲染失败，回退 SimplePdfWriter task={}", task.getTaskNo(), e);
+                    SimplePdfWriter.Result pdf = simple(task.getReportTitle(), period + "　范围：" + scopeName + "　" + meta, pdfSections);
+                    pdfBytes = pdf.bytes();
+                    pageCount = pdf.pageCount();
+                }
+            } else {
+                log.warn("[W7] CJK 字体不可用，使用 SimplePdfWriter 兜底 task={}", task.getTaskNo());
+                SimplePdfWriter.Result pdf = simple(task.getReportTitle(), period + "　范围：" + scopeName + "　" + meta, pdfSections);
+                pdfBytes = pdf.bytes();
+                pageCount = pdf.pageCount();
+            }
+            progress(taskId, 92, runNo);
             File tmp = Files.createTempFile("ts-report-", ".pdf").toFile();
-            Files.write(tmp.toPath(), pdf.bytes());
+            Files.write(tmp.toPath(), pdfBytes);
             ReportFileStore.Stored stored;
             try {
                 stored = fileStore.save(tmp, fileName(reportId));
@@ -152,7 +187,7 @@ public class ReportGenerator {
             ru.setReportId(reportId);
             ru.setOssId(stored.ossId());
             ru.setFileSize(stored.fileSize());
-            ru.setPageCount(pdf.pageCount());
+            ru.setPageCount(pageCount);
             ru.setStructureJson(JsonUtils.toJsonString(structure));
             reportMapper.updateById(ru);
 
@@ -171,7 +206,8 @@ public class ReportGenerator {
             }
             todoService.done(TsConstants.TodoBiz.REPORT, taskId);
             notify(task, operatorId, true, null);
-            log.info("[W7] 报告任务 {} 生成成功 reportId={} pages={}", task.getTaskNo(), reportId, pdf.pageCount());
+            log.info("[W7] 报告任务 {} 生成成功 reportId={} pages={} renderer={}", task.getTaskNo(), reportId, pageCount,
+                pdfRenderer.available() ? "openhtmltopdf/" + pdfRenderer.fontSource() : "SimplePdfWriter");
         } catch (CanceledException ce) {
             cleanup(reportId);
             log.info("[W7] 报告任务 {} 已被取消", task.getTaskNo());
@@ -194,6 +230,15 @@ public class ReportGenerator {
 
     public static String fileName(Long reportId) {
         return "report-" + reportId + ".pdf";
+    }
+
+    private static SimplePdfWriter.Result simple(String title, String sub, List<ReportPdfRenderer.Section> sections) {
+        List<SimplePdfWriter.Section> ss = new ArrayList<>();
+        for (int i = 0; i < sections.size(); i++) {
+            ReportPdfRenderer.Section s = sections.get(i);
+            ss.add(new SimplePdfWriter.Section((i + 1) + "、" + s.title(), SimplePdfWriter.htmlToText(s.html())));
+        }
+        return SimplePdfWriter.render(title, sub, ss);
     }
 
     /** 取消：由 Service 在事务内置状态，生成线程在章节边界感知 */
