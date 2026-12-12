@@ -116,14 +116,20 @@ public class TsInsightServiceImpl implements ITsInsightService {
         List<Map<String, Object>> rows = jdbc.queryForList("select demand_type as k, count(1) as c, coalesce(sum(expected_value),0) as a from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?"
             + f.sql + " group by demand_type", f.args(ts(pr.getStart()), ts(pr.getEnd().plusDays(1))));
         long total = rows.stream().mapToLong(r -> num(r.get("c")).longValue()).sum();
+        // 各类型转化商机数（商机 demand_id 关联到周期内该类型需求）
+        List<Map<String, Object>> conv = jdbc.queryForList("select d.demand_type as k, count(1) as c from ts_opportunity o join ts_demand d on d.demand_id = o.demand_id where o.del_flag = '0' and d.del_flag = '0' and d.create_time >= ? and d.create_time < ?"
+            + f.sql.replace(" and industry_code", " and d.industry_code").replace(" and demand_type", " and d.demand_type").replace(" and space_id", " and d.space_id") + " group by d.demand_type", f.args(ts(pr.getStart()), ts(pr.getEnd().plusDays(1))));
         List<TsInsightItemVo> out = new ArrayList<>();
         TYPE_LABEL.forEach((code, label) -> {
             Map<String, Object> r = rows.stream().filter(x -> code.equals(x.get("k"))).findFirst().orElse(null);
             long c = r == null ? 0 : num(r.get("c")).longValue();
+            long cv = conv.stream().filter(x -> code.equals(x.get("k"))).findFirst().map(x -> num(x.get("c")).longValue()).orElse(0L);
             TsInsightItemVo v = new TsInsightItemVo();
             v.setCode(code);
             v.setName(label);
             v.setCount(c);
+            v.setConvertedOpps(cv);
+            v.setConvertRate(c == 0 ? null : BigDecimal.valueOf(cv * 100.0 / c).setScale(1, RoundingMode.HALF_UP));
             v.setAmount(r == null ? BigDecimal.ZERO : dec(r.get("a")));
             v.setShare(total == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(c * 100.0 / total).setScale(1, RoundingMode.HALF_UP));
             out.add(v);
@@ -149,7 +155,7 @@ public class TsInsightServiceImpl implements ITsInsightService {
                 if (tag.isEmpty()) {
                     continue;
                 }
-                TsInsightItemVo v = agg.computeIfAbsent(tag, k -> new TsInsightItemVo(k, k, 0L, BigDecimal.ZERO, null, null, null, null, null));
+                TsInsightItemVo v = agg.computeIfAbsent(tag, k -> new TsInsightItemVo(k, k, 0L, BigDecimal.ZERO, null, null, null, null, null, null, null));
                 v.setCount(v.getCount() + 1);
                 v.setAmount(v.getAmount().add(r.get("expected_value") == null ? BigDecimal.ZERO : dec(r.get("expected_value"))));
                 if (v.getExtra() == null) {
@@ -180,6 +186,10 @@ public class TsInsightServiceImpl implements ITsInsightService {
         vo.setPrevDemands(count("select count(1) from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?" + f.sql, f.args(ts(pr.getPrevStart()), ts(pr.getPrevEnd().plusDays(1)))));
         vo.setRatio(ratio(vo.getTotalDemands(), vo.getPrevDemands()));
         vo.setTotalExpectedValue(sum("select coalesce(sum(expected_value),0) from ts_demand where del_flag = '0' and create_time >= ? and create_time < ?" + f.sql, f.args(ts(pr.getStart()), ts(pr.getEnd().plusDays(1)))));
+        // 转化商机数：商机 demand_id 关联到周期内需求（过滤条件作用于需求表 d）
+        vo.setConvertedOpps(count("select count(1) from ts_opportunity o join ts_demand d on d.demand_id = o.demand_id where o.del_flag = '0' and d.del_flag = '0' and d.create_time >= ? and d.create_time < ?"
+            + f.sql.replace(" and industry_code", " and d.industry_code").replace(" and demand_type", " and d.demand_type").replace(" and space_id", " and d.space_id"), f.args(ts(pr.getStart()), ts(pr.getEnd().plusDays(1)))));
+        vo.setConvertRate(vo.getTotalDemands() == 0 ? null : BigDecimal.valueOf(vo.getConvertedOpps() * 100.0 / vo.getTotalDemands()).setScale(1, RoundingMode.HALF_UP));
         vo.setUnclaimed(count("select count(1) from ts_demand where del_flag = '0' and demand_status = 'UNCLAIMED'" + f.sql, f.args()));
         vo.setFollowing(count("select count(1) from ts_demand where del_flag = '0' and demand_status = 'FOLLOWING'" + f.sql, f.args()));
         List<TsInsightItemVo> hot = hot(bo);

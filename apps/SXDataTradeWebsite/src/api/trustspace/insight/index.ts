@@ -24,6 +24,8 @@ const PERF = '/trustspace/perf';
 export const getPerfTeam = (params: TsPerfQuery): AxiosPromise<TsPerfRowVo[]> => request({ url: `${PERF}/team`, method: 'get', params });
 export const getPerfChannel = (params: TsPerfQuery): AxiosPromise<TsPerfRowVo[]> => request({ url: `${PERF}/channel`, method: 'get', params });
 export const getPerfBoard = (params: TsPerfQuery): AxiosPromise<TsPerfBoardVo> => request({ url: `${PERF}/board`, method: 'get', params });
+/** 导出路径（POST 表单；tab=team|channel；后端 5000 行守卫） */
+export const PERF_EXPORT_URL = `${PERF}/export`;
 
 // P16 项目统计（TsProjectStatController，与 W5 /trustspace/project/** 不同控制器）
 const PSTAT = '/trustspace/project/stat';

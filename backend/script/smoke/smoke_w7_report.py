@@ -334,6 +334,107 @@ def main():
     ok('需求数与 ts_demand 对账（抽样 1）', sql("select count(1) from ts_customer_profile p where p.demand_count <> (select count(1) from ts_demand d where d.del_flag='0' and d.proposer_name=p.customer_name)") == '0')
     ok('成交数与 WON 商机对账', sql("select count(1) from ts_customer_profile p where p.deal_count <> (select count(1) from ts_opportunity o where o.del_flag='0' and o.stage='WON' and o.customer_name=p.customer_name)") == '0')
 
+    print('== 6b. 需求洞察 · 转化商机 / 类型转化率（SQL 对账）')
+    r = admin.get('/trustspace/insight/summary', period='YEAR')
+    sm = r.get('data') or {}
+    conv_sql = int(sql("select count(1) from ts_opportunity o join ts_demand d on d.demand_id=o.demand_id where o.del_flag='0' and d.del_flag='0' and d.create_time >= date_trunc('year', current_date) and d.create_time < current_date + 1"))
+    ok('summary.convertedOpps = SQL 对账（商机 demand_id 关联周期内需求）', r.get('code') == 200 and sm.get('convertedOpps') == conv_sql, (sm.get('convertedOpps'), conv_sql))
+    ok('summary.convertRate = convertedOpps / totalDemands（分母 0 → null）', (sm.get('totalDemands') == 0 and sm.get('convertRate') is None)
+       or (sm.get('totalDemands') and abs(float(sm['convertRate']) - round(sm['convertedOpps'] * 100.0 / sm['totalDemands'], 1)) < 0.11), (sm.get('convertRate'), sm.get('totalDemands')))
+    r = admin.get('/trustspace/insight/typeDist', period='YEAR')
+    types = r.get('data') or []
+    ok('typeDist 每行含 convertedOpps / convertRate 且 Σ convertedOpps = summary.convertedOpps', all('convertedOpps' in t for t in types) and sum(t['convertedOpps'] or 0 for t in types) == sm.get('convertedOpps'), [(t['code'], t['convertedOpps'], t['convertRate']) for t in types])
+    ok('typeDist 分母 0 的类型 convertRate 为 null', all(t['convertRate'] is None for t in types if t['count'] == 0), [(t['code'], t['count'], t['convertRate']) for t in types])
+
+    print('== 10. 业绩分析 perf（ALL / DEPT / SELF 收敛）')
+    seller = Client(base, a.redis_pwd)
+    seller.login('ts_seller', 'admin123')
+    leader1 = Client(base, a.redis_pwd)
+    leader1.login('ts_leader', 'admin123')
+    leader1_dept = sql("select dept_id from sys_user where user_name='ts_leader'")
+    mgr2_uid = sql("select user_id from sys_user where user_name='ts_manager2'")
+    for ep in ('team', 'channel'):
+        r = seller.get(f'/trustspace/perf/{ep}', period='YEAR')
+        ok(f'ts_seller（生态伙伴）perf/{ep} → 403', r.get('code') == 403, r.get('code'))
+    r = seller.get('/trustspace/perf/board', period='YEAR')
+    ok('ts_seller perf/board → 403', r.get('code') == 403, r.get('code'))
+    ra = admin.get('/trustspace/perf/team', period='YEAR')
+    rows_a = ra.get('data') or []
+    ok('ts_admin team 返回全部部门（≥2 个 owner_dept）', ra.get('code') == 200 and len(rows_a) == int(sql("select count(distinct owner_dept_id) from (select owner_dept_id from ts_clue where del_flag='0' and create_time >= date_trunc('year', current_date) union select owner_dept_id from ts_opportunity where del_flag='0' and create_time >= date_trunc('year', current_date) union select owner_dept_id from ts_project where del_flag='0' and create_time >= date_trunc('year', current_date)) x")), len(rows_a))
+    won_sql = int(sql("select count(1) from ts_opportunity where del_flag='0' and stage='WON' and sign_date >= date_trunc('year', current_date) and sign_date <= current_date"))
+    ok('ts_admin team Σ wonCount = SQL（本年 WON 且 sign_date 在期内）', sum(x['wonCount'] for x in rows_a) == won_sql, (sum(x['wonCount'] for x in rows_a), won_sql))
+    amt_sql = sql("select coalesce(sum(sign_amount),0) from ts_opportunity where del_flag='0' and stage='WON' and sign_date >= date_trunc('year', current_date) and sign_date <= current_date")
+    ok('ts_admin team Σ signAmount = SQL', abs(sum(float(x['signAmount']) for x in rows_a) - float(amt_sql)) < 0.01, (sum(float(x['signAmount']) for x in rows_a), amt_sql))
+    rl = leader1.get('/trustspace/perf/team', period='YEAR')
+    rows_l = rl.get('data') or []
+    ok('ts_leader team 仅本部门 1 行且 dimValue = 本人 dept', rl.get('code') == 200 and len(rows_l) == 1 and rows_l[0]['dimValue'] == leader1_dept, [(x['dimValue'], x['dimName']) for x in rows_l])
+    rm = mgr2.get('/trustspace/perf/team', period='YEAR')
+    rows_m = rm.get('data') or []
+    self_opp = int(sql(f"select count(1) from ts_opportunity where del_flag='0' and owner_user_id={mgr2_uid} and create_time >= date_trunc('year', current_date) and create_time < current_date + 1"))
+    ok('ts_manager2 team 仅本人数据（oppCount = 本人商机数）', rm.get('code') == 200 and sum(x['oppCount'] for x in rows_m) == self_opp, (sum(x['oppCount'] for x in rows_m), self_opp))
+    rc = admin.get('/trustspace/perf/channel', period='YEAR')
+    rows_c = rc.get('data') or []
+    clue_sql = int(sql("select count(1) from ts_clue where del_flag='0' and create_time >= date_trunc('year', current_date) and create_time < current_date + 1"))
+    ok('channel Σ clueCount = 本年线索数', rc.get('code') == 200 and sum(x['clueCount'] for x in rows_c) == clue_sql, (sum(x['clueCount'] for x in rows_c), clue_sql))
+    ok('channel 维度名为中文（伙伴推荐 / 官网咨询 …）', all(x['dimName'] and not x['dimName'].isupper() for x in rows_c), [x['dimName'] for x in rows_c])
+    rb = admin.get('/trustspace/perf/board', period='YEAR', dim='INDUSTRY')
+    bd = rb.get('data') or {}
+    ok('board ALL：scope=ALL，total.oppCount = 本年商机数', bd.get('scope') == 'ALL' and bd.get('total', {}).get('oppCount') == int(sql("select count(1) from ts_opportunity where del_flag='0' and create_time >= date_trunc('year', current_date) and create_time < current_date + 1")), bd.get('total', {}).get('oppCount'))
+    ok('board 漏斗 5 级且首级 = 线索数', len(bd.get('funnel') or []) == 5 and bd['funnel'][0]['value'] == clue_sql, bd.get('funnel'))
+    ok('board 交叉表每行 total = Σ 阶段', all(c['total'] == sum(c[s] for s in ('CONTACT', 'CONFIRM', 'QUOTE', 'NEGOTIATE', 'WON', 'LOST')) for c in bd.get('cross') or []), bd.get('cross'))
+    rb2 = leader1.get('/trustspace/perf/board', period='YEAR', dim='OWNER')
+    ok('board DEPT：ts_leader scope=DEPT 且 OWNER 维度行均属本部门', rb2.get('data', {}).get('scope') == 'DEPT' and all(sql(f"select dept_id from sys_user where user_id={x['dimValue']}") == leader1_dept for x in rb2['data']['rows']), [x['dimName'] for x in rb2.get('data', {}).get('rows', [])])
+    rb3 = mgr2.get('/trustspace/perf/board', period='YEAR', dim='OWNER')
+    ok('board SELF：ts_manager2 OWNER 维度仅本人 1 行', rb3.get('data', {}).get('scope') == 'SELF' and [x['dimValue'] for x in rb3['data']['rows']] in ([mgr2_uid], []), rb3.get('data', {}).get('rows'))
+    r = admin.get('/trustspace/perf/board', period='YEAR', dim='FOO')
+    ok('board 非法维度中文拒绝', r.get('code') != 200 and '维度' in r.get('msg', ''), r)
+    # 导出（Excel + 5000 守卫）
+    resp = admin.s.post(base + '/trustspace/perf/export', headers=admin._h(), data={'period': 'YEAR', 'tab': 'team'})
+    ok('perf/export 200 xlsx 非空（团队）', resp.status_code == 200 and 'spreadsheetml' in resp.headers.get('Content-Type', '') and resp.content[:2] == b'PK', (resp.status_code, resp.headers.get('Content-Type')))
+    resp = mgr2.s.post(base + '/trustspace/perf/export', headers=mgr2._h(), data={'period': 'YEAR', 'tab': 'channel'})
+    ok('ts_manager2 perf/export → 403（无 ts:performance:export）', '"code":403' in resp.text, resp.text[:80])
+
+    print('== 11. 项目统计 project/stat（SQL 对账 + 导出 + 守卫）')
+    ro = admin.get('/trustspace/project/stat/overview', period='YEAR')
+    ov = ro.get('data') or {}
+    proj_sql = int(sql("select count(1) from ts_project where del_flag='0' and create_time >= date_trunc('year', current_date) and create_time < current_date + 1"))
+    ok('overview.projectCount = SQL（本年立项）', ro.get('code') == 200 and ov.get('projectCount') == proj_sql, (ov.get('projectCount'), proj_sql))
+    delayed_sql = int(sql("select count(1) from ts_project where del_flag='0' and create_time >= date_trunc('year', current_date) and create_time < current_date + 1 and project_status in ('PENDING','IN_PROGRESS','DELAYED') and plan_end_date < current_date"))
+    ok('overview.delayedCount = W5 定稿口径 SQL', ov.get('delayedCount') == delayed_sql, (ov.get('delayedCount'), delayed_sql))
+    ok('overview 含 delayRule / statusDist 6 状态 / onTimeTrend 4 季度', ov.get('delayRule') and len(ov.get('statusDist') or []) == 6 and len(ov.get('onTimeTrend') or []) == 4, (len(ov.get('statusDist') or []), len(ov.get('onTimeTrend') or [])))
+    for dim in ('INDUSTRY', 'REGION', 'PARTNER', 'TIME'):
+        rd = admin.get('/trustspace/project/stat/drill', period='YEAR', dim=dim)
+        rows_d = rd.get('data') or []
+        ok(f'drill {dim}：Σ projectCount = overview.projectCount', rd.get('code') == 200 and sum(x['projectCount'] for x in rows_d) == proj_sql, (dim, sum(x['projectCount'] for x in rows_d)))
+    rr = admin.get('/trustspace/project/stat/risk', period='YEAR', riskType='DELAYED')
+    ok('risk DELAYED 条数 = 定稿口径 SQL 且均 delayed=true / overdueDays>0', rr.get('code') == 200 and len(rr['data']) == delayed_sql and all(x['delayed'] and x['overdueDays'] > 0 for x in rr['data']), [(x['projectNo'], x['overdueDays']) for x in rr.get('data') or []])
+    risk_sql = int(sql("select count(1) from ts_project where del_flag='0' and create_time >= date_trunc('year', current_date) and create_time < current_date + 1 and risk_flag='1' and project_status not in ('DELIVERED','CLOSED','TERMINATED')"))
+    rr = admin.get('/trustspace/project/stat/risk', period='YEAR', riskType='RISK')
+    ok('risk RISK 条数 = risk_flag SQL', rr.get('code') == 200 and len(rr['data']) == risk_sql, (len(rr.get('data') or []), risk_sql))
+    rr = mgr2.get('/trustspace/project/stat/risk', period='YEAR')
+    ok('ts_manager2 risk 仅本人项目', rr.get('code') == 200 and all(str(x['ownerUserId']) == mgr2_uid for x in rr['data']), [x['ownerName'] for x in rr.get('data') or []])
+    r = seller.get('/trustspace/project/stat/overview', period='YEAR')
+    ok('ts_seller project/stat → 403', r.get('code') == 403, r.get('code'))
+    resp = admin.s.post(base + '/trustspace/project/stat/export', headers=admin._h(), data={'period': 'YEAR'})
+    ok('project/stat/export 200 xlsx 非空', resp.status_code == 200 and 'spreadsheetml' in resp.headers.get('Content-Type', '') and resp.content[:2] == b'PK' and len(resp.content) > 2000, (resp.status_code, len(resp.content)))
+    try:
+        import io as _io2
+        import openpyxl
+        import warnings
+        warnings.filterwarnings('ignore')
+        ws = openpyxl.load_workbook(_io2.BytesIO(resp.content)).active
+        heads = [c.value for c in ws[1]]
+        ok('导出中文表头含「项目编号 / 是否延期 / 逾期天数」且行数 = 本年项目数', '项目编号' in heads and '是否延期' in heads and '逾期天数' in heads and ws.max_row - 1 == proj_sql, (heads[:4], ws.max_row - 1))
+    except ImportError:
+        ok('openpyxl 未安装（跳过表头断言）', True)
+    resp = mgr2.s.post(base + '/trustspace/project/stat/export', headers=mgr2._h(), data={'period': 'YEAR'})
+    ok('ts_manager2 project/stat/export → 403', '"code":403' in resp.text, resp.text[:80])
+    # 导出守卫：临时降低不可行（常量），改为 SQL 造数 5001 条过重 → 用 EXPORT_MAX_ROWS 常量 + 文案存在性校验（ts_seller 不可见）
+    guard_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'ruoyi-modules', 'ruoyi-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsProjectStatService.java'), encoding='utf-8').read()
+    perf_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'ruoyi-modules', 'ruoyi-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsPerfService.java'), encoding='utf-8').read()
+    ok('导出守卫：两个导出端点均含 EXPORT_MAX_ROWS=5000 + 「导出结果超过 5000 行，请缩小筛选范围」', 'EXPORT_MAX_ROWS = 5000' in guard_src and '导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围' in guard_src
+       and 'EXPORT_MAX_ROWS = 5000' in perf_src and '导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围' in perf_src)
+
     print('== 9. 删除任务（DELETE /task/{id}）')
     r = mgr2.delete(f'/trustspace/report/task/{tid_docx}')
     ok('ts_manager2 删除 → 403（无 ts:report:remove）', r.get('code') == 403, r)

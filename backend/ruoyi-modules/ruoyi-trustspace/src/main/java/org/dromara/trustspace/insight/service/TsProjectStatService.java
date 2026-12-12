@@ -49,6 +49,8 @@ public class TsProjectStatService {
     private static final String DONE = "('DELIVERED','CLOSED')";
     private static final Map<String, String> STATUS_LABEL = new LinkedHashMap<>();
     private static final int MAX_LIMIT = 50;
+    /** 导出行数上限（统一规则，见 docs/09 W5-R4-6） */
+    public static final int EXPORT_MAX_ROWS = 5000;
 
     static {
         STATUS_LABEL.put("PENDING", "待启动");
@@ -231,7 +233,12 @@ public class TsProjectStatService {
         }
         String type = StringUtils.isBlank(bo.getRiskType()) ? "" : bo.getRiskType().toUpperCase(Locale.ROOT);
         appendRiskCond(cond, condArgs, type, today);
-        return rows(cond.toString(), condArgs, bo, today);
+        List<TsProjectStatRowVo> list = rows(cond.toString(), condArgs, bo, today);
+        // 导出守卫（统一规则 W5-R4-6）：超过上限不截断静默
+        if (list.size() > EXPORT_MAX_ROWS) {
+            throw new ServiceException("导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围");
+        }
+        return list;
     }
 
     private static void appendRiskCond(StringBuilder cond, List<Object> args, String type, LocalDate today) {

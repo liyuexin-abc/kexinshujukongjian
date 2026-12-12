@@ -40,6 +40,8 @@ public class TsPerfService {
     private static final Map<String, String> STAGE_LABEL = Map.of("CONTACT", "初步接触", "CONFIRM", "需求确认", "QUOTE", "方案报价", "NEGOTIATE", "商务谈判", "WON", "赢单", "LOST", "输单");
     private static final Map<String, String> SOURCE_LABEL = Map.of("PARTNER", "伙伴推荐", "WEBSITE", "官网咨询", "EXPO", "展会", "PHONE", "电话咨询", "REFERRAL", "客户转介", "DEMAND", "需求库转化", "OTHER", "其他");
     private static final int MAX_LIMIT = 50;
+    /** 导出行数上限（统一规则，见 docs/09 W5-R4-6） */
+    public static final int EXPORT_MAX_ROWS = 5000;
 
     private final JdbcTemplate jdbc;
 
@@ -97,6 +99,21 @@ public class TsPerfService {
             concat(new Object[]{pr.getPrevStart(), pr.getPrevEnd()}, p), (k, rs) -> row(rows, k).setPrevSignAmount(rs.getBigDecimal("amt")));
         rows.values().forEach(r -> r.setDimName(SOURCE_LABEL.getOrDefault(r.getDimValue(), r.getDimValue())));
         return finish(rows, limit(bo));
+    }
+
+    /** P12 导出（团队 / 渠道）：全量行（不受 limit 截断）+ 5000 行守卫 */
+    public List<TsPerfRowVo> listForExport(TsPerfQueryBo bo, String tab) {
+        TsPerfQueryBo q = new TsPerfQueryBo();
+        q.setPeriod(bo.getPeriod());
+        q.setStart(bo.getStart());
+        q.setEnd(bo.getEnd());
+        q.setDeptId(bo.getDeptId());
+        q.setLimit(Integer.MAX_VALUE);
+        List<TsPerfRowVo> list = "channel".equalsIgnoreCase(tab) ? channel(q) : team(q);
+        if (list.size() > EXPORT_MAX_ROWS) {
+            throw new ServiceException("导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围");
+        }
+        return list;
     }
 
     /** P13 多维看板 */
@@ -441,7 +458,8 @@ public class TsPerfService {
 
     private static int limit(TsPerfQueryBo bo) {
         int n = bo.getLimit() == null || bo.getLimit() <= 0 ? 20 : bo.getLimit();
-        return Math.min(n, MAX_LIMIT);
+        // 导出路径（listForExport）传 Integer.MAX_VALUE 表示不截断，由导出守卫把关
+        return n == Integer.MAX_VALUE ? n : Math.min(n, MAX_LIMIT);
     }
 
     /** 数据范围（与 TsWorkbenchServiceImpl.scope 同口径）；ALL 范围下可按 deptId 收窄 */
