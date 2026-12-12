@@ -46,4 +46,8 @@ public class TsStatTopItemVo implements Serializable {
     private BigDecimal percent;
     /** 累计占比（帕累托） */
     private BigDecimal cumPercent;
+    /** 上一周期主指标值（topic sortBy=MOM 时填充） */
+    private BigDecimal prevValue;
+    /** 环比增幅 %（上期为 0 时 null） */
+    private BigDecimal momRate;
 }

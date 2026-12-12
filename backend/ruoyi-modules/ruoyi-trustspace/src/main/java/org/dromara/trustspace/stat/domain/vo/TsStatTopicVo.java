@@ -28,6 +28,8 @@ public class TsStatTopicVo implements Serializable {
     private LocalDate periodEnd;
     /** 主指标键：orderAmount / demandCount / partnerCount / orderCount */
     private String primaryMetric;
+    /** 排序方式 AMOUNT / COUNT / MOM */
+    private String sortBy;
     private Long totalCount;
     private BigDecimal totalAmount;
     private List<TsStatTopItemVo> rows;

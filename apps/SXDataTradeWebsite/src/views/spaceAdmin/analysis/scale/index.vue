@@ -27,11 +27,8 @@
           <el-radio-button value="MOM">环比</el-radio-button>
           <el-radio-button value="YOY">同比</el-radio-button>
         </el-radio-group>
-        <el-radio-group v-model="period" @change="onPeriodChange">
-          <el-radio-button value="30D">近 30 天</el-radio-button>
-          <el-radio-button value="90D">近 90 天</el-radio-button>
-          <el-radio-button value="YEAR">本年</el-radio-button>
-          <el-radio-button value="CUSTOM">自定义</el-radio-button>
+        <el-radio-group v-model="period" class="period-group" @change="onPeriodChange">
+          <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
         </el-radio-group>
         <el-date-picker
           v-if="period === 'CUSTOM'"
@@ -185,7 +182,8 @@
 import type { EChartsOption } from 'echarts';
 import type { FormInstance, FormRules } from 'element-plus';
 import { getStatGrowth, listStatTarget, saveStatTarget } from '@/api/trustspace/stat';
-import { METRIC_OPTIONS } from '@/api/trustspace/stat/types';
+import { METRIC_OPTIONS, SCALE_PERIODS } from '@/api/trustspace/stat/types';
+import { usePeriodOptions } from '../usePeriodOptions';
 import type { StatCompare, StatGrowthDim, StatMetricKey, StatPeriod, StatTargetMetric, StatTargetPeriodType, TsStatGrowthVo, TsStatTargetVo } from '@/api/trustspace/stat/types';
 import { useSpaceStore } from '@/store/modules/space';
 import { useUserStore } from '@/store/modules/user';
@@ -198,6 +196,7 @@ defineOptions({ name: 'AnalysisScale' });
 const spaceStore = useSpaceStore();
 const userStore = useUserStore();
 const isAdmin = computed(() => checkRole(['superadmin', 'ts_admin', 'ts_operator']) || userStore.roles.includes('admin'));
+const periodOptions = usePeriodOptions(SCALE_PERIODS);
 
 const spaceId = ref('');
 const metric = ref<StatMetricKey>('orderAmount');

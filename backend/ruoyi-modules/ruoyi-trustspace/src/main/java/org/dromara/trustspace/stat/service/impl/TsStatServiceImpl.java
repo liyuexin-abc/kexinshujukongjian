@@ -140,6 +140,9 @@ public class TsStatServiceImpl implements ITsStatService {
             vo.setSpaceCount(1);
         }
         String demandRoute = "/eco-admin/demand/library" + (industry == null ? "" : "?industryCodes=" + industry);
+        // 第 8 卡 在跟商机（台账 W6-R2-2）：stage 非终态（WON / LOST）且未删除；当期 / 上期按 create_time 落周期
+        long oppCur = openOpportunities(spaceId, pr.getStart(), pr.getEnd());
+        long oppPrev = openOpportunities(spaceId, ps, pe);
         vo.setMetrics(List.of(
             TsStatMetricVo.of("orderCount", "订单数", cur.getOrderCount(), prev.getOrderCount(), "COUNT", "/space-admin/shelf/manage?objType=PRODUCT", "ts:shelf:list"),
             TsStatMetricVo.of("orderAmount", "交易额（元）", cur.getOrderAmount(), prev.getOrderAmount(), "AMOUNT", "/space-admin/shelf/manage?objType=PRODUCT", "ts:shelf:list"),
@@ -147,9 +150,29 @@ public class TsStatServiceImpl implements ITsStatService {
             TsStatMetricVo.of("newDemands", "新增需求", cur.getNewDemands(), prev.getNewDemands(), "COUNT", demandRoute, "ts:demand:list"),
             TsStatMetricVo.of("newPartners", "新增伙伴", cur.getNewPartners(), prev.getNewPartners(), "COUNT", "/space-admin/eco/partner", "ts:partner:list"),
             TsStatMetricVo.of("newSolutions", "新增方案", cur.getNewSolutions(), prev.getNewSolutions(), "COUNT", "/space-admin/reslib/solution", "ts:solution:list"),
-            TsStatMetricVo.of("visitCount", "访问量", cur.getVisitCount(), prev.getVisitCount(), "COUNT", null, null)
+            TsStatMetricVo.of("visitCount", "访问量", cur.getVisitCount(), prev.getVisitCount(), "COUNT", null, null),
+            TsStatMetricVo.of("openOpportunities", "在跟商机", oppCur, oppPrev, "COUNT", "/eco-admin/crm/opportunity", "ts:opportunity:list")
         ));
         return vo;
+    }
+
+    /**
+     * 在跟商机数：ts_opportunity.stage ∉ {WON, LOST}（ts_opp_stage 终态）且 del_flag='0'，create_time 落在周期内；
+     * ts_opportunity 无 space_id 列，单空间按空间 industry_code 过滤（7 空间 = 7 行业一一对应）；spaceId=0 全部
+     */
+    private long openOpportunities(Long spaceId, LocalDate from, LocalDate to) {
+        Timestamp f = Timestamp.valueOf(from.atStartOfDay());
+        Timestamp t = Timestamp.valueOf(to.plusDays(1).atStartOfDay());
+        String sql = "select count(1) from ts_opportunity where del_flag = '0' and stage not in ('WON','LOST') and create_time >= ? and create_time < ?";
+        if (spaceId != null && spaceId != 0) {
+            TsSpaceVo sp = spaceMap().get(spaceId);
+            String industry = sp == null ? null : sp.getIndustryCode();
+            if (industry == null) {
+                return 0L;
+            }
+            return count(sql + " and industry_code = ?", f, t, industry);
+        }
+        return count(sql, f, t);
     }
 
     @Override
@@ -221,10 +244,22 @@ public class TsStatServiceImpl implements ITsStatService {
                 default -> dimMapper.sumByDim(spaceId, "PRODUCT", pr.getStart(), pr.getEnd());
             };
         }
-        List<TsStatTopItemVo> rows = rank(dims, primary, limit, spaceId);
+        String sortBy = StringUtils.isBlank(bo.getSortBy()) ? "AMOUNT" : bo.getSortBy().toUpperCase(Locale.ROOT);
+        if (!Set.of("AMOUNT", "COUNT", "MOM").contains(sortBy)) {
+            throw new ServiceException("排序方式仅支持 AMOUNT / COUNT / MOM");
+        }
+        // 排序键：AMOUNT → 主指标（交易 / 产品专题为交易额；需求 / 伙伴专题主指标即计数）；COUNT → 订单量（需求 / 伙伴专题仍为其计数）；MOM → 主指标环比增幅
+        String sortMetric = "COUNT".equals(sortBy) && "orderAmount".equals(primary) ? "orderCount" : primary;
+        List<TsStatTopItemVo> rows;
+        if ("MOM".equals(sortBy)) {
+            rows = rankByMom(dims, prevDims(spaceId, pr, topic, dim), primary, limit, spaceId);
+        } else {
+            rows = rank(dims, sortMetric, limit, spaceId);
+        }
         TsStatTopicVo vo = new TsStatTopicVo();
         vo.setTopic(topic);
         vo.setDim(dim);
+        vo.setSortBy(sortBy);
         vo.setPeriod(periodCode(bo));
         vo.setPeriodStart(pr.getStart());
         vo.setPeriodEnd(pr.getEnd());
@@ -596,6 +631,58 @@ public class TsStatServiceImpl implements ITsStatService {
         for (TsStatDistributionVo d : list) {
             d.setPercent(byCount ? pct(BigDecimal.valueOf(nz(d.getOrderCount())), BigDecimal.valueOf(cnt)) : pct(nz(d.getOrderAmount()), total));
         }
+    }
+
+    /** 上一周期的同口径维度数据（topic sortBy=MOM 用） */
+    private List<TsStatDistributionVo> prevDims(Long spaceId, PeriodRange pr, String topic, String dim) {
+        PeriodRange prev = new PeriodRange();
+        prev.setStart(pr.getPrevStart());
+        prev.setEnd(pr.getPrevEnd());
+        prev.setPrevEnd(pr.getPrevStart().minusDays(1));
+        prev.setPrevStart(prev.getPrevEnd().minusDays(pr.days() - 1));
+        if ("TIME".equals(dim)) {
+            return List.of();
+        }
+        if ("DEMAND".equals(topic)) {
+            return demandDims(spaceId, prev, dim);
+        }
+        if ("PARTNER".equals(topic)) {
+            return partnerDims(spaceId, prev, dim);
+        }
+        return switch (dim) {
+            case "INDUSTRY" -> industryDistribution(spaceId, prev.getStart(), prev.getEnd());
+            case "REGION" -> dimMapper.sumByDim(spaceId, "REGION", prev.getStart(), prev.getEnd());
+            default -> dimMapper.sumByDim(spaceId, "PRODUCT", prev.getStart(), prev.getEnd());
+        };
+    }
+
+    /** 排行（环比）：按主指标环比增幅降序；上期为 0 的排在有环比值之后（按当期值降序），占比仍按当期主指标 */
+    private List<TsStatTopItemVo> rankByMom(List<TsStatDistributionVo> dims, List<TsStatDistributionVo> prev, String metric, int limit, Long spaceId) {
+        Map<String, BigDecimal> prevMap = prev.stream().collect(Collectors.toMap(TsStatDistributionVo::getDimValue, d -> dimValue(d, metric), (a, b) -> a));
+        List<TsStatTopItemVo> all = rank(dims, metric, Integer.MAX_VALUE, spaceId);
+        for (TsStatTopItemVo r : all) {
+            BigDecimal pv = prevMap.getOrDefault(r.getObjId(), BigDecimal.ZERO);
+            BigDecimal cv = switch (metric) {
+                case "orderCount" -> BigDecimal.valueOf(nz(r.getOrderCount()));
+                case "demandCount" -> BigDecimal.valueOf(nz(r.getDemandCount()));
+                case "partnerCount" -> BigDecimal.valueOf(nz(r.getPartnerCount()));
+                default -> nz(r.getOrderAmount());
+            };
+            r.setPrevValue(pv);
+            r.setMomRate(TsStatMetricVo.ratio(cv, pv));
+        }
+        all.sort(Comparator.comparing((TsStatTopItemVo r) -> r.getMomRate() == null ? 1 : 0)
+            .thenComparing(r -> r.getMomRate() == null ? BigDecimal.ZERO : r.getMomRate(), Comparator.reverseOrder())
+            .thenComparing(TsStatTopItemVo::getRank));
+        List<TsStatTopItemVo> out = all.size() > limit ? new ArrayList<>(all.subList(0, limit)) : all;
+        BigDecimal cum = BigDecimal.ZERO;
+        int i = 1;
+        for (TsStatTopItemVo r : out) {
+            r.setRank(i++);
+            cum = r.getPercent() == null ? cum : cum.add(r.getPercent());
+            r.setCumPercent(cum.min(BigDecimal.valueOf(100)));
+        }
+        return out;
     }
 
     /** 排行：按主指标降序取前 limit，附占比 / 累计占比 / 空间名 */

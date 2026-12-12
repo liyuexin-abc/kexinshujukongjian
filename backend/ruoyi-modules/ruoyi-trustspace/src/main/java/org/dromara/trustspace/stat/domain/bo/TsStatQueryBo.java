@@ -33,4 +33,6 @@ public class TsStatQueryBo {
     /** growth：指标键 + 对比方式 YOY / MOM */
     private String metric;
     private String compare;
+    /** topic 排名排序：AMOUNT 交易额（默认）/ COUNT 订单量 / MOM 环比增幅 */
+    private String sortBy;
 }

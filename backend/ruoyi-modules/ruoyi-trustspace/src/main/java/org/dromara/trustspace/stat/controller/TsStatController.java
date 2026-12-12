@@ -50,7 +50,7 @@ public class TsStatController extends BaseController {
 
     private final ITsStatService statService;
 
-    /** P21 指标卡（订单数 / 交易额 / 活跃用户 / 新增需求 / 新增伙伴 / 新增方案 / 访问量）+ 环比（compare=MOM 默认 | YOY 同比），取自 ts_stat_daily */
+    /** P21 指标卡（订单数 / 交易额 / 活跃用户 / 新增需求 / 新增伙伴 / 新增方案 / 访问量 / 在跟商机）+ 环比（compare=MOM 默认 | YOY 同比）；前 7 项取自 ts_stat_daily，在跟商机实时取 ts_opportunity 非终态 */
     @SaCheckPermission(value = {"ts:cockpit:query", "ts:scale:query"}, mode = SaMode.OR)
     @GetMapping("/overview")
     public R<TsStatOverviewVo> overview(TsStatQueryBo bo) {
@@ -78,14 +78,14 @@ public class TsStatController extends BaseController {
         return R.ok(statService.top(bo));
     }
 
-    /** P22 专题：topic=TRADE|DEMAND|PARTNER|PRODUCT × dim=INDUSTRY|REGION|TYPE|TIME，limit 默认 20、上限 50；CUSTOM 跨度 ≤24 个月 */
+    /** P22 专题：topic=TRADE|DEMAND|PARTNER|PRODUCT × dim=INDUSTRY|REGION|TYPE|TIME，sortBy=AMOUNT（默认）|COUNT|MOM，limit 默认 20、上限 50；CUSTOM 跨度 ≤24 个月 */
     @SaCheckPermission("ts:topic:query")
     @GetMapping("/topic")
     public R<TsStatTopicVo> topic(TsStatQueryBo bo) {
         return R.ok(statService.topic(bo));
     }
 
-    /** P22 导出 Excel（与 /topic 同参，行数 ≤50） */
+    /** P22 导出 Excel（与 /topic 同参，行数 ≤50，天然满足导出 ≤5000 行守卫） */
     @SaCheckPermission("ts:topic:export")
     @Log(title = "专题分析导出", businessType = BusinessType.EXPORT)
     @PostMapping("/topic/export")
