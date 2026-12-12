@@ -80,7 +80,8 @@ class Client:
         # /auth/code 带 @RateLimiter，连续跑多个冒烟脚本时可能触发「Visit too frequently」，退避重试
         import time
         r = None
-        for i in range(8):
+        # 限流为 10 次 / 分钟 / IP，连跑 3–4 套冒烟会超限，退避窗口需覆盖整分钟
+        for i in range(16):
             r = self.s.get(self.base + '/auth/code', headers=self._h()).json()
             if r.get('code') == 200:
                 break

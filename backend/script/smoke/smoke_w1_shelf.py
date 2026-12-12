@@ -125,7 +125,8 @@ def main():
     print('== 2. P06 上下架审批')
     r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=100, auditStatusList='PENDING', objType='PRODUCT')
     ok('FIN 待审批产品申请 ≥ 2（1 种子 + 1 新）', r.get('code') == 200 and r.get('total', 0) >= 2, str(r)[:200])
-    pending_ids = [x['applyId'] for x in r.get('rows', [])]
+    # 排除 ts_admin 自己提交的（如 reslib 冒烟预置的 CP 申请）：提交人不能审核自己
+    pending_ids = [x['applyId'] for x in r.get('rows', []) if str(x.get('applicantId')) != '1001']
     ok('待审批优先排序（首条 PENDING）', (r.get('rows') or [{}])[0].get('auditStatus') == 'PENDING')
     r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=500)
     ok('分页上限 100', r.get('code') == 200 and len(r.get('rows', [])) <= 100)
@@ -150,11 +151,12 @@ def main():
     ok('待办含新上架申请', any(x.get('bizId') == apply_id for x in (t.get('data') or [])), str(t)[:200])
 
     # 批量通过：卖方 1 条 + 种子待审 1 条产品 → 在架 +2（种子 AUDITING→ON）
+    # 种子 PENDING 产品申请在首次运行后即被消费，重复运行时 batch 可能只剩卖方 1 条 → 期望按实际条数计算
     batch = [i for i in pending_ids if i != apply_id][:1] + [apply_id]
     r = admin.post('/trustspace/shelf/apply/batchApprove', {'applyIds': batch, 'remark': '批量通过'})
-    ok('批量通过 2 条', r.get('code') == 200 and r.get('data') == 2, str(r)[:300])
+    ok(f'批量通过 {len(batch)} 条', r.get('code') == 200 and r.get('data') == len(batch), str(r)[:300])
     on_after = int(sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and shelf_status='ON'"))
-    ok(f'在架产品 +2（{on_before} → {on_after}）', on_after == on_before + 2)
+    ok(f'在架产品 +{len(batch)}（{on_before} → {on_after}）', on_after == on_before + len(batch))
     d = admin.get(f'/trustspace/shelf/apply/{apply_id}')
     ok('申请 APPROVED + 审核人', d.get('data', {}).get('auditStatus') == 'APPROVED' and d.get('data', {}).get('auditUserName') == '李明', str(d)[:200])
     ok('流转日志含 APPROVE', any(l.get('action') == 'APPROVE' for l in d.get('data', {}).get('logs') or []))
@@ -290,8 +292,12 @@ def main():
     ok('新成员 ts_manager4 /mine 可见 FIN', r.get('code') == 200 and any(s.get('spaceId') == FIN for s in r.get('data') or []), str(r)[:200])
     r = m3.post('/trustspace/space/member/add', {'userId': 1011, 'memberRole': 'VIEWER'})
     ok('VIEWER 成员无成员维护权限', r.get('code') != 200)
-    r = mgr.post('/trustspace/space/member/add', {'userId': 1011, 'memberRole': 'VIEWER'})
-    ok('客户经理（空间负责人，无 member 按钮权限）新增被拒', r.get('code') != 200)
+    # 负向：纯客户经理 ts_manager2（CUL 空间负责人，无 ts:opCenter:member 按钮权限）；
+    # 不能用 ts_manager1（黄金样板后已获 ts_admin），也不能用 ts_manager3（本脚本上方刚把 1009 加为 SPACE_ADMIN 并授角色 11）
+    pure = SpaceClient(a.base, a.redis_pwd, 1002)
+    pure.login('ts_manager2', 'admin123')
+    r = pure.post('/trustspace/space/member/add', {'userId': 1011, 'memberRole': 'VIEWER'})
+    ok('客户经理（空间负责人，无 member 按钮权限）新增被拒', r.get('code') != 200, str(r)[:200])
     r = admin.put(f'/trustspace/space/member/{mid}/toggle', enable='false')
     ok('停用成员', r.get('code') == 200)
     r = m3.get('/trustspace/space/mine')
@@ -313,6 +319,7 @@ def main():
     r = admin.get('/trustspace/space/member/list', spaceId=CHEM, keyword='吴')
     ok('按姓名检索 + spaceId 参数', r.get('code') == 200)
     sql("delete from sys_user_role where user_id=1009 and role_id=11")  # 还原种子
+    sql("delete from ts_space_member where user_id=1011 and space_id in (1001,1002) and member_id > 100000")  # 负向用例若误通过，清理脏成员
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)
