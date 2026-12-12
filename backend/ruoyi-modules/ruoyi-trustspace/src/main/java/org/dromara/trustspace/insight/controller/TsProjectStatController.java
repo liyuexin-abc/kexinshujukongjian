@@ -24,7 +24,7 @@ import java.util.List;
  * 项目统计（P16 菜单 3307）：总览 / 四维下钻 / 延期风险清单 / Excel 导出
  * <p>
  * 与 W5 的 /trustspace/project/** 同前缀不同控制器（/trustspace/project/stat/**），只读 ts_project；
- * 延期口径见 TsProjectStatService.DELAY_RULE（待与 W5 R4 对齐）。
+ * 延期口径见 TsProjectStatService.DELAY_RULE（已与 W5 R4 定稿口径对齐）。
  * 版本：v2.0.0-m3  创建：AI研发(W7)  日期：2026-12-12
  *
  * @author AI研发

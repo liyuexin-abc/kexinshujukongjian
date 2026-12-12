@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
  * <p>
  * 口径：
  * - 立项时间 = ts_project.create_time 落在周期内；签约金额 = sign_amount；
- * - 终态 = DELIVERED / CLOSED / TERMINATED；延期 = 非终态 且 plan_end_date < today（**待与 W5 R4 对齐**，W5 若改为状态字段 DELAYED 则以其为准）；
+ * - 终态 = DELIVERED / CLOSED / TERMINATED；延期 = 非终态 且 plan_end_date < today —— 与 W5 R4 定稿口径 `project_status IN (PENDING,IN_PROGRESS,DELAYED) AND plan_end_date < current_date` 等价（架构师 2026-12-12 核对，F-2 闭环）；
  * - 按时交付 = 终态（DELIVERED / CLOSED）且 coalesce(actual_end_date, close_time::date, update_time::date) ≤ plan_end_date；
  * - 伙伴贡献 = 客户名在 ts_partner 中存在的项目签约额占比；
  * - 数据范围 ALL / DEPT / SELF 与 workbench 一致。SQL 遵守 08-金仓兼容清单。
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TsProjectStatService {
 
-    public static final String DELAY_RULE = "延期 = 项目状态非终态（待启动 / 进行中 / 已延期）且 计划结束日期 < 今天；待与 W5 R4 项目管理口径对齐";
+    public static final String DELAY_RULE = "延期 = 项目状态为 待启动 / 进行中 / 已延期 且 计划结束日期 < 今天（与 W5 项目管理口径一致，见 W5.md 7.1）";
     private static final Set<String> ALL_SCOPE = Set.of("superadmin", "ts_admin", "ts_operator");
     private static final String TERMINAL = "('DELIVERED','CLOSED','TERMINATED')";
     private static final String DONE = "('DELIVERED','CLOSED')";
