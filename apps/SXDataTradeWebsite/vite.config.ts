@@ -56,7 +56,10 @@ export default defineConfig(({ mode, command }) => {
             viewportUnit: 'vw',
             selectorBlackList: [],
             minPixelValue: 1,
-            mediaQuery: false
+            mediaQuery: false,
+            // 二期：子空间门户（views/spacePortal、layout/space）自带 ≤768px 响应式样式，
+            // 不走 1920 基准 vw 缩放——否则 375 宽下整站缩到 0.195 倍不可读（W2 R3 发现）。总门户 views/portal 不受影响。
+            exclude: [/[\\/]views[\\/]spacePortal[\\/]/, /[\\/]layout[\\/]space[\\/]/]
           }),
           {
             postcssPlugin: 'internal:charset-removal',

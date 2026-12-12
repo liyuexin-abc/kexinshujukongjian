@@ -1,0 +1,15 @@
+
+> trustspace-phase2-monorepo@2.0.0 dev:website /home/user/webapp
+> pnpm --filter sx-data-trade-website dev
+
+
+> sx-data-trade-website@5.6.1-2.6.1 dev /home/user/webapp/apps/SXDataTradeWebsite
+> vite serve --mode development
+
+Port 5177 is in use, trying another one...
+
+  VITE v7.3.2  ready in 2889 ms
+
+  ➜  Local:   http://localhost:5178/
+  ➜  Network: http://192.168.1.1:5178/
+  ➜  UnoCSS Inspector: http://localhost:5178/__unocss/
