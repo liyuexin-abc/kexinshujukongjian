@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-山西（太原）可信数据空间 · 二期 — W3 生态管理 后端冒烟（P14/P15 入驻与资质审核 · P16/P18 伙伴档案 · P19 消息中心）
+山西（太原）可信数据空间 · 二期 — W3 生态管理 后端冒烟（P14/P15 入驻与资质审核 · P16 伙伴档案 · P17 能力目录 · P18 伙伴管理 · P19 消息中心 · P20 任务协同）
 
 用途：
   复用 smoke_space_flow.Client（RSA/AES 加密登录 + Redis 读验证码），不依赖前端验证 W3 第 1 轮后端：
@@ -11,6 +11,8 @@
     3. 负向：代填渠道校验 / 缺营业执照 / 提交人自审 / 驳回意见必填 / 重复入驻 / 非审核员访问他人申请
     4. 伙伴档案：列表手机号掩码 138****xxxx、查看完整写 ts_sensitive_view_log、编辑、分级流水、合作状态、评级录入、导出
     5. 消息中心：unreadCount / list / read / readAll / publish（ROLE → 目标角色未读 +1）
+    6. 第 3 轮：能力目录 add/edit/toggle/disable + 负向；伙伴贡献明细 / 状态权限；任务 create→accept→deliver→reject→重传→acceptance、
+       PAUSED 伙伴分派被拒、转交 / 追加分派、逾期过滤；末尾自清理本段数据（计数均用 ≥，负向权限用 ts_manager2）
 
 依赖：python3 + cryptography + requests；psql（校验留痕表）。
 用法：python3 smoke_w3_eco.py [--base http://localhost:8080] [--redis-pwd trustspace123]
@@ -272,6 +274,191 @@ def main():
     r = mgr.put('/trustspace/message/readAll')
     ok('全部已读', r.get('code') == 200 and r.get('data', 0) >= 1, str(r)[:120])
     ok('全部已读后未读 0', mgr.get('/trustspace/message/unreadCount').get('data') == 0)
+
+    # ------------------------------------------------------------------ 第 3 轮新增：P17 / P18 / P20
+    # 约定：不写死种子计数（≥）；负向权限用 ts_manager2（角色 13 客户经理）；末尾自清理本段新增数据。
+    mgr2 = Client(a.base, a.redis_pwd); mgr2.login('ts_manager2', 'admin123'); mgr2.s.headers.update(FIN)
+    provider = Client(a.base, a.redis_pwd); provider.login('ts_provider', 'admin123'); provider.s.headers.update(FIN)
+    cleanup_tasks, cleanup_caps = [], []
+
+    print('== 7. 生态能力目录（P17）')
+    cap_total = admin.get('/trustspace/capability/list', pageNum=1, pageSize=5).get('total', 0)
+    ok('能力目录可读 ≥1', cap_total >= 1, str(cap_total))
+    r = seller.get('/trustspace/capability/list', pageNum=1, pageSize=5)
+    ok('登录即可读目录（卖方，供 W4 复用）', r.get('code') == 200, str(r)[:120])
+    r = admin.post('/trustspace/capability/add', {'capSource': 'INTERNAL', 'capabilityName': f'冒烟内部能力{suffix}', 'capabilityType': 'TECH', 'serviceContent': '无服务商'})
+    ok('INTERNAL 无服务商应失败', r.get('code') != 200, str(r)[:120])
+    r = admin.post('/trustspace/capability/add', {'capSource': 'PARTNER', 'capabilityName': f'冒烟伙伴能力{suffix}', 'capabilityType': 'TECH', 'serviceContent': '缺 partnerId'})
+    ok('PARTNER 缺 partnerId 应失败', r.get('code') != 200, str(r)[:120])
+    r = admin.post('/trustspace/capability/add', {'capSource': 'INTERNAL', 'capabilityName': f'冒烟内部能力{suffix}', 'capabilityType': 'TECH', 'serviceContent': '模型评估',
+                                                  'sceneTags': '信贷,风控', 'providerUserIds': [1002, 1003]})
+    ok('登记 INTERNAL 能力', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    cap_id = r.get('data')
+    if cap_id:
+        cleanup_caps.append(cap_id)
+        d = admin.get(f'/trustspace/capability/{cap_id}')
+        ok('NL 编号 + 服务商姓名回填', str(d['data'].get('capabilityNo', '')).startswith('NL') and '王芳' in (d['data'].get('providerNames') or ''), str(d)[:200])
+        r = admin.put('/trustspace/capability/edit', {'capabilityId': cap_id, 'capSource': 'INTERNAL', 'capabilityName': f'冒烟内部能力{suffix}改', 'capabilityType': 'TECH',
+                                                      'serviceContent': '模型评估+', 'sceneTags': '信贷', 'providerUserIds': [1002]})
+        ok('编辑能力', r.get('code') == 200, str(r)[:120])
+        r = mgr2.put('/trustspace/capability/edit', {'capabilityId': cap_id, 'capSource': 'INTERNAL', 'capabilityName': 'x', 'capabilityType': 'TECH', 'serviceContent': 'x', 'providerUserIds': [1002]})
+        ok('客户经理(ts_manager2)无编辑权限', r.get('code') != 200, str(r)[:120])
+        r = mgr2.s.put(a.base + f'/trustspace/capability/{cap_id}/toggle', headers=mgr2._h(), params={'enable': 'false'}).json()
+        ok('客户经理(ts_manager2)无启停权限', r.get('code') != 200, str(r)[:120])
+        r = admin.s.put(a.base + f'/trustspace/capability/{cap_id}/disable', headers=admin._h()).json()
+        ok('停用 /disable 别名', r.get('code') == 200, str(r)[:120])
+        ok('status=1 已停用', admin.get(f'/trustspace/capability/{cap_id}')['data'].get('status') == '1')
+        r = admin.get('/trustspace/capability/list', pageNum=1, pageSize=50, status='0')
+        ok('status=0 过滤不含停用项', all(str(x['capabilityId']) != str(cap_id) for x in r.get('rows') or []))
+        r = admin.s.put(a.base + f'/trustspace/capability/{cap_id}/toggle', headers=admin._h(), params={'enable': 'true'}).json()
+        ok('重新启用', r.get('code') == 200 and admin.get(f'/trustspace/capability/{cap_id}')['data'].get('status') == '0', str(r)[:120])
+    r = admin.post('/trustspace/capability/add', {'capSource': 'PARTNER', 'partnerId': 91003, 'capabilityName': f'冒烟伙伴能力{suffix}', 'capabilityType': 'SOLUTION', 'serviceContent': '实景建模', 'sceneTags': '测绘'})
+    ok('登记 PARTNER 能力（91003）', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    if r.get('data'):
+        cleanup_caps.append(r['data'])
+        r = admin.get('/trustspace/capability/list', pageNum=1, pageSize=50, capSource='PARTNER')
+        ok('capSource=PARTNER 过滤', r.get('code') == 200 and all(x['capSource'] == 'PARTNER' for x in r.get('rows') or []))
+
+    print('== 8. 伙伴管理（P18）')
+    r = admin.get('/trustspace/partner/91001/contribution')
+    ok('贡献明细：订单经 Phase1OrderGateway 聚合', r.get('code') == 200 and all(k in r['data'] for k in ('orderCount', 'orderAmount', 'recentOrders', 'manualContribution', 'ratingCount', 'taskTotal', 'taskAccepted')), str(r)[:200])
+    r = mgr2.get('/trustspace/partner/91002/contribution')
+    ok('客户经理(ts_manager2)可看本人管理伙伴(91002)贡献', r.get('code') == 200, str(r)[:120])
+    r = mgr2.get('/trustspace/partner/91001/contribution')
+    ok('客户经理(ts_manager2)不可看他人管理伙伴(91001)贡献（数据权限）', r.get('code') != 200, str(r)[:120])
+    r = mgr2.put('/trustspace/partner/91003/status', {'coopStatus': 'PAUSED', 'reason': 'x'})
+    ok('客户经理(ts_manager2)无状态维护权限', r.get('code') != 200, str(r)[:120])
+    r = admin.put('/trustspace/partner/91003/status', {'coopStatus': 'PAUSED'})
+    ok('状态变更缺原因应失败', r.get('code') != 200, str(r)[:120])
+    r = admin.post('/trustspace/partner/91003/coop', {'logType': 'CONTRIBUTION', 'title': f'冒烟贡献{suffix}', 'amount': 1234.5, 'content': '手工贡献'})
+    ok('录入贡献 CONTRIBUTION', r.get('code') == 200, str(r)[:120])
+    contrib = admin.get('/trustspace/partner/91003/contribution')['data']
+    ok('贡献明细 manualContribution ≥ 1234.5', float(contrib.get('manualContribution') or 0) >= 1234.5, str(contrib.get('manualContribution')))
+
+    print('== 9. 任务协同（P20）')
+    FUTURE = '2030-12-31 18:00:00'
+    base_task = {'taskType': 'MATERIAL', 'priority': 'HIGH', 'deadline': FUTURE, 'description': '冒烟任务说明'}
+    t0 = admin.get('/trustspace/task/list', pageNum=1, pageSize=5)
+    ok('运营侧任务列表 ≥1（含 overdue / actions 字段）', t0.get('code') == 200 and t0.get('total', 0) >= 1 and all('overdue' in x and 'actions' in x for x in t0.get('rows') or []), str(t0)[:200])
+    r = admin.get('/trustspace/task/list', pageNum=1, pageSize=50, overdueOnly='true')
+    ok('overdueOnly 过滤全部 OVERDUE', r.get('code') == 200 and all(x['taskStatus'] == 'OVERDUE' and x['overdue'] for x in r.get('rows') or []), str(r)[:200])
+    r = seller.get('/trustspace/task/list', pageNum=1, pageSize=5)
+    ok('卖方(角色 15)有 ts:task:query 可读列表（仅可见与己相关）', r.get('code') == 200, str(r)[:120])
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-暂停伙伴{suffix}', receivers=[{'receiverType': 'PARTNER', 'partnerId': 91004}]))
+    ok('分派给 PAUSED 伙伴(91004)应被拒', r.get('code') != 200 and '不可分派' in str(r.get('msg', '')), str(r)[:160])
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-过去截止{suffix}', deadline='2020-01-01 00:00:00', receivers=[{'receiverType': 'PARTNER', 'partnerId': 91003}]))
+    ok('截止时间已过应失败（@Future）', r.get('code') != 200, str(r)[:120])
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-无受理人{suffix}', receivers=[]))
+    ok('无受理人应失败', r.get('code') != 200, str(r)[:120])
+    r = mgr2.post('/trustspace/task/create', dict(base_task, title=f'冒烟-越权{suffix}', receivers=[{'receiverType': 'PARTNER', 'partnerId': 91003}]))
+    ok('客户经理(ts_manager2)无分派权限', r.get('code') != 200, str(r)[:120])
+    p_unread0 = provider.get('/trustspace/message/unreadCount').get('data')
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-主流程{suffix}', refType='PRODUCT', refName='冒烟产品', receivers=[{'receiverType': 'PARTNER', 'partnerId': 91003}]))
+    ok('创建并分派给 ACTIVE 伙伴 91003（ts_provider）', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    tid = r.get('data')
+    if tid:
+        cleanup_tasks.append(tid)
+        d = admin.get(f'/trustspace/task/{tid}')['data']
+        ok('RW 编号 + PENDING_ACCEPT + 受理人 1 条 + 日志 ≥2', str(d.get('taskNo', '')).startswith('RW') and d['taskStatus'] == 'PENDING_ACCEPT' and len(d['receivers']) == 1 and len(d['logs']) >= 2, str(d)[:200])
+        todo = psql(f"select status from ts_todo where biz_type='TASK' and biz_id={tid} and todo_type='TASK_ACCEPT' and assignee_id='1007'")
+        ok('受理人待办 TASK_ACCEPT PENDING（perms ts:task:accept，ECO 端）', todo == 'PENDING', todo)
+        ok('受理人收到 TASK_REMIND 消息（未读 +1）', provider.get('/trustspace/message/unreadCount').get('data') == p_unread0 + 1)
+        ok('伙伴合作记录 TASK +1', psql(f"select count(*) from ts_partner_coop_log where partner_id=91003 and log_type='TASK' and ref_id={tid}") == '1')
+        r = provider.get('/trustspace/task/my', pageNum=1, pageSize=50)
+        mine = next((x for x in r.get('rows') or [] if str(x['taskId']) == str(tid)), None)
+        ok('伙伴侧 /my 可见且 actions 含 accept', mine is not None and 'accept' in (mine.get('actions') or []), str(mine)[:160])
+        r = seller.get(f'/trustspace/task/{tid}')
+        ok('非受理人卖方不可看详情', r.get('code') != 200, str(r)[:120])
+        r = provider.post('/trustspace/task/deliver', {'taskId': tid, 'ossIds': [5001]})
+        ok('未受理不可交付', r.get('code') != 200, str(r)[:120])
+        r = admin.post('/trustspace/task/accept', {'taskId': tid})
+        ok('非受理人不可受理', r.get('code') != 200, str(r)[:120])
+        r = provider.post('/trustspace/task/accept', {'taskId': tid})
+        ok('ts_provider 受理', r.get('code') == 200, str(r)[:120])
+        ok('任务 IN_PROGRESS & 待办办结', admin.get(f'/trustspace/task/{tid}')['data']['taskStatus'] == 'IN_PROGRESS'
+           and psql(f"select status from ts_todo where biz_type='TASK' and biz_id={tid} and todo_type='TASK_ACCEPT'") == 'DONE')
+        r = provider.post('/trustspace/task/accept', {'taskId': tid})
+        ok('重复受理应失败', r.get('code') != 200, str(r)[:120])
+        r = provider.post('/trustspace/task/deliver', {'taskId': tid, 'ossIds': []})
+        ok('交付无文件应失败', r.get('code') != 200, str(r)[:120])
+        r = provider.post('/trustspace/task/deliver', {'taskId': tid, 'ossIds': [5001, 5002], 'opinion': '第一版'})
+        ok('交付 2 个文件并提交验收', r.get('code') == 200, str(r)[:160])
+        d = admin.get(f'/trustspace/task/{tid}')['data']
+        ok('PENDING_ACCEPTANCE + 交付物 2 条 v1 SUBMITTED + url', d['taskStatus'] == 'PENDING_ACCEPTANCE' and len(d['deliverables']) == 2
+           and all(x['versionNo'] == 1 and x['status'] == 'SUBMITTED' and x.get('url') for x in d['deliverables']), str(d.get('deliverables'))[:200])
+        ok('运营侧 actions 含 acceptance/reject', 'acceptance' in d['actions'] and 'reject' in d['actions'], str(d['actions']))
+        ok('分派人待办 TASK_ACCEPTANCE 生成', psql(f"select count(*) from ts_todo where biz_type='TASK' and biz_id={tid} and todo_type='TASK_ACCEPTANCE' and status='PENDING'") == '1')
+        r = admin.post('/trustspace/task/reject', {'taskId': tid})
+        ok('驳回不填原因应失败', r.get('code') != 200, str(r)[:120])
+        r = mgr2.post('/trustspace/task/reject', {'taskId': tid, 'opinion': 'x'})
+        ok('客户经理(ts_manager2)无驳回权限', r.get('code') != 200, str(r)[:120])
+        first = d['deliverables'][0]['deliverableId']
+        r = admin.post('/trustspace/task/reject', {'taskId': tid, 'deliverableIds': [first], 'opinion': '格式不符，请重传'})
+        ok('逐项驳回 1 个交付物', r.get('code') == 200, str(r)[:160])
+        d = admin.get(f'/trustspace/task/{tid}')['data']
+        rej = [x for x in d['deliverables'] if x['status'] == 'REJECTED']
+        ok('任务 REJECTED，仅 1 条交付物 REJECTED 且带原因', d['taskStatus'] == 'REJECTED' and len(rej) == 1 and rej[0]['rejectReason'] == '格式不符，请重传', str(d['deliverables'])[:200])
+        ok('伙伴侧 actions 含 deliver（可重传）', 'deliver' in (provider.get(f'/trustspace/task/{tid}')['data'].get('actions') or []))
+        r = provider.post('/trustspace/task/deliver', {'taskId': tid, 'ossIds': [5003], 'opinion': '第二版'})
+        ok('重传 → 版本 v2', r.get('code') == 200 and max(x['versionNo'] for x in admin.get(f'/trustspace/task/{tid}')['data']['deliverables']) == 2, str(r)[:120])
+        r = admin.post('/trustspace/task/acceptance', {'taskId': tid, 'score': 9})
+        ok('评分 >5 应失败', r.get('code') != 200, str(r)[:120])
+        acc_before = psql("select count(*) from ts_partner_coop_log where partner_id=91003 and log_type='ACCEPT'")
+        r = admin.post('/trustspace/task/acceptance', {'taskId': tid, 'score': 4.5, 'opinion': '验收通过'})
+        ok('验收通过（评分 4.5）', r.get('code') == 200, str(r)[:160])
+        d = admin.get(f'/trustspace/task/{tid}')['data']
+        ok('任务 DONE + finishTime + 当前版本交付物 ACCEPTED + actions 空', d['taskStatus'] == 'DONE' and d.get('finishTime')
+           and all(x['status'] == 'ACCEPTED' for x in d['deliverables'] if x['status'] != 'REJECTED') and not d['actions'], str(d)[:200])
+        ok('合作记录 ACCEPT +1 并回写评分', int(psql("select count(*) from ts_partner_coop_log where partner_id=91003 and log_type='ACCEPT'")) == int(acc_before) + 1
+           and psql('select rating_score from ts_partner where partner_id=91003') not in ('', None))
+        ok('验收待办办结', psql(f"select count(*) from ts_todo where biz_type='TASK' and biz_id={tid} and status='PENDING'") == '0')
+        r = admin.post('/trustspace/task/assign', {'taskId': tid, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1003}]})
+        ok('已完成任务不可再分派', r.get('code') != 200, str(r)[:120])
+    # 转交 + 追加分派分支
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-转交{suffix}', receivers=[{'receiverType': 'STAFF', 'receiverId': 1003}, {'receiverType': 'PARTNER', 'partnerId': 91003}]))
+    ok('创建双受理人任务（内部 1003 + 伙伴 91003）', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    tid2 = r.get('data')
+    if tid2:
+        cleanup_tasks.append(tid2)
+        d = admin.get(f'/trustspace/task/{tid2}')['data']
+        ok('receiverNames 含两人', '、' in (d.get('receiverNames') or ''), d.get('receiverNames'))
+        r = admin.post('/trustspace/task/assign', {'taskId': tid2, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1003}]})
+        ok('重复受理人不可追加', r.get('code') != 200, str(r)[:120])
+        r = admin.post('/trustspace/task/assign', {'taskId': tid2, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1004}]})
+        ok('追加受理人 1004', r.get('code') == 200, str(r)[:120])
+        r = mgr2.get('/trustspace/task/my', pageNum=1, pageSize=50)
+        ok('ts_manager2 /my 可见被追加任务', any(str(x['taskId']) == str(tid2) for x in r.get('rows') or []), str(r.get('total')))
+        from_id = next(x['id'] for x in admin.get(f'/trustspace/task/{tid2}')['data']['receivers'] if x['receiverId'] == 1003)
+        r = admin.post('/trustspace/task/transfer', {'taskId': tid2, 'fromReceiverId': from_id, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1003}]})
+        ok('转交给自己应失败', r.get('code') != 200, str(r)[:120])
+        r = admin.post('/trustspace/task/transfer', {'taskId': tid2, 'fromReceiverId': from_id, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1002}], 'opinion': '人员调整'})
+        ok('管理员转交 1003 → 1002', r.get('code') == 200, str(r)[:160])
+        rs = admin.get(f'/trustspace/task/{tid2}')['data']['receivers']
+        ok('原受理 TRANSFERRED，新受理 PENDING_ACCEPT 且 transferredFrom 关联', any(x['receiverId'] == 1003 and x['status'] == 'TRANSFERRED' for x in rs)
+           and any(x['receiverId'] == 1002 and x['status'] == 'PENDING_ACCEPT' and x.get('transferredFrom') == from_id for x in rs), str(rs)[:240])
+        r = provider.post('/trustspace/task/transfer', {'taskId': tid2, 'receivers': [{'receiverType': 'STAFF', 'receiverId': 1005}], 'opinion': '伙伴自转'})
+        ok('伙伴自行转交本人受理记录', r.get('code') == 200, str(r)[:160])
+        ok('伙伴 /my 不再含已转交任务', all(str(x['taskId']) != str(tid2) for x in provider.get('/trustspace/task/my', pageNum=1, pageSize=50).get('rows') or []))
+        r = admin.get('/trustspace/task/list', pageNum=1, pageSize=50, receiverId=1005)
+        ok('receiverId 过滤命中转入人', any(str(x['taskId']) == str(tid2) for x in r.get('rows') or []), str(r.get('total')))
+        r = admin.get(f'/trustspace/task/{tid2}/logs')
+        ok('日志含 TRANSFER ≥2', r.get('code') == 200 and sum(1 for l in r['data'] if l['action'] == 'TRANSFER') >= 2, str(r)[:200])
+    r = admin.get('/trustspace/task/list', pageNum=1, pageSize=5, orderByColumn='deadline', isAsc='desc')
+    ok('排序白名单 deadline desc', r.get('code') == 200, str(r)[:120])
+
+    print('== 10. 自清理（本段新增任务 / 能力 / 冒烟贡献记录）')
+    if cleanup_tasks:
+        ids = ','.join(str(x) for x in cleanup_tasks)
+        psql(f"delete from ts_task_log where task_id in ({ids}); delete from ts_task_deliverable where task_id in ({ids}); delete from ts_task_receiver where task_id in ({ids}); "
+             f"delete from ts_todo where biz_type='TASK' and biz_id in ({ids}); delete from ts_attachment where biz_type='TASK' and biz_id in ({ids}); "
+             f"delete from ts_partner_coop_log where ref_type='TASK' and ref_id in ({ids}); delete from ts_task where task_id in ({ids});")
+        ok('任务数据已清理', psql(f'select count(*) from ts_task where task_id in ({ids})') == '0')
+    if cleanup_caps:
+        ids = ','.join(str(x) for x in cleanup_caps)
+        psql(f'delete from ts_capability_provider where capability_id in ({ids}); delete from ts_capability where capability_id in ({ids});')
+        ok('能力数据已清理', psql(f'select count(*) from ts_capability where capability_id in ({ids})') == '0')
+    psql(f"delete from ts_partner_coop_log where partner_id=91003 and log_type='CONTRIBUTION' and title='冒烟贡献{suffix}'")
+    ok('能力目录计数回到基线', admin.get('/trustspace/capability/list', pageNum=1, pageSize=5).get('total', -1) == cap_total)
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)

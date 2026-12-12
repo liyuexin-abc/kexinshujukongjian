@@ -293,6 +293,7 @@ const createRules: FormRules = {
   taskType: [{ required: true, message: '请选择任务类型', trigger: 'change' }],
   priority: [{ required: true, message: '请选择优先级', trigger: 'change' }],
   deadline: [{ required: true, message: '请选择截止时间', trigger: 'change' }],
+  description: [{ required: true, message: '请填写任务说明', trigger: 'blur' }],
   receivers: [{ validator: (_r, v, cb) => (v && v.length ? cb() : cb(new Error('至少选择一位受理人'))), trigger: 'change' }]
 };
 const openCreate = () => {
