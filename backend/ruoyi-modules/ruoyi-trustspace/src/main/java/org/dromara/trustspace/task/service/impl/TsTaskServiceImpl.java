@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.service.UserService;
 import org.dromara.common.core.utils.MapstructUtils;
@@ -19,6 +20,8 @@ import org.dromara.trustspace.common.service.BizNoService;
 import org.dromara.trustspace.common.service.TodoService;
 import org.dromara.trustspace.common.util.SpaceContext;
 import org.dromara.trustspace.message.enums.MsgTypeEnum;
+import org.dromara.trustspace.message.domain.TsMessage;
+import org.dromara.trustspace.message.mapper.TsMessageMapper;
 import org.dromara.trustspace.message.service.ITsMessageService;
 import org.dromara.trustspace.partner.domain.TsPartner;
 import org.dromara.trustspace.partner.domain.TsPartnerCoopLog;
@@ -61,6 +64,7 @@ import java.util.stream.Collectors;
  * @author AI研发
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class TsTaskServiceImpl implements ITsTaskService {
 
@@ -91,6 +95,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     private final AttachmentService attachmentService;
     private final TodoService todoService;
     private final ITsMessageService messageService;
+    private final TsMessageMapper messageMapper;
     private final UserService userService;
     private final ISysOssService ossService;
 
@@ -382,6 +387,74 @@ public class TsTaskServiceImpl implements ITsTaskService {
         log(e.getTaskId(), TaskActionEnum.ACCEPTANCE_REJECT, "驳回 " + targets.size() + " 项交付物：" + bo.getOpinion());
         todoService.done(BIZ, e.getTaskId());
         refreshStatus(e);
+    }
+
+    // ------------------------------------------------------------------ 逾期扫描
+
+    private static final String OVERDUE_TITLE_PREFIX = "任务已逾期：";
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TsTaskOverdueScanVo overdueScan() {
+        TsTaskOverdueScanVo vo = new TsTaskOverdueScanVo();
+        Date now = new Date();
+        List<TsTask> list = taskMapper.selectList(Wrappers.<TsTask>lambdaQuery()
+            .lt(TsTask::getDeadline, now)
+            .ne(TsTask::getTaskStatus, TaskStatusEnum.DONE.getCode())
+            .orderByAsc(TsTask::getDeadline));
+        vo.setScanned(list.size());
+        if (list.isEmpty()) {
+            return vo;
+        }
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        Date dayStart = c.getTime();
+        List<Long> ids = list.stream().map(TsTask::getTaskId).toList();
+        // 同日已提醒的任务（以 ts_message 判重 → 幂等）
+        Set<Long> remindedToday = messageMapper.selectList(Wrappers.<TsMessage>lambdaQuery()
+                .select(TsMessage::getBizId)
+                .eq(TsMessage::getBizType, BIZ)
+                .eq(TsMessage::getMsgType, MsgTypeEnum.TASK_REMIND.getCode())
+                .likeRight(TsMessage::getTitle, OVERDUE_TITLE_PREFIX)
+                .ge(TsMessage::getSendTime, dayStart)
+                .in(TsMessage::getBizId, ids))
+            .stream().map(TsMessage::getBizId).collect(Collectors.toSet());
+        Map<Long, List<TsTaskReceiver>> recMap = receiverMapper.selectList(Wrappers.<TsTaskReceiver>lambdaQuery()
+                .in(TsTaskReceiver::getTaskId, ids).notIn(TsTaskReceiver::getStatus, R_TRANSFERRED, R_DONE))
+            .stream().collect(Collectors.groupingBy(TsTaskReceiver::getTaskId));
+        for (TsTask e : list) {
+            if (!TaskStatusEnum.OVERDUE.getCode().equals(e.getTaskStatus())) {
+                TsTask upd = new TsTask();
+                upd.setTaskId(e.getTaskId());
+                upd.setTaskStatus(TaskStatusEnum.OVERDUE.getCode());
+                taskMapper.updateById(upd);
+                vo.setMarked(vo.getMarked() + 1);
+            }
+            if (remindedToday.contains(e.getTaskId())) {
+                vo.setSkipped(vo.getSkipped() + 1);
+                continue;
+            }
+            Set<Long> targets = new LinkedHashSet<>();
+            recMap.getOrDefault(e.getTaskId(), List.of()).forEach(r -> targets.add(r.getReceiverId()));
+            if (e.getAssignerId() != null) {
+                targets.add(e.getAssignerId());
+            }
+            if (targets.isEmpty()) {
+                continue;
+            }
+            long days = Math.max(1, (now.getTime() - e.getDeadline().getTime()) / 86400000L);
+            messageService.sendToUsers(MsgTypeEnum.TASK_REMIND.getCode(), e.getSpaceId(), OVERDUE_TITLE_PREFIX + e.getTitle(),
+                "任务「" + e.getTitle() + "」（" + e.getTaskNo() + "）已逾期 " + days + " 天，截止时间 "
+                    + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(e.getDeadline()) + "，请受理人尽快处理、分派人跟进。",
+                BIZ, e.getTaskId(), ROUTE_SPACE_TASK, targets);
+            vo.setNotified(vo.getNotified() + 1);
+            vo.getNotifiedTaskNos().add(e.getTaskNo());
+        }
+        log.info("[W3] 任务逾期扫描：scanned={} marked={} notified={} skipped={}", vo.getScanned(), vo.getMarked(), vo.getNotified(), vo.getSkipped());
+        return vo;
     }
 
     // ------------------------------------------------------------------ private: 受理人

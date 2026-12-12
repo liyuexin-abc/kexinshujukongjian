@@ -128,6 +128,7 @@ insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component,
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (230608, '上传交付物', 2306, 8, '', null, null, '1', '0', 'F', '0', '0', 'ts:task:upload', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (230609, '提交验收', 2306, 9, '', null, null, '1', '0', 'F', '0', '0', 'ts:task:submit', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (230610, '进入伙伴门户预览', 2306, 10, '', null, null, '1', '0', 'F', '0', '0', 'ts:task:preview', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (230611, '逾期扫描', 2306, 11, '', null, null, '1', '0', 'F', '0', '0', 'ts:task:scan', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (2400, '经营分析', 2000, 6, 'analysis', null, null, '1', '0', 'M', '0', '0', null, 'chart', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (2401, '生态经营总览', 2400, 1, 'cockpit', 'spaceAdmin/analysis/cockpit/index', null, '1', '0', 'C', '0', '0', 'ts:cockpit:list', 'dashboard', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values (240101, '查看总览指标', 2401, 1, '', null, null, '1', '0', 'F', '0', '0', 'ts:cockpit:query', '#', 103, 1, '2026-12-11 00:00:00', null, null, '');
@@ -699,6 +700,8 @@ insert into sys_role_menu (role_id, menu_id) values (15, 230609);
 insert into sys_role_menu (role_id, menu_id) values (16, 230609);
 insert into sys_role_menu (role_id, menu_id) values (11, 230610);
 insert into sys_role_menu (role_id, menu_id) values (12, 230610);
+insert into sys_role_menu (role_id, menu_id) values (11, 230611);
+insert into sys_role_menu (role_id, menu_id) values (12, 230611);
 insert into sys_role_menu (role_id, menu_id) values (11, 2400);
 insert into sys_role_menu (role_id, menu_id) values (12, 2400);
 insert into sys_role_menu (role_id, menu_id) values (13, 2400);

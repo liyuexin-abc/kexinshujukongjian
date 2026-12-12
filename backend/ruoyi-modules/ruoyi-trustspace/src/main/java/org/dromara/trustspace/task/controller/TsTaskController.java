@@ -15,6 +15,7 @@ import org.dromara.trustspace.task.domain.bo.TsTaskActionBo;
 import org.dromara.trustspace.task.domain.bo.TsTaskBo;
 import org.dromara.trustspace.task.domain.bo.TsTaskQueryBo;
 import org.dromara.trustspace.task.domain.vo.TsTaskLogVo;
+import org.dromara.trustspace.task.domain.vo.TsTaskOverdueScanVo;
 import org.dromara.trustspace.task.domain.vo.TsTaskVo;
 import org.dromara.trustspace.task.service.ITsTaskService;
 import org.springframework.validation.annotation.Validated;
@@ -27,7 +28,7 @@ import java.util.List;
  * <p>
  * list / {id} / {id}/logs：ts:task:query；my：登录即可（受理人本人）；
  * create / assign：ts:task:assign；transfer：ts:task:transfer；accept：ts:task:accept；
- * deliver：ts:task:upload 或 ts:task:submit；acceptance：ts:task:pass；reject：ts:task:reject。
+ * deliver：ts:task:upload 或 ts:task:submit；acceptance：ts:task:pass；reject：ts:task:reject；overdueScan：ts:task:scan。
  * 版本：v2.0.0-m1  创建：AI研发(W3)  日期：2026-12-12
  *
  * @author AI研发
@@ -134,5 +135,13 @@ public class TsTaskController extends BaseController {
     public R<Void> reject(@Validated @RequestBody TsTaskActionBo bo) {
         taskService.reject(bo);
         return R.ok();
+    }
+
+    /** 逾期扫描（手动触发；定时任务每日 09:00 同逻辑）：置 OVERDUE + 提醒受理人与分派人，同日幂等 */
+    @SaCheckPermission("ts:task:scan")
+    @Log(title = "任务逾期扫描", businessType = BusinessType.OTHER)
+    @PostMapping("/overdueScan")
+    public R<TsTaskOverdueScanVo> overdueScan() {
+        return R.ok(taskService.overdueScan());
     }
 }

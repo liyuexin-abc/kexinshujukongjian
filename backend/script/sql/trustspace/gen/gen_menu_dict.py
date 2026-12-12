@@ -229,6 +229,7 @@ page(2306, '任务协同', 2300, 'task', 'spaceAdmin/eco/task/index', 'ts:task:l
          (8, '上传交付物', 'upload', SELLER_LIKE),
          (9, '提交验收', 'submit', SELLER_LIKE),
          (10, '进入伙伴门户预览', 'preview', ADMIN_LIKE),
+         (11, '逾期扫描', 'scan', ADMIN_LIKE),
      ])
 
 # ---- W6 负责：2400–2404（波次 2） ----
