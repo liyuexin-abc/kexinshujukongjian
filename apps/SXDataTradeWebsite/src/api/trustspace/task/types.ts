@@ -5,7 +5,7 @@
  * 当前版本：   2.0
  * 创建信息：   AI研发(W3) 2026-12-12
  */
-import type { PageQuery } from '../types';
+import type { AttachmentVo, PageQuery } from '../types';
 
 export type TaskStatus = 'PENDING_ACCEPT' | 'IN_PROGRESS' | 'PENDING_ACCEPTANCE' | 'DONE' | 'REJECTED' | 'OVERDUE';
 export type ReceiverStatus = 'PENDING_ACCEPT' | 'IN_PROGRESS' | 'SUBMITTED' | 'DONE' | 'REJECTED' | 'TRANSFERRED';
@@ -81,6 +81,8 @@ export interface TsTaskVo {
   receivers?: TsTaskReceiverVo[];
   deliverables?: TsTaskDeliverableVo[];
   logs?: TsTaskLogVo[];
+  /** 分派时上传的任务附件（含 url 供预览） */
+  attachments?: AttachmentVo[];
 }
 
 export interface TsTaskQuery extends PageQuery {

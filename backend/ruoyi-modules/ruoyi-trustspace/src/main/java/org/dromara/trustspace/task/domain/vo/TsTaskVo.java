@@ -55,4 +55,7 @@ public class TsTaskVo implements Serializable {
     private List<TsTaskReceiverVo> receivers;
     private List<TsTaskDeliverableVo> deliverables;
     private List<TsTaskLogVo> logs;
+
+    /** 任务附件（分派时上传，ts_attachment biz_type=TASK / biz_field=task，含 url 供预览） */
+    private List<org.dromara.trustspace.common.domain.AttachmentVo> attachments;
 }

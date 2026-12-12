@@ -148,6 +148,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
         enrichList(List.of(vo));
         vo.setDeliverables(listDeliverables(taskId));
         vo.setLogs(logs(taskId));
+        vo.setAttachments(attachmentService.list(TsConstants.AttachBiz.TASK, taskId, ATTACH_FIELD));
         return vo;
     }
 
