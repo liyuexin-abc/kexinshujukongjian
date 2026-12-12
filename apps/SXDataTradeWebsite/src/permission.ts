@@ -79,7 +79,12 @@ router.beforeEach(async (to, from, next) => {
       next();
     } else {
       const redirect = encodeURIComponent(to.fullPath || '/');
-      next(`/portal/home?redirect=${redirect}`); // 重定向到门户首页
+      // 二期：管理端（空间管理端 / 生态管理端）未登录直接去登录页，登录后回跳；其余仍回总门户首页（一期行为）
+      if (to.path.startsWith('/space-admin') || to.path.startsWith('/eco-admin')) {
+        next(`/login?redirect=${redirect}`);
+      } else {
+        next(`/portal/home?redirect=${redirect}`); // 重定向到门户首页
+      }
       NProgress.done();
     }
   }
