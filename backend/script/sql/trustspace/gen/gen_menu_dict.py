@@ -348,6 +348,7 @@ page(3302, '商机管理', 3300, 'opportunity', 'ecoAdmin/crm/opportunity/index'
          (5, '关联订单', 'linkOrder', ALL_STAFF),
          (6, '查看详情', 'detail', ALL_STAFF),
          (7, '看板视图', 'board', ALL_STAFF),
+         (8, '改派负责人', 'reassign', ADMIN_LIKE | {14}),  # 架构师 R2 决策：商机独立权限字符，不再复用 ts:clue:reassign
      ])
 page(3303, '业绩分析', 3300, 'performance', 'ecoAdmin/crm/performance/index', 'ts:performance:list', 'chart', 3,
      ALL_STAFF, [

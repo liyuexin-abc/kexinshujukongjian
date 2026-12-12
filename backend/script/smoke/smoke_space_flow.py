@@ -218,6 +218,17 @@ def main():
     r = admin.put(f'/trustspace/space/{space_id}/toggle', enable='true')
     ok('启用空间', r.get('code') == 200, str(r)[:200])
 
+    # 还原：审批通过会给空间负责人 1003（ts_manager1）自动授 ts_admin（角色 11）；收回以免污染其它冒烟的「纯客户经理」负向用例
+    import subprocess as _sp
+    _sp.run(['psql', '-h', 'localhost', '-U', 'trustspace', '-d', 'trustspace', '-tAc',
+             "delete from sys_user_role where user_id=1003 and role_id=11"],
+            env=dict(os.environ, PGPASSWORD=os.environ.get('TS_DB_PASSWORD', 'trustspace123')), capture_output=True, text=True)
+    # Sa-Token 缓存了角色/权限，清掉登录态缓存让后续脚本重新加载
+    _auth = ['-a', a.redis_pwd, '--no-auth-warning'] if a.redis_pwd else []
+    _keys = _sp.run(['redis-cli', *_auth, '--scan', '--pattern', 'Authorization:login:*'], capture_output=True, text=True).stdout.split()
+    if _keys:
+        _sp.run(['redis-cli', *_auth, 'del', *_keys], capture_output=True, text=True)
+
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)
 

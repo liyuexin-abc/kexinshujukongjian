@@ -305,7 +305,7 @@ const userStore = useUserStore();
 const { ts_opp_stage, ts_lose_reason } = toRefs<any>(proxy?.useDict('ts_opp_stage', 'ts_lose_reason'));
 const dictLabel = (dict: any[] | undefined, v?: string | null) => dict?.find((d) => d.value === v)?.label ?? v ?? '—';
 const hasPermi = (p: string) => !!proxy?.$auth.hasPermi(p);
-const canReassign = computed(() => hasPermi('ts:clue:reassign'));
+const canReassign = computed(() => hasPermi('ts:opportunity:reassign'));
 const QUICKS: { label: string; value: OppQuick }[] = [
   { label: '我负责的', value: 'MINE' },
   { label: '本部门', value: 'DEPT' },
