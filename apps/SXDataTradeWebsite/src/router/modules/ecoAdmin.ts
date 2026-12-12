@@ -22,6 +22,14 @@ const routes: RouteRecordRaw[] = [
         name: 'EcoWorkbench',
         component: () => import('@/views/ecoAdmin/workbench/index.vue'),
         meta: { title: '工作台', icon: 'dashboard', noCache: true }
+      },
+      {
+        // W3：伙伴侧「我的任务」（角色 15/16；ts_todo / ts_message 的 route_path 指向此处）
+        path: 'task/my',
+        name: 'EcoMyTask',
+        component: () => import('@/views/ecoAdmin/task/my/index.vue'),
+        hidden: true,
+        meta: { title: '我的任务', icon: 'job', noCache: true }
       }
     ]
   }

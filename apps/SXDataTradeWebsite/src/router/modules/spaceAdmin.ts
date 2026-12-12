@@ -70,6 +70,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '伙伴管理', activeMenu: '/space-admin/eco/partner-manage' }
       },
       {
+        path: 'eco/task',
+        name: 'EcoTask',
+        component: () => import('@/views/spaceAdmin/eco/task/index.vue'),
+        meta: { title: '任务协同', activeMenu: '/space-admin/eco/task' }
+      },
+      {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
         component: () => import('@/views/spaceAdmin/space/apply/detail.vue'),
