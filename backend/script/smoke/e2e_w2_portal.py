@@ -20,6 +20,7 @@
 版本：v3.0.0   创建：AI研发（W2）   日期：2026-12-11
 修改记录：2026-12-12 AI研发（W2）去掉 dismiss_relogin 兜底；7 slug 走查；Header 栏目开关段；移动端段；preview=1 段；「我的申请」进度
           2026-12-12 AI研发（W2）第 4 轮：title / about 脱敏 / 404 返回 / visit 埋点 / ORDER 订购 / 跨包 join→merchant
+          2026-12-12 AI研发（W2）第 5 轮：列表页 COLUMN 埋点 / about「政策与公告」抽屉 / 已关闭栏目重定向
 """
 import argparse, json, os, random, string, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
@@ -64,10 +65,19 @@ def login_ui(page, base, api, redis_pwd, user, pwd):
     page.goto(base + '/login')
     page.wait_for_selector('.login-form', timeout=20000)
     holder = {}
-    page.on('response', lambda r: holder.update(uuid=r.json()['data']['uuid']) if '/auth/code' in r.url and r.status == 200 else None)
+
+    def on_code(r):
+        if '/auth/code' in r.url and r.status == 200 and not holder.get('done'):
+            try:
+                holder['uuid'] = r.json()['data']['uuid']
+            except Exception:
+                pass
+    page.on('response', on_code)
     page.reload()
     page.wait_for_timeout(1500)
     assert holder.get('uuid'), '未拿到验证码 uuid'
+    holder['done'] = True
+    page.remove_listener('response', on_code)
     code = subprocess.run(['redis-cli', '-a', redis_pwd, '--no-auth-warning', 'get', f"global:captcha_codes:{holder['uuid']}"], capture_output=True, text=True).stdout.strip().strip('"')
     inputs = page.locator('.login-form input')
     inputs.nth(0).fill(user)
@@ -140,6 +150,36 @@ def main():
         contact = page.locator('[data-testid=about-contact]').inner_text()
         assert '*' in contact and '****' in contact and not any(ch.isdigit() for ch in contact.split('·')[0]), f'about 联系人应按 MaskUtils 脱敏：{contact}'
         assert page.title().startswith('空间介绍 · ')
+        # 第 5 轮：政策与公告区块（W4 knowledge/public POLICY）≥1 条 → 点击打开抽屉显示正文
+        PHASE[0] = 'about-policy'
+        blk = page.locator('[data-testid=about-policy]')
+        assert blk.count() == 1 and blk.locator('.policy__item').count() >= 1, 'about 应出现「政策与公告」区块且 ≥1 条'
+        first_title = blk.locator('.policy__title').first.inner_text().strip()
+        blk.locator('.policy__item').first.click()
+        page.wait_for_selector('.el-drawer:visible [data-testid=policy-detail] .policy-detail__content', timeout=10000)
+        page.wait_for_timeout(800)
+        body = page.locator('.el-drawer:visible [data-testid=policy-detail] .policy-detail__content')
+        assert len(body.inner_text().strip()) > 20, '抽屉应显示政策正文'
+        assert page.evaluate("document.querySelectorAll('.policy-detail__content script, .policy-detail__content iframe').length") == 0, '正文不应含 script/iframe'
+        assert first_title in page.locator('.el-drawer:visible .el-drawer__header').inner_text(), '抽屉标题应为所点政策标题'
+        shot(page, 'fin_about_policy_drawer')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(500)
+        print(f'   政策与公告 {blk.locator(".policy__item").count()} 条，抽屉打开：{first_title[:20]}')
+        # 第 5 轮：列表页进入埋点 COLUMN（trade=2 / demand=3 / merchant=4）
+        PHASE[0] = 'column-visit'
+        col0 = int(sql("select count(1) from ts_visit_log where obj_type='COLUMN' and space_id=1001 and user_id is null"))
+        col_reqs = []
+        page.on('request', lambda rq: col_reqs.append(rq.post_data or '') if rq.method == 'POST' and '/trustspace/portal/fin/visit' in rq.url and 'COLUMN' in (rq.post_data or '') else None)
+        for col in ('trade', 'demand', 'merchant'):
+            goto(page, a.base, f'/space/fin/{col}')
+        page.wait_for_timeout(800)
+        assert len(col_reqs) == 3, f'三个列表页应各上报一次 COLUMN 埋点，实际 {len(col_reqs)}'
+        ids = sorted(json.loads(x)['objId'] for x in col_reqs)
+        assert ids == [2, 3, 4], f'COLUMN objId 应为 [2,3,4]：{ids}'
+        col1 = int(sql("select count(1) from ts_visit_log where obj_type='COLUMN' and space_id=1001 and user_id is null"))
+        assert col1 == col0 + 3, f'ts_visit_log COLUMN 应 +3：{col0} → {col1}'
+        print(f'   列表页 COLUMN 埋点 objId={ids}，ts_visit_log +3')
         PHASE[0] = 'disabled'
         goto(page, a.base, '/space/chem/home')
         assert page.locator('.sp-error').count() == 1, '停用空间应显示友好 404'
@@ -237,13 +277,25 @@ def main():
             n1 = page.locator('.sp-header__nav-item').count()
             assert n1 == n0 - 1 and page.locator('.sp-header__nav-item', has_text='需求大厅').count() == 0, f'关闭栏目后头部应少一项：{n0} → {n1}'
             shot(page, 'fin_header_without_demand')
+            # 第 5 轮：直接访问已关闭栏目 URL → 跳回 home 并提示「该栏目未开放」
+            PHASE[0] = 'closed-column'
+            page.goto(a.base + '/space/fin/demand')
+            page.wait_for_url(lambda u: u.rstrip('/').endswith('/space/fin/home'), timeout=15000)
+            page.wait_for_timeout(600)
+            assert page.locator('.el-message', has_text='该栏目未开放').count() >= 1, '应提示「该栏目未开放」'
+            assert page.locator('.el-message-box').count() == 0
+            shot(page, 'fin_closed_column_redirect')
+            print('   访问已关闭的 /space/fin/demand → 重定向 home 并提示「该栏目未开放」')
+            PHASE[0] = 'header-toggle'
         finally:
             body['columnsJson'] = orig_cols
             r = admin.put(f'/trustspace/space/portal/{FIN_SPACE_ID}', body)
             assert r.get('code') == 200, f'还原 columnsJson 失败：{r}'
         goto(page, a.base, '/space/fin/home')
         assert page.locator('.sp-header__nav-item').count() == n0, '还原后头部栏目数应恢复'
-        print(f'   关闭「需求大厅」后头部 {n0} → {n1}，已还原')
+        goto(page, a.base, '/space/fin/demand')
+        assert page.url.rstrip('/').endswith('/space/fin/demand'), '还原后 demand 应可直接访问'
+        print(f'   关闭「需求大厅」后头部 {n0} → {n1}，已还原，demand 可再次访问')
 
         print('== 5. 移动端视口 375×812（无横向滚动）')
         mctx = browser.new_context(viewport={'width': 375, 'height': 812}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='zh-CN')

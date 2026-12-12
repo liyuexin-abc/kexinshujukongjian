@@ -4,7 +4,7 @@
   说明：      数据来源 GET /trustspace/portal/{slug}/about（匿名）；联系人 / 电话由后端按 MaskUtils 脱敏（赵* / 138****1003），前端不做二次处理。
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点；联系信息（脱敏）
+  修改记录：   2026-12-12 AI研发（W2）移动端断点；联系信息（脱敏）；第 5 轮：「政策与公告」区块（W4 GET /trustspace/knowledge/public，抽屉 v-html 正文已由后端 sanitize）
 -->
 <template>
   <div v-loading="loading" class="sp-about">
@@ -44,6 +44,16 @@
             <div v-for="a in d.advantages" :key="a.title" class="adv"><div class="adv__title">{{ a.title }}</div><div class="adv__desc">{{ a.desc }}</div></div>
           </div>
         </section>
+        <section v-if="policies.length" class="blk" data-testid="about-policy">
+          <h2 class="blk__title">政策与公告</h2>
+          <ul class="policy">
+            <li v-for="k in policies" :key="String(k.id)" class="policy__item" @click="openPolicy(k)">
+              <span v-if="k.topFlag === '1'" class="policy__top">置顶</span>
+              <span class="policy__title">{{ k.title }}</span>
+              <span class="policy__meta">{{ k.source || k.categoryName }}<template v-if="k.effectiveDate"> · {{ fmtDate(k.effectiveDate) }}</template></span>
+            </li>
+          </ul>
+        </section>
         <section v-if="d.strategicPartners.length" class="blk">
           <h2 class="blk__title">战略与核心伙伴</h2>
           <div class="pgrid"><partner-card v-for="p in d.strategicPartners" :key="p.partnerId" :item="p" @open="openPartner" /></div>
@@ -54,12 +64,32 @@
         </section>
       </div>
     </template>
+    <el-drawer v-model="policyDrawer" :size="drawerSize" :title="policy?.title || '政策与公告'" class="sp-policy-drawer" destroy-on-close>
+      <div v-loading="policyLoading" class="policy-detail" data-testid="policy-detail">
+        <template v-if="policy">
+          <div class="policy-detail__meta">
+            <span>{{ policy.categoryName || policy.category }}</span>
+            <span v-if="policy.source">来源：{{ policy.source }}</span>
+            <span v-if="policy.effectiveDate">生效：{{ fmtDate(policy.effectiveDate) }}</span>
+            <span v-if="policy.readCount !== undefined">阅读 {{ policy.readCount }}</span>
+          </div>
+          <p v-if="policy.summary" class="policy-detail__summary">{{ policy.summary }}</p>
+          <!-- 正文为后端 sanitize 后的富文本（script / iframe / on* / javascript: 已剔除） -->
+          <div class="policy-detail__content" v-html="policy.content || ''" />
+          <div v-if="policy.attachments?.length" class="policy-detail__files">
+            <div class="policy-detail__files-title">附件</div>
+            <a v-for="f in policy.attachments" :key="String(f.ossId)" :href="f.url" target="_blank" rel="noopener" class="policy-detail__file">{{ f.fileName || f.url }}</a>
+          </div>
+        </template>
+        <div v-else-if="!policyLoading" class="policy-detail__empty">该内容不存在或未发布</div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { getPortalAbout } from '@/api/trustspace/portal';
-import type { PortalAboutVo, PortalPartnerVo } from '@/api/trustspace/portal/types';
+import { getPortalAbout, getPortalKnowledge, listPortalKnowledge } from '@/api/trustspace/portal';
+import type { PortalAboutVo, PortalKnowledgeVo, PortalPartnerVo } from '@/api/trustspace/portal/types';
 import { fmtAmount, fmtDate } from '@/utils/trustspace/format';
 import { usePortal } from '../components/usePortal';
 import PortalError from '../components/PortalError.vue';
@@ -80,7 +110,36 @@ const statItems = computed(() => {
   ];
 });
 const openPartner = (p: PortalPartnerVo) => router.push({ path: to('merchant'), query: { id: String(p.partnerId) } });
-const fetch = () => load(async () => (d.value = (await getPortalAbout(slug.value)).data));
+/** 政策与公告（W4 公开知识 POLICY，取 5 条；失败 / 无数据时区块隐藏） */
+const policies = ref<PortalKnowledgeVo[]>([]);
+const policy = ref<PortalKnowledgeVo>();
+const policyDrawer = ref(false);
+const policyLoading = ref(false);
+const drawerSize = computed(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? '100%' : '720px'));
+const loadPolicies = async (spaceId?: number | string) => {
+  try {
+    policies.value = (await listPortalKnowledge(spaceId, 'POLICY', 5)).data || [];
+  } catch {
+    policies.value = [];
+  }
+};
+const openPolicy = async (k: PortalKnowledgeVo) => {
+  policyDrawer.value = true;
+  policy.value = undefined;
+  policyLoading.value = true;
+  try {
+    policy.value = (await getPortalKnowledge(k.id, d.value?.config.spaceId)).data;
+  } catch {
+    policy.value = undefined;
+  } finally {
+    policyLoading.value = false;
+  }
+};
+const fetch = () =>
+  load(async () => {
+    d.value = (await getPortalAbout(slug.value)).data;
+    await loadPolicies(d.value?.config.spaceId);
+  });
 watch(slug, fetch, { immediate: true });
 </script>
 
@@ -114,4 +173,17 @@ watch(slug, fetch, { immediate: true });
   .blk__kv, .adv-grid { grid-template-columns: 1fr; }
   .cta { flex-direction: column; gap: 16px; text-align: center; padding: 20px; }
 }
+.policy { list-style: none; margin: 0; padding: 0;
+  &__item { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px dashed #f0f0f0; cursor: pointer; &:last-child { border-bottom: none; } &:hover .policy__title { color: var(--sp-primary); } }
+  &__top { flex-shrink: 0; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--sp-primary); color: #fff; }
+  &__title { flex: 1; min-width: 0; font-size: 14px; color: #1f2d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s; }
+  &__meta { flex-shrink: 0; font-size: 12px; color: #bfbfbf; } }
+.policy-detail { min-height: 200px; padding: 0 4px;
+  &__meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 12px; font-size: 12px; color: #8c8c8c; }
+  &__summary { margin: 0 0 16px; padding: 10px 12px; border-radius: 6px; background: var(--sp-primary-lighter); color: #606266; font-size: 13px; line-height: 1.8; }
+  &__content { font-size: 14px; line-height: 1.9; color: #303133; word-break: break-word; :deep(img) { max-width: 100%; } :deep(table) { max-width: 100%; border-collapse: collapse; } :deep(a) { color: var(--sp-primary); } }
+  &__files { margin-top: 20px; padding-top: 12px; border-top: 1px solid #f0f0f0; } &__files-title { font-size: 13px; font-weight: 600; color: #1f2d3d; margin-bottom: 6px; }
+  &__file { display: block; font-size: 13px; color: var(--sp-primary); line-height: 1.9; }
+  &__empty { padding: 48px 0; text-align: center; color: #8c8c8c; font-size: 13px; } }
+@media (max-width: 768px) { .policy__meta { display: none; } }
 </style>

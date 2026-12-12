@@ -5,7 +5,7 @@
               点击卡片进入 /space/:code/trade/product/:id 或 /trade/resource/:id。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页
+  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页；2026-12-12 第 5 轮：进入列表页埋点 COLUMN
 -->
 <template>
   <div class="sp-trade">
@@ -98,7 +98,8 @@ const SORTS: { value: NonNullable<PortalTradeQuery['orderBy']>; label: string }[
   { value: 'priceDesc', label: '价格 ↓' }
 ];
 
-const { slug, space, route, router, loading, error, load } = usePortal();
+const { slug, space, route, router, loading, error, load, visitColumn } = usePortal();
+visitColumn('trade');
 const pageSize = 12;
 const pageNum = ref(1);
 const total = ref(0);

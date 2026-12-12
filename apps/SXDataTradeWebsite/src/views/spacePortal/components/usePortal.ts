@@ -7,11 +7,13 @@
  * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
  * 修改记录：   2026-12-12 AI研发（W2）增加预览模式；2026-12-12 setTitle / visit（W6 visit_count 依赖）
+ *             2026-12-12 AI研发（W2）第 5 轮：visitColumn（列表页 COLUMN 埋点）；已关闭栏目路由守卫（跳回 home 提示「该栏目未开放」）
  */
 import { useSpaceTheme } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { useSettingsStore } from '@/store/modules/settings';
 import { getToken } from '@/utils/auth';
+import { ElMessage } from 'element-plus';
 import { recordPortalVisit } from '@/api/trustspace/portal';
 import type { PortalVisitBo } from '@/api/trustspace/portal/types';
 
@@ -74,13 +76,35 @@ export const usePortal = () => {
 
   /** 访问埋点：同一页面实例内按 objType:objId 去重，避免重复渲染多次上报 */
   const visited = new Set<string>();
-  const visit = (objType: PortalVisitBo['objType'], objId?: number | string) => {
+  const visit = (objType: PortalVisitBo['objType'], objId?: number | string, objName?: string) => {
     if (!slug.value || objId === undefined || objId === null || objId === '') return;
     const key = `${slug.value}:${objType}:${objId}`;
     if (visited.has(key)) return;
     visited.add(key);
-    recordPortalVisit(slug.value, { objType, objId }).catch(() => undefined);
+    recordPortalVisit(slug.value, { objType, objId, objName }).catch(() => undefined);
+  };
+  /** 列表页 / 栏目级埋点：objType=COLUMN，objId=栏目序号（trade=2 / demand=3 / merchant=4，与 columns.sort 一致） */
+  const COLUMN_SEQ: Record<string, { id: number; name: string }> = { trade: { id: 2, name: '交易大厅' }, demand: { id: 3, name: '需求大厅' }, merchant: { id: 4, name: '数商大厅' } };
+  const visitColumn = (code: 'trade' | 'demand' | 'merchant') => {
+    const c = COLUMN_SEQ[code];
+    const cfg = spaceStore.portalColumns.find((x) => x.code === code);
+    visit('COLUMN', cfg?.sort ?? c.id, cfg?.name || c.name);
   };
 
-  return { route, router, slug, space, industry, primary, preview, to, go, loading, error, load, setTitle, visit };
+  /** 栏目开关联动：config 已过滤 enabled=false 的栏目；访问已关闭栏目 URL → 跳回 home 并提示（home 恒开放；配置为空时不拦截） */
+  const COLUMN_OF_ROUTE: Record<string, string> = { SpacePortalTrade: 'trade', SpacePortalProduct: 'trade', SpacePortalResource: 'trade', SpacePortalDemand: 'demand', SpacePortalDemandDetail: 'demand', SpacePortalMerchant: 'merchant', SpacePortalAbout: 'about', SpacePortalJoin: 'join' };
+  watch(
+    [() => route.name, () => spaceStore.portalColumns],
+    ([name, cols]) => {
+      const code = COLUMN_OF_ROUTE[String(name || '')];
+      if (!code || !cols.length || !slug.value) return;
+      if (!cols.some((c) => c.code === code)) {
+        ElMessage.warning('该栏目未开放');
+        router.replace(`/space/${slug.value}/home`);
+      }
+    },
+    { immediate: true }
+  );
+
+  return { route, router, slug, space, industry, primary, preview, to, go, loading, error, load, setTitle, visit, visitColumn };
 };

@@ -56,6 +56,7 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 子空间门户公开只读服务实现
@@ -75,7 +76,8 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     private static final String CONSULT = "CONSULT";
     private static final String ORDER = "ORDER";
     private static final Set<String> ORDER_OBJ_TYPES = Set.of("PRODUCT", "RESOURCE");
-    private static final Set<String> VISIT_TYPES = Arrays.stream(ShelfObjTypeEnum.values()).map(ShelfObjTypeEnum::getCode).collect(Collectors.toSet());
+    /** 埋点对象类型：ShelfObjTypeEnum 全部 + COLUMN（列表页 / 栏目级 PV，obj_id = 栏目序号 trade=2 / demand=3 / merchant=4） */
+    private static final Set<String> VISIT_TYPES = Stream.concat(Arrays.stream(ShelfObjTypeEnum.values()).map(ShelfObjTypeEnum::getCode), Stream.of("COLUMN")).collect(Collectors.toSet());
 
     private final PortalSupport support;
     private final TsSpacePortalConfigMapper configMapper;
