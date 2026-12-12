@@ -2,8 +2,9 @@
  * 标题：      api/trustspace/portal/types.ts
  * 功能：      子空间门户（免登录）接口类型，与后端 org.dromara.trustspace.portal.domain.{vo,bo} 严格一致
  * 说明：      slug = fin/cul/med/ind/geo/met/log（空间编码小写）；所有联系方式字段后端已脱敏。
- * 当前版本：   2.0
+ * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
+ * 修改记录：   2026-12-12 AI研发（W2）PortalConsultBo.consultType（ORDER）；PortalAboutVo 联系人脱敏字段
  */
 import type { PageQuery, ApproveLogVo, AttachmentVo } from '../types';
 
@@ -249,6 +250,10 @@ export interface PortalAboutVo {
   industryTagList: string[];
   advantages: PortalAdvantageVo[];
   strategicPartners: PortalPartnerVo[];
+  /** 空间负责人（后端 MaskUtils.name 脱敏） */
+  contactName?: string;
+  /** 联系电话（后端 MaskUtils.phone 脱敏） */
+  contactPhone?: string;
 }
 
 // ---------------------------------------------------------------- 查询入参
@@ -285,6 +290,8 @@ export interface PortalConsultBo {
   content: string;
   consultName?: string;
   consultPhone?: string;
+  /** CONSULT 咨询（默认，可匿名留资）/ ORDER 订购·申请使用意向（须登录，仅 PRODUCT / RESOURCE） */
+  consultType?: 'CONSULT' | 'ORDER';
 }
 
 export interface PortalVisitBo {
