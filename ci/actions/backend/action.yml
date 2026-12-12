@@ -26,7 +26,7 @@ runs:
       run: |
         sudo apt-get update -q >/dev/null
         sudo apt-get install -y -q postgresql-client redis-tools >/dev/null
-        python3 -m pip install -q requests cryptography 2>/dev/null || python3 -m pip install -q --break-system-packages requests cryptography
+        python3 -m pip install -q requests cryptography openpyxl pypdf 2>/dev/null || python3 -m pip install -q --break-system-packages requests cryptography openpyxl pypdf
 
     - name: Init SQL (RuoYi + 01–06 + modules)
       shell: bash
