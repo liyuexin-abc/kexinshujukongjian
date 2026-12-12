@@ -210,9 +210,27 @@ const handleBatchOff = async () => {
   try { reason = ((await promptReason(`批量下架 ${list.length} 个对象`)) as { value: string }).value || ''; } catch { return; }
   batching.value = true;
   try {
-    const ids = (await submitShelfApply({ objType: list[0].objType, objIds: list.map((r) => r.objId), applyType: 'OFF', shelfDesc: reason.trim() || '批量下架' })).data;
-    ElMessage.success(`已提交 ${ids.length} 条下架申请`);
+    // 逐条提交（后端无批量下架端点），单条失败不中断；结束后汇总成功 / 失败及原因
+    const failed: { name: string; msg: string }[] = [];
+    let okCnt = 0;
+    for (const row of list) {
+      try {
+        await offShelfItem(row.itemId, reason.trim() || '批量下架');
+        okCnt++;
+      } catch (e: any) {
+        failed.push({ name: row.objName, msg: (e && e.message) || (typeof e === 'string' ? e : '提交失败') });
+      }
+    }
     tableRef.value?.clearSelection();
+    if (!failed.length) {
+      ElMessage.success(`已提交 ${okCnt} 条下架申请`);
+    } else {
+      const lines = failed.map((f) => `<li><b>${f.name}</b>：${f.msg}</li>`).join('');
+      await ElMessageBox.alert(
+        `<div>成功 <b style="color:var(--el-color-success)">${okCnt}</b> 条，失败 <b style="color:var(--el-color-danger)">${failed.length}</b> 条：</div><ul style="margin:8px 0 0 18px;line-height:1.8">${lines}</ul>`,
+        '批量下架结果', { dangerouslyUseHTMLString: true, confirmButtonText: '知道了', type: failed.length === list.length ? 'error' : 'warning' }
+      ).catch(() => undefined);
+    }
     await afterChange();
   } finally {
     batching.value = false;

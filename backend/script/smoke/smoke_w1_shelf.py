@@ -81,6 +81,18 @@ def main():
     ok('ts_admin / ts_seller / ts_manager1 登录', all([admin.token, seller.token, mgr.token]))
 
     # ------------------------------------------------------------------ P07 候选 + 发起上架
+    print('== 0.5 卖方无 X-Space-Id 回退伙伴所属空间（ShelfScopeSupport.resolveSpaceId）')
+    seller_noctx = SpaceClient(a.base, a.redis_pwd, None)   # 不带 X-Space-Id
+    seller_noctx.token = seller.token
+    partner_space = sql(f"select space_id from ts_partner where account_user_id=1006 and del_flag='0' order by partner_id limit 1")
+    r = seller_noctx.get('/trustspace/shelf/item/list', pageNum=1, pageSize=50)
+    ok('卖方无 X-Space-Id：/shelf/item/list 返回本主体在架对象', r.get('code') == 200 and r.get('total', 0) > 0
+       and all(x.get('subjectId') == SELLER_SUBJECT for x in r.get('rows', [])), str(r)[:300])
+    ok(f'卖方无 X-Space-Id：spaceId 回退为伙伴所属空间 {partner_space}', bool(r.get('rows')) and all(str(x.get('spaceId')) == partner_space for x in r.get('rows', [])),
+       str([x.get('spaceId') for x in r.get('rows', [])])[:100])
+    r = seller_noctx.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=20)
+    ok('卖方无 X-Space-Id：候选产品仍叠加伙伴空间在架状态', r.get('code') == 200 and any(x.get('spaceShelfStatus') for x in r.get('rows', [])), str(r)[:200])
+
     print('== 1. P07 候选检索 → 卖方发起产品上架')
     # 种子中卖方主体的产品在 FIN 均已在架：先把其中 1 个置为 OFF（模拟历史下架），保证存在可勾选候选
     sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id=(select min(item_id) from ts_shelf_item "
@@ -231,6 +243,40 @@ def main():
     r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=50, keyword='小微')
     ok('需求关键字检索', r.get('code') == 200)
     sql("delete from ts_demand_shelf where shelf_id=209001")
+
+    # ---- 4.5 与 W4 联调：ts_manager1 走 W4 /demand/publish 真实发布 → ts_admin 在 P06 驳回 → W4 详情回显驳回意见
+    print('== 4.5 W4 发布 → W1 驳回 → W4 需求详情可见驳回意见（联调）')
+    sfx = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
+    body = {'demandName': f'冒烟W1驳回联调{sfx}', 'proposerType': 'CUSTOMER', 'proposerName': '冒烟提出方', 'industryCode': 'FIN',
+            'demandType': 'PURCHASE', 'urgency': 'MEDIUM', 'description': '用于 W1 驳回意见回显联调，可随时删除。', 'spaceId': FIN,
+            'contactName': '冒烟联系人', 'contactPhone': '13900000002'}
+    r = mgr.post('/trustspace/demand/add', body)
+    jd_id = r.get('data')
+    ok('W4 录入联调需求', r.get('code') == 200 and jd_id, str(r)[:200])
+    if jd_id:
+        r = mgr.post('/trustspace/demand/publish', {'demandId': jd_id, 'shelfDesc': '联调发布', 'spaceId': FIN})
+        jd_shelf = r.get('data')
+        ok('W4 发布到需求超市（AUDITING/PENDING）', r.get('code') == 200 and jd_shelf
+           and sql(f"select audit_status||'/'||shelf_status from ts_demand_shelf where shelf_id={jd_shelf}") == 'PENDING/AUDITING', str(r)[:200])
+        r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=50, auditStatusList='PENDING')
+        ok('P06 需求页签可见 W4 发布的待审记录', any(str(x.get('shelfId')) == str(jd_shelf) for x in r.get('rows') or []), str(r)[:200])
+        reject_remark = f'联调驳回：描述不完整{sfx}'
+        r = admin.post('/trustspace/shelf/demand/reject', {'shelfId': jd_shelf, 'remark': reject_remark})
+        ok('P06 驳回（带意见）', r.get('code') == 200, str(r)[:200])
+        d = mgr.get(f'/trustspace/demand/{jd_id}').get('data') or {}
+        ok('W4 需求详情回显 shelfAuditStatus=REJECTED', d.get('shelfAuditStatus') == 'REJECTED' and d.get('shelfStatus') == 'OFF',
+           f"{d.get('shelfAuditStatus')}/{d.get('shelfStatus')}")
+        ok('W4 需求详情回显驳回意见 shelfAuditRemark', d.get('shelfAuditRemark') == reject_remark, str(d.get('shelfAuditRemark')))
+        r = mgr.post('/trustspace/demand/publish', {'demandId': jd_id, 'shelfDesc': '修订后重新发布', 'spaceId': FIN})
+        # 注：W4 publish 对已存在 shelf 置 auditRemark=null 后 updateById 不会写 null（MP 默认 NOT_NULL 策略），旧意见会残留在 PENDING 记录上，已报架构师；此处只断言状态回到 PENDING/AUDITING
+        ok('驳回后 W4 可重新发布（复用同一 shelf，回到 PENDING/AUDITING）', r.get('code') == 200 and str(r.get('data')) == str(jd_shelf)
+           and sql(f"select audit_status||'/'||shelf_status from ts_demand_shelf where shelf_id={jd_shelf}") == 'PENDING/AUDITING', str(r)[:200])
+        # 自清理（含 W4 待办 / 审批日志 / 跟进）
+        sql(f"delete from ts_todo where biz_type='DEMAND_SHELF' and biz_id={jd_shelf}")
+        sql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id={jd_shelf}")
+        sql(f"delete from ts_demand_shelf where shelf_id={jd_shelf}")
+        sql(f"delete from ts_demand_follow where demand_id={jd_id}")
+        sql(f"delete from ts_demand where demand_id={jd_id}")
 
     # ------------------------------------------------------------------ P04 门户配置
     print('== 5. P04 门户配置')
