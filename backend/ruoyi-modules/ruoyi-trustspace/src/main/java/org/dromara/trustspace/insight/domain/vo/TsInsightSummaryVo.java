@@ -27,6 +27,10 @@ public class TsInsightSummaryVo implements Serializable {
     private Long prevDemands;
     private BigDecimal ratio;
     private BigDecimal totalExpectedValue;
+    /** 转化商机数：ts_opportunity.demand_id 关联到周期内需求的商机数（o.del_flag='0'） */
+    private Long convertedOpps;
+    /** 转化率 %：convertedOpps / totalDemands（分母 0 为 null） */
+    private BigDecimal convertRate;
     private Long unclaimed;
     private Long following;
     private String hotIndustryCode;

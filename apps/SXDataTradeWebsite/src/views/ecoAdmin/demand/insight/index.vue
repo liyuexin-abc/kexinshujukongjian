@@ -58,9 +58,9 @@
       </el-col>
       <el-col :span="6">
         <div class="stat-card">
-          <div class="stat-card__label">预期价值合计</div>
-          <div class="stat-card__value" style="font-size: 22px">{{ fmtAmount(summary?.totalExpectedValue) }}</div>
-          <div class="stat-card__hint">元 · 按需求 expected_value 汇总</div>
+          <div class="stat-card__label">需求转化商机</div>
+          <div class="stat-card__value">{{ summary?.convertedOpps ?? 0 }}<span class="stat-card__unit">个</span></div>
+          <div class="stat-card__hint">转化率 {{ summary?.convertRate != null ? `${summary.convertRate}%` : '—' }} · 预期价值合计 {{ fmtAmount(summary?.totalExpectedValue) }} 元</div>
         </div>
       </el-col>
       <el-col :span="6">
@@ -122,8 +122,15 @@
     <el-row :gutter="16" class="mb-4">
       <el-col :span="8">
         <el-card shadow="never" class="chart-card">
-          <template #header><b>类型分布</b></template>
-          <div ref="typeRef" class="chart" />
+          <template #header><b>类型分布</b><span class="text-xs ml-2" style="color: #8c8c8c">转化率 = 该类型转化商机数 / 需求数</span></template>
+          <div ref="typeRef" class="chart chart--sm" />
+          <el-table :data="types" size="small" class="type-table">
+            <el-table-column prop="name" label="需求类型" min-width="90" />
+            <el-table-column prop="count" label="数量" width="60" align="right" />
+            <el-table-column label="占比" width="64" align="right"><template #default="{ row }">{{ row.share != null ? `${row.share}%` : '—' }}</template></el-table-column>
+            <el-table-column label="转化商机" width="76" align="right"><template #default="{ row }">{{ row.convertedOpps ?? 0 }}</template></el-table-column>
+            <el-table-column label="转化率" width="70" align="right"><template #default="{ row }"><b :style="{ color: row.convertRate != null && row.convertRate > 0 ? '#52c41a' : undefined }">{{ row.convertRate != null ? `${row.convertRate}%` : '—' }}</b></template></el-table-column>
+          </el-table>
         </el-card>
       </el-col>
       <el-col :span="8">
@@ -381,5 +388,11 @@ onBeforeUnmount(() => {
     color: #f5222d;
     font-weight: 600;
   }
+}
+.chart--sm {
+  height: 170px;
+}
+.type-table {
+  margin-top: 4px;
 }
 </style>

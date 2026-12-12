@@ -14,7 +14,7 @@
         <div class="page-head__title">业绩分析</div>
         <div class="page-head__desc">统计各团队、各线索渠道的线索数 / 商机数 / 赢单数、转化率、签约额与平均成交周期；口径与工作台一致，数据范围按角色收敛（管理员全部 / 部门负责人本部门 / 业务员本人）。</div>
       </div>
-      <el-button v-hasPermi="['ts:performance:export']" icon="Download" @click="exportCsv">导出当前表</el-button>
+      <el-button v-hasPermi="['ts:performance:export']" icon="Download" @click="exportCsv">导出 Excel</el-button>
     </div>
 
     <el-card shadow="never" class="query-card mb-4">
@@ -98,11 +98,12 @@
 
 <script setup lang="ts" name="CrmPerformance">
 import * as echarts from 'echarts';
-import { getPerfChannel, getPerfTeam } from '@/api/trustspace/insight';
+import { getPerfChannel, getPerfTeam, PERF_EXPORT_URL } from '@/api/trustspace/insight';
 import type { PerfPeriod, TsPerfQuery, TsPerfRowVo } from '@/api/trustspace/insight/types';
 import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
 
+const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const userStore = useUserStore();
 const isAdmin = computed(() => userStore.roles.some((r) => ['superadmin', 'ts_admin', 'ts_operator'].includes(r)));
 const PALETTE = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#722ed1', '#13c2c2', '#fa8c16', '#2f54eb', '#eb2f96', '#909399'];
@@ -201,18 +202,11 @@ const load = async () => {
   }
 };
 
-/** 导出当前表为 CSV（前端生成，含 BOM；数据量固定 ≤50 行） */
+/** 导出当前 Tab（后端 Excel，含 5000 行守卫；中文表头 @ExcelProperty） */
 const exportCsv = () => {
-  const head = tab.value === 'team' ? ['团队', '人数', '线索数', '商机数', '赢单数', '线索→商机(%)', '赢单率(%)', '签约额(元)', '环比(%)', '人均(元)', '平均周期(天)'] : ['渠道', '线索数', '商机数', '赢单数', '线索→商机(%)', '赢单率(%)', '签约额(元)', '环比(%)', '平均周期(天)'];
-  const body = rows.value.map((r) => (tab.value === 'team'
-    ? [r.dimName, r.memberCount, r.clueCount, r.oppCount, r.wonCount, r.convertRate ?? '', r.winRate ?? '', r.signAmount, r.ratio ?? '', r.perCapita ?? '', r.avgCycleDays ?? '']
-    : [r.dimName, r.clueCount, r.oppCount, r.wonCount, r.convertRate ?? '', r.winRate ?? '', r.signAmount, r.ratio ?? '', r.avgCycleDays ?? '']));
-  const csv = '\ufeff' + [head, ...body].map((l) => l.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `业绩分析-${tab.value === 'team' ? '团队' : '渠道'}-${query.period}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const p: Record<string, any> = { ...params(), tab: tab.value };
+  delete p.limit;
+  proxy?.download(PERF_EXPORT_URL, p, `业绩分析-${tab.value === 'team' ? '团队' : '渠道'}-${query.period}_${new Date().getTime()}.xlsx`);
 };
 
 const onResize = () => [amtRef.value, rateRef.value].forEach((el) => el && echarts.getInstanceByDom(el)?.resize());

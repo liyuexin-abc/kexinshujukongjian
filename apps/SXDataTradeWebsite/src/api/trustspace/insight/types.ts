@@ -27,6 +27,9 @@ export interface TsInsightItemVo {
   share?: number | null;
   rank?: number;
   extra?: string | null;
+  /** 类型分布：该类型转化商机数 / 转化率 % */
+  convertedOpps?: number | null;
+  convertRate?: number | null;
 }
 
 export interface TsInsightSeries {
@@ -52,6 +55,9 @@ export interface TsInsightSummaryVo {
   prevDemands: number;
   ratio?: number | null;
   totalExpectedValue: number;
+  /** 转化商机数（商机 demand_id 关联周期内需求）/ 转化率 % */
+  convertedOpps?: number;
+  convertRate?: number | null;
   unclaimed: number;
   following: number;
   hotIndustryCode?: string | null;

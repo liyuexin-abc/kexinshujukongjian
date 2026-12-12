@@ -36,4 +36,7 @@ public class TsInsightItemVo implements Serializable {
     private Integer rank;
     /** 附加说明（如代表需求） */
     private String extra;
+    /** 类型分布：该类型转化商机数 / 转化率 %（分母 0 为 null） */
+    private Long convertedOpps;
+    private BigDecimal convertRate;
 }
