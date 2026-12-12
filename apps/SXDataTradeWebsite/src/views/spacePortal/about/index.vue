@@ -1,10 +1,10 @@
 <!--
   标题：      spacePortal/about/index.vue
   功能：      子空间门户 · 空间介绍：空间定位（positioning）/ 简介（intro）/ 主要数据来源（main_sources）/ 运营主体 / 统计 / 核心优势 / 战略与核心伙伴
-  说明：      数据来源 GET /trustspace/portal/{slug}/about（匿名）。
-  当前版本：   2.0
+  说明：      数据来源 GET /trustspace/portal/{slug}/about（匿名）；联系人 / 电话由后端按 MaskUtils 脱敏（赵* / 138****1003），前端不做二次处理。
+  当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点
+  修改记录：   2026-12-12 AI研发（W2）移动端断点；联系信息（脱敏）
 -->
 <template>
   <div v-loading="loading" class="sp-about">
@@ -24,6 +24,7 @@
           <p v-if="d.config.positioning && d.config.intro" class="blk__text blk__text--sub">{{ d.config.intro }}</p>
           <div class="blk__kv">
             <div><span>运营主体</span><b>{{ d.config.operatorSubject || '—' }}</b></div>
+            <div><span>空间负责人</span><b data-testid="about-contact">{{ d.contactName || '—' }}<template v-if="d.contactPhone"> · {{ d.contactPhone }}</template></b></div>
             <div><span>空间编码</span><b>{{ d.config.spaceCode }}</b></div>
             <div><span>生效时间</span><b>{{ fmtDate(d.config.effectiveTime) }}</b></div>
             <div><span>门户发布</span><b>{{ fmtDate(d.config.publishTime) }}</b></div>

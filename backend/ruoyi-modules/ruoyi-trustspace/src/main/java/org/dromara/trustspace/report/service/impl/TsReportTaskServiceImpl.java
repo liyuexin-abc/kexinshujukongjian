@@ -1,5 +1,6 @@
 package org.dromara.trustspace.report.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -127,6 +128,9 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
             scopeName = space.getSpaceName();
         } else if (!ReportTemplateRegistry.SCOPE_ALL.equals(scope)) {
             throw new ServiceException("空间范围仅支持 ALL / SPACE");
+        } else if (!isAdmin()) {
+            // 与 W6 经营分析口径一致：仅 superadmin / ts_admin / ts_operator 可看「全部空间」，其他角色须指定有访问权限的子空间
+            throw new ServiceException("当前角色仅可生成指定子空间的报告，请选择空间范围为「指定子空间」");
         }
         String format = StringUtils.isBlank(bo.getExportFormat()) ? "PDF" : bo.getExportFormat().trim().toUpperCase();
         if (!FORMATS.contains(format)) {
@@ -256,15 +260,17 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     private void kickoff(Long taskId) {
         Long uid = LoginHelper.getUserId();
         String name = LoginHelper.getLoginUser().getNickname();
+        // 操作人令牌随任务下发：异步线程据此挂载 Sa-Token 上下文，使 W6 ITsStatService 的空间范围收敛与操作人页面所见一致
+        String token = StpUtil.getTokenValue();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    generator.generateAsync(taskId, uid, name);
+                    generator.generateAsync(taskId, uid, name, token);
                 }
             });
         } else {
-            generator.generateAsync(taskId, uid, name);
+            generator.generateAsync(taskId, uid, name, token);
         }
     }
 

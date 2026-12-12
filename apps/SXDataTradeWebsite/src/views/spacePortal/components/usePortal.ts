@@ -1,15 +1,19 @@
 /**
  * 标题：      spacePortal/components/usePortal.ts
- * 功能：      门户页面公共组合式函数：当前 slug / 空间 / 路径拼接 / 匿名接口加载态与 404 友好错误 / 预览模式
+ * 功能：      门户页面公共组合式函数：当前 slug / 空间 / 路径拼接 / 匿名接口加载态与 404 友好错误 / 预览模式 / 页面标题 / 访问埋点
  * 说明：      所有门户页只经由 /trustspace/portal/{slug}/** 取数（匿名，silent），不得触发管理端请求。
  *             ?preview=1 且已登录时按 store.enterPortal(slug, true) 读取未发布 / 停用空间配置（主题、栏目、标题随之刷新）。
- * 当前版本：   2.0
+ *             document.title 统一为「{栏目或对象名} · {空间名}」；visit() 每个详情页进入调用一次 POST /visit（已登录由后端自动带 userId）。
+ * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
- * 修改记录：   2026-12-12 AI研发（W2）增加预览模式
+ * 修改记录：   2026-12-12 AI研发（W2）增加预览模式；2026-12-12 setTitle / visit（W6 visit_count 依赖）
  */
 import { useSpaceTheme } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
+import { useSettingsStore } from '@/store/modules/settings';
 import { getToken } from '@/utils/auth';
+import { recordPortalVisit } from '@/api/trustspace/portal';
+import type { PortalVisitBo } from '@/api/trustspace/portal/types';
 
 export interface PortalError {
   code: number;
@@ -51,5 +55,32 @@ export const usePortal = () => {
     }
   };
 
-  return { route, router, slug, space, industry, primary, preview, to, go, loading, error, load };
+  /** 页面标题：「{栏目} · {空间名}」；详情页可用 setTitle(对象名) 覆盖栏目名 */
+  const titleOverride = ref('');
+  const applyTitle = () => {
+    const col = titleOverride.value || String(route.meta?.title || '');
+    const name = space.value?.spaceName || (industry.value ? `${industry.value.name}可信数据空间` : '可信数据空间');
+    document.title = col ? `${col} · ${name}` : name;
+  };
+  const settingsStore = useSettingsStore();
+  watch([() => route.fullPath, () => space.value?.spaceName], () => { titleOverride.value = ''; applyTitle(); }, { immediate: true });
+  // 门户布局 / 路由守卫会通过 settingsStore.setTitle 重置 document.title（dynamicTitle 关闭时回落为站点默认标题），此处在其后重新应用门户标题
+  watch(() => settingsStore.title, () => nextTick(applyTitle));
+  onMounted(() => nextTick(applyTitle));
+  const setTitle = (name?: string) => {
+    titleOverride.value = name || '';
+    applyTitle();
+  };
+
+  /** 访问埋点：同一页面实例内按 objType:objId 去重，避免重复渲染多次上报 */
+  const visited = new Set<string>();
+  const visit = (objType: PortalVisitBo['objType'], objId?: number | string) => {
+    if (!slug.value || objId === undefined || objId === null || objId === '') return;
+    const key = `${slug.value}:${objType}:${objId}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+    recordPortalVisit(slug.value, { objType, objId }).catch(() => undefined);
+  };
+
+  return { route, router, slug, space, industry, primary, preview, to, go, loading, error, load, setTitle, visit };
 };

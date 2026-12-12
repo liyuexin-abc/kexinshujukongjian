@@ -13,6 +13,8 @@
     5. 消息中心：unreadCount / list / read / readAll / publish（ROLE → 目标角色未读 +1）
     6. 第 3 轮：能力目录 add/edit/toggle/disable + 负向；伙伴贡献明细 / 状态权限；任务 create→accept→deliver→reject→重传→acceptance、
        PAUSED 伙伴分派被拒、转交 / 追加分派、逾期过滤；末尾自清理本段数据（计数均用 ≥，负向权限用 ts_manager2）
+    7. 第 4 轮：逾期扫描 overdueScan（夹具回拨截止 → 置 OVERDUE + 消息 +1 → 同日重复不重复发）；跨包集成对账：
+       W2 门户 join → P14 队列 → 通过 → ts_partner + 角色 15 + 门户数商可见 + W5 线索来源选项；W4 能力只读侧读到 P17 新增/停用
 
 依赖：python3 + cryptography + requests；psql（校验留痕表）。
 用法：python3 smoke_w3_eco.py [--base http://localhost:8080] [--redis-pwd trustspace123]
@@ -446,12 +448,112 @@ def main():
     r = admin.get('/trustspace/task/list', pageNum=1, pageSize=5, orderByColumn='deadline', isAsc='desc')
     ok('排序白名单 deadline desc', r.get('code') == 200, str(r)[:120])
 
-    print('== 10. 自清理（本段新增任务 / 能力 / 冒烟贡献记录）')
+    print('== 10. 任务逾期提醒（第 4 轮：手动触发 overdueScan，同日幂等）')
+    r = mgr2.post('/trustspace/task/overdueScan')
+    ok('客户经理(ts_manager2)无逾期扫描权限', r.get('code') != 200, str(r)[:120])
+    # 固定夹具：API 受 @Future 约束，先正常创建再用 SQL 回拨截止时间（结束自清理）
+    r = admin.post('/trustspace/task/create', dict(base_task, title=f'冒烟-逾期夹具{suffix}', receivers=[{'receiverType': 'PARTNER', 'partnerId': 91003}]))
+    ok('创建逾期夹具任务', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    tid3 = r.get('data')
+    if tid3:
+        cleanup_tasks.append(tid3)
+        psql(f"update ts_task set deadline = now() - interval '2 day' where task_id={tid3}")
+        cnt_sql = f"select count(*) from ts_message where biz_type='TASK' and biz_id={tid3} and msg_type='TASK_REMIND' and title like '任务已逾期：%'"
+        p_unread1 = provider.get('/trustspace/message/unreadCount').get('data')
+        r = admin.post('/trustspace/task/overdueScan')
+        ok('扫描返回 scanned/marked/notified/skipped', r.get('code') == 200 and all(k in r['data'] for k in ('scanned', 'marked', 'notified', 'skipped')), str(r)[:200])
+        ok('夹具任务被提醒（notifiedTaskNos 含其编号）', any(no == admin.get(f'/trustspace/task/{tid3}')['data']['taskNo'] for no in r['data'].get('notifiedTaskNos') or []), str(r['data'].get('notifiedTaskNos'))[:200])
+        ok('夹具任务状态置 OVERDUE', psql(f'select task_status from ts_task where task_id={tid3}') == 'OVERDUE')
+        # 架构师 R4 修正：当天首次扫描（如刚重载 06 种子）会同时通知种子中已逾期的任务，受理人未读数增量 ≥1 而非恰好 1；
+        # 精确对账改为「夹具的逾期消息恰 1 条且 target_ids 含受理人 1007」，未读数用 ≥ 断言
+        ok('逾期消息 +1（受理人 + 分派人）', psql(cnt_sql) == '1'
+           and '1007' in psql(f"select target_ids from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'")
+           and provider.get('/trustspace/message/unreadCount').get('data') >= p_unread1 + 1)
+        msg_targets = psql(f"select target_ids from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'")
+        ok('消息目标含受理人 1007 与分派人 1001，routePath 指向 P20', '1007' in msg_targets and '1001' in msg_targets
+           and psql(f"select route_path from ts_message where biz_type='TASK' and biz_id={tid3} and title like '任务已逾期：%'") == '/space-admin/eco/task', msg_targets)
+        r2 = admin.post('/trustspace/task/overdueScan')
+        ok('同日重复触发不重复发（消息仍 1 条，skipped ≥1）', psql(cnt_sql) == '1' and (r2.get('data') or {}).get('skipped', 0) >= 1, str(r2)[:160])
+        r = admin.get('/trustspace/task/list', pageNum=1, pageSize=50, overdueOnly='true', keyword=f'逾期夹具{suffix}')
+        ok('P20 overdueOnly 过滤可见夹具（overdue=true）', any(str(x['taskId']) == str(tid3) and x['overdue'] for x in r.get('rows') or []), str(r.get('total')))
+
+    print('== 11. 跨包集成对账（第 4 轮：W2 门户 join → P14 → 通过 → 伙伴/角色/门户数商/W5 线索来源；W4 能力只读侧）')
+    import requests as _rq
+    anon_h = {'clientid': 'e5cd7e4891bf95d1d19206ce24a7b32e'}
+    # ① 先解绑 ts_portal(1008) 遗留（含本段上次运行），保证可重复
+    psql("update ts_partner set account_user_id=null where account_user_id=1008 and partner_name like '冒烟%'")  # 含 §4 的「冒烟绑定公司」
+    psql("delete from sys_user_role where user_id=1008 and role_id=15")
+    portal2 = Client(a.base, a.redis_pwd); portal2.login('ts_portal', 'admin123')
+    cc = rand_credit()
+    join_name = f'冒烟门户入驻{suffix}'
+    jr = portal2.post('/trustspace/portal/join/submit', {'slug': 'fin', 'subjectName': join_name, 'creditCode': cc, 'subjectType': 'DATA_SERVICE', 'legalPerson': '门户法人',
+                                                           'contactName': '门户联系人', 'contactPhone': '13700000001', 'contactEmail': f'join{suffix.lower()}@test.cn',
+                                                           'licenseOssIds': [5003], 'applyRole': 'SELLER', 'industryCodes': ['FIN'], 'capabilityDesc': '门户自助入驻冒烟'})
+    ok('W2 门户 join/submit 成功', jr.get('code') == 200 and jr.get('data'), str(jr)[:160])
+    join_id = jr.get('data')
+    if join_id:
+        q = admin.get('/trustspace/partner/apply/list', pageNum=1, pageSize=50, auditStatusList='PENDING', joinChannels='SELF', keyword=join_name)
+        ok('P14 队列可见（PENDING / 渠道 SELF）', any(str(x['applyId']) == str(join_id) and x['joinChannel'] == 'SELF' for x in q.get('rows') or []), str(q)[:200])
+        ok('管理员待办含门户申请（perms ts:partnerApply:approve）', psql(f"select count(*) from ts_todo where biz_type='PARTNER_APPLY' and biz_id={join_id} and status='PENDING' and perms like '%partnerApply:approve%'") == '1')
+        r = admin.post('/trustspace/partner/apply/approve', {'applyId': join_id, 'accountUserId': 1008, 'partnerLevel': 'NORMAL', 'opinion': '门户入驻冒烟通过'})
+        ok('P14 审核通过并绑定 ts_portal', r.get('code') == 200, str(r)[:200])
+        d = admin.get(f'/trustspace/partner/apply/{join_id}')['data']
+        new_pid = psql(f"select partner_id from ts_partner where partner_name='{join_name}'")
+        ok('ts_partner 生成（HB-FIN 编号 / ACTIVE）', new_pid.isdigit() and str(d.get('partnerNo', '')).startswith('HB-FIN-')
+           and psql(f'select coop_status from ts_partner where partner_id={new_pid}') == 'ACTIVE', str(d.get('partnerNo')))
+        roles = psql('select string_agg(role_id::text, \',\') from sys_user_role where user_id=1008')
+        ok('ts_portal 授卖方角色 15', '15' in (roles or '').split(','), roles)
+        mer = _rq.get(a.base + '/trustspace/portal/fin/merchant', params={'pageNum': 1, 'pageSize': 20, 'keyword': join_name}, headers=anon_h).json()
+        ok('W2 门户数商列表（匿名）可见新伙伴', mer.get('code') == 200 and any(x.get('partnerName') == join_name for x in mer.get('rows') or []), str(mer)[:200])
+        if new_pid.isdigit():
+            md = _rq.get(a.base + f'/trustspace/portal/fin/merchant/{new_pid}', headers=anon_h).json()
+            ok('W2 门户数商主页 200', md.get('code') == 200 and (md.get('data') or {}).get('partnerName') == join_name, str(md)[:160])
+            opts = admin.get('/trustspace/clue/partners/options', keyword=join_name)
+            ok('W5 线索来源 PARTNER 选项含新伙伴（只读 ts_partner ACTIVE）', opts.get('code') == 200 and any(str(o.get('partnerId')) == new_pid for o in opts.get('data') or []), str(opts)[:200])
+            r = admin.put(f'/trustspace/partner/{new_pid}/status', {'coopStatus': 'PAUSED', 'reason': '冒烟：验证 W5 选项联动'})
+            opts2 = admin.get('/trustspace/clue/partners/options', keyword=join_name)
+            ok('伙伴 PAUSED 后 W5 选项不再包含', r.get('code') == 200 and all(str(o.get('partnerId')) != new_pid for o in opts2.get('data') or []), str(opts2)[:160])
+            mer2 = _rq.get(a.base + '/trustspace/portal/fin/merchant', params={'pageNum': 1, 'pageSize': 20, 'keyword': join_name}, headers=anon_h).json()
+            ok('伙伴 PAUSED 后门户数商不再展示', all(x.get('partnerName') != join_name for x in mer2.get('rows') or []), str(mer2.get('total')))
+            portal2 = Client(a.base, a.redis_pwd); portal2.login('ts_portal', 'admin123')  # 授角色后重新登录刷新权限缓存
+            portal_unread = portal2.get('/trustspace/message/list', pageNum=1, pageSize=20, msgTypes='AUDIT_RESULT')
+            ok('申请人(ts_portal)重新登录后收到 AUDIT_RESULT 消息（角色 15 可读消息中心）', portal_unread.get('code') == 200 and any(str(m.get('bizId')) == str(join_id) for m in portal_unread.get('rows') or []), str(portal_unread)[:160])
+    # ③ W4 能力只读侧（TsCapabilityView*，/trustspace/capability/query/**）读到 P17 新增 / 停用
+    cap_name3 = f'冒烟跨包能力{suffix}'
+    r = admin.post('/trustspace/capability/add', {'capSource': 'INTERNAL', 'capabilityName': cap_name3, 'capabilityType': 'EVALUATE', 'serviceContent': '跨包对账', 'sceneTags': '对账', 'providerUserIds': [1002]})
+    ok('P17 登记能力（供 W4 读取）', r.get('code') == 200 and r.get('data'), str(r)[:160])
+    cap3 = r.get('data')
+    if cap3:
+        cleanup_caps.append(cap3)
+        w4 = admin.get('/trustspace/capability/query/list', pageNum=1, pageSize=20, keyword=cap_name3)
+        ok('W4 /capability/query/list 读到新能力（字段 capabilityNo/capSource/status）', w4.get('code') == 200 and any(str(x.get('capabilityId')) == str(cap3) and x.get('status') == '0' and x.get('capabilityNo') for x in w4.get('rows') or []), str(w4)[:200])
+        w4d = admin.get(f'/trustspace/capability/query/{cap3}')
+        ok('W4 详情读到服务商 providerNames', w4d.get('code') == 200 and '王芳' in ((w4d.get('data') or {}).get('providerNames') or ''), str(w4d)[:200])
+        admin.s.put(a.base + f'/trustspace/capability/{cap3}/disable', headers=admin._h())
+        w4a = admin.get('/trustspace/capability/query/list', pageNum=1, pageSize=20, keyword=cap_name3, activeOnly='true')
+        ok('P17 停用后 W4 activeOnly 不再返回', w4a.get('code') == 200 and all(str(x.get('capabilityId')) != str(cap3) for x in w4a.get('rows') or []), str(w4a.get('total')))
+        w4b = admin.get('/trustspace/capability/query/list', pageNum=1, pageSize=20, keyword=cap_name3, activeOnly='false')
+        ok('W4 activeOnly=false 仍可见且 status=1', any(str(x.get('capabilityId')) == str(cap3) and x.get('status') == '1' for x in w4b.get('rows') or []), str(w4b)[:160])
+    r = mgr2.get('/trustspace/capability/query/list', pageNum=1, pageSize=5)
+    ok('客户经理(ts_manager2)有 W4 只读权限 ts:capability:query', r.get('code') == 200, str(r)[:120])
+
+    print('== 12. 自清理（本段新增任务 / 能力 / 冒烟贡献记录 / 门户入驻伙伴）')
+    if join_id:
+        new_pid = psql(f"select partner_id from ts_partner where partner_name='{join_name}'")
+        if new_pid.isdigit():
+            psql(f"delete from ts_partner_coop_log where partner_id={new_pid}; delete from ts_partner_level_log where partner_id={new_pid}; delete from ts_partner_qualification where partner_id={new_pid}; delete from ts_partner where partner_id={new_pid};")
+        psql(f"delete from ts_todo where biz_type='PARTNER_APPLY' and biz_id={join_id}; delete from ts_approve_log where biz_type='PARTNER_APPLY' and biz_id={join_id}; "
+             f"delete from ts_attachment where biz_type='PARTNER_APPLY' and biz_id={join_id}; delete from ts_message_read where message_id in (select message_id from ts_message where biz_id={join_id}); "
+             f"delete from ts_message where biz_id={join_id}; delete from ts_partner_apply where apply_id={join_id};")
+        psql("delete from sys_user_role where user_id=1008 and role_id=15")
+        ok('门户入驻伙伴 / 申请已清理', psql(f"select count(*) from ts_partner where partner_name='{join_name}'") == '0')
     if cleanup_tasks:
         ids = ','.join(str(x) for x in cleanup_tasks)
         psql(f"delete from ts_task_log where task_id in ({ids}); delete from ts_task_deliverable where task_id in ({ids}); delete from ts_task_receiver where task_id in ({ids}); "
              f"delete from ts_todo where biz_type='TASK' and biz_id in ({ids}); delete from ts_attachment where biz_type='TASK' and biz_id in ({ids}); "
-             f"delete from ts_partner_coop_log where ref_type='TASK' and ref_id in ({ids}); delete from ts_task where task_id in ({ids});")
+             f"delete from ts_partner_coop_log where ref_type='TASK' and ref_id in ({ids}); "
+             f"delete from ts_message_read where message_id in (select message_id from ts_message where biz_type='TASK' and biz_id in ({ids})); "
+             f"delete from ts_message where biz_type='TASK' and biz_id in ({ids}); delete from ts_task where task_id in ({ids});")
         ok('任务数据已清理', psql(f'select count(*) from ts_task where task_id in ({ids})') == '0')
     if cleanup_caps:
         ids = ','.join(str(x) for x in cleanup_caps)

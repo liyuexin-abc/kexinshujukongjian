@@ -9,9 +9,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 /**
- * 统计周期解析：今日 / 近 7 天 / 近 30 天 / 近 90 天 / 本年 / 自定义（校验：开始必填、结束 ≥ 开始、跨度 ≤365 天）
+ * 统计周期解析：今日 / 近 7 天 / 近 30 天 / 近 90 天 / 本周 / 本月 / 本季 / 本年 / 自定义（校验：开始必填、结束 ≥ 开始、跨度 ≤365 天）
  * <p>
- * 版本：v2.0.0-m0  创建：AI研发  日期：2026-12-11
+ * 自然周期（本周/本月/本季/本年）的「上一周期」取上一个自然周期的同等长度（如本月 1 日–今日 对比 上月 1 日–上月同日）。
+ * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11　修改：2026-12-12 架构师加 THIS_WEEK/THIS_MONTH/THIS_QUARTER（W6-R2-1）
  *
  * @author AI研发
  */
@@ -39,6 +40,19 @@ public class PeriodRange {
             }
             case YEAR -> {
                 r.start = today.withDayOfYear(1);
+                r.end = today;
+            }
+            case THIS_WEEK -> {
+                r.start = today.with(java.time.DayOfWeek.MONDAY);
+                r.end = today;
+            }
+            case THIS_MONTH -> {
+                r.start = today.withDayOfMonth(1);
+                r.end = today;
+            }
+            case THIS_QUARTER -> {
+                int qStartMonth = (today.getMonthValue() - 1) / 3 * 3 + 1;
+                r.start = LocalDate.of(today.getYear(), qStartMonth, 1);
                 r.end = today;
             }
             case CUSTOM -> {

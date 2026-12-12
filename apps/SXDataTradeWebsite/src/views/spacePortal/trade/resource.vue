@@ -1,9 +1,11 @@
 <!--
   标题：      spacePortal/trade/resource.vue
   功能：      门户资源详情：头部（名称 / 来源部门 / 更新频率 / 规模 / 密级 / 咨询提供方）+ Tab（资源描述 / 字段清单 / 样例）+ 相关推荐
-  说明：      数据来源 GET /trustspace/portal/{slug}/resource/{id}（匿名，服务端埋访问点）；资源一律「面议」，通过咨询对接提供方。
-  当前版本：   2.0
+  说明：      数据来源 GET /trustspace/portal/{slug}/resource/{id}（匿名）；进入页面调用 visit 埋点一次（RESOURCE）；资源一律「面议」。
+              「申请使用」：已登录 → ConsultDialog 以 consult_type=ORDER 写 ts_portal_consult（二期不做下单）；匿名 → 登录引导；「咨询提供方」可匿名留资。
+  当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-12 AI研发（W2）申请使用 ORDER 意向；页面埋点；document.title
 -->
 <template>
   <div v-loading="loading" class="sp-detail">
@@ -32,8 +34,9 @@
         </div>
         <div class="sp-detail__side">
           <div class="sp-detail__price is-neg">面议</div>
-          <el-button type="primary" size="large" class="sp-detail__order" @click="consultRef?.open()">咨询提供方</el-button>
-          <div class="sp-detail__hint">数据资源通过咨询对接提供方，可匿名留资</div>
+          <el-button type="primary" size="large" class="sp-detail__order" @click="apply">申请使用</el-button>
+          <el-button size="large" plain class="sp-detail__consult" @click="consultRef?.open()">咨询提供方</el-button>
+          <div class="sp-detail__hint">申请使用需登录，提交后由运营人员对接提供方；咨询可匿名留资</div>
         </div>
       </div>
       <div class="sp-detail__body">
@@ -77,6 +80,8 @@
 <script setup lang="ts">
 import { getPortalResource } from '@/api/trustspace/portal';
 import type { PortalResourceDetailVo } from '@/api/trustspace/portal/types';
+import { ElMessageBox } from 'element-plus';
+import { getToken } from '@/utils/auth';
 import { fmtCount, fmtDate } from '@/utils/trustspace/format';
 import { usePortal } from '../components/usePortal';
 import PortalError from '../components/PortalError.vue';
@@ -85,7 +90,7 @@ import TradeCard from '../components/TradeCard.vue';
 import ConsultDialog from '../components/ConsultDialog.vue';
 import { subTypeLabel } from '../components/portalLabels';
 
-const { slug, to, route, loading, error, load } = usePortal();
+const { slug, to, route, router, loading, error, load, setTitle, visit } = usePortal();
 const d = ref<PortalResourceDetailVo>();
 const tab = ref('desc');
 const consultRef = ref<InstanceType<typeof ConsultDialog>>();
@@ -96,7 +101,21 @@ const pretty = (s: string) => {
     return s;
   }
 };
-const fetch = () => load(async () => (d.value = (await getPortalResource(slug.value, String(route.params.id))).data));
+/** 申请使用：匿名 → 登录引导；已登录 → ORDER 意向（预填资源名） */
+const apply = async () => {
+  if (!getToken()) {
+    const go = await ElMessageBox.confirm('申请使用需要先登录空间账号，是否前往登录？', '提示', { confirmButtonText: '去登录', cancelButtonText: '取消', type: 'info' }).then(() => true).catch(() => false);
+    if (go) router.push({ path: '/login', query: { redirect: route.fullPath } });
+    return;
+  }
+  consultRef.value?.open({ consultType: 'ORDER', title: '申请使用', preset: `申请使用数据资源「${d.value!.objName}」。使用场景 / 数据范围 / 期望方式（API / 文件 / 隐私计算）：` });
+};
+const fetch = () =>
+  load(async () => {
+    d.value = (await getPortalResource(slug.value, String(route.params.id))).data;
+    setTitle(d.value?.objName);
+    visit('RESOURCE', d.value?.objId);
+  });
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 

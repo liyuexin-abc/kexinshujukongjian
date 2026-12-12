@@ -229,6 +229,7 @@ page(2306, '任务协同', 2300, 'task', 'spaceAdmin/eco/task/index', 'ts:task:l
          (8, '上传交付物', 'upload', SELLER_LIKE),
          (9, '提交验收', 'submit', SELLER_LIKE),
          (10, '进入伙伴门户预览', 'preview', ADMIN_LIKE),
+         (11, '逾期扫描', 'scan', ADMIN_LIKE),
      ])
 
 # ---- W6 负责：2400–2404（波次 2） ----
@@ -406,7 +407,8 @@ DICTS = [
                                              ('APPROVED', '已通过', 'success'), ('REJECTED', '已驳回', 'danger'),
                                              ('WITHDRAWN', '已撤回', 'info')]),
     ('ts_stat_period', '统计周期', [('TODAY', '今日', ''), ('7D', '近 7 天', ''), ('30D', '近 30 天', ''),
-                                   ('90D', '近 90 天', ''), ('YEAR', '本年', ''), ('CUSTOM', '自定义', '')]),
+                                   ('90D', '近 90 天', ''), ('THIS_WEEK', '本周', ''), ('THIS_MONTH', '本月', ''),
+                                   ('THIS_QUARTER', '本季', ''), ('YEAR', '本年', ''), ('CUSTOM', '自定义', '')]),
     ('ts_member_role', '空间成员角色', [('SPACE_ADMIN', '空间管理员', 'danger'), ('OPERATOR', '操作员', 'primary'),
                                       ('VIEWER', '只读', 'info')]),
     ('ts_shelf_obj_type', '上架对象类型', [('RESOURCE', '数据资源', 'primary'), ('PRODUCT', '数据产品', 'success'),
@@ -480,6 +482,7 @@ DICTS = [
     ('ts_export_format', '导出格式', [('PDF', 'PDF', ''), ('DOCX', 'DOCX', '')]),
     ('ts_space_scope', '空间范围', [('ALL', '全部子空间', ''), ('SPACE', '指定子空间', '')]),
     ('ts_topic_type', '专题类型', [('INDUSTRY', '行业专题', ''), ('REGION', '区域专题', ''), ('PARTNER', '伙伴专题', ''), ('PRODUCT', '产品专题', '')]),
+    ('ts_consult_type', '门户咨询类型', [('CONSULT', '咨询', ''), ('ORDER', '订购·申请使用', 'warning')]),  # W2 R4 折入（架构师）
     ('ts_compare_mode', '对比方式', [('MOM', '环比', ''), ('YOY', '同比', ''), ('TARGET', '与目标对比', '')]),
     ('ts_growth_line', '增长主线', [('SUBJECT', '主体规模', ''), ('PRODUCT', '产品规模', ''), ('TRADE', '交易规模', ''), ('ACTIVITY', '活跃度', '')]),
     ('ts_perf_dim', '统计维度', [('DEPT', '部门', ''), ('USER', '人员', ''), ('INDUSTRY', '行业', ''), ('PARTNER_SOURCE', '伙伴来源', '')]),

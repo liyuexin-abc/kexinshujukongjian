@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.HttpStatus;
+import org.dromara.common.core.utils.ServletUtils;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
@@ -14,7 +15,8 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.enums.IndustryEnum;
 import org.dromara.trustspace.common.enums.ShelfObjTypeEnum;
-import org.dromara.trustspace.common.service.SensitiveLogService;
+import org.dromara.trustspace.common.domain.TsVisitLog;
+import org.dromara.trustspace.common.mapper.TsVisitLogMapper;
 import org.dromara.trustspace.common.util.MaskUtils;
 import org.dromara.trustspace.phase1.dto.*;
 import org.dromara.trustspace.phase1.gateway.Phase1OrderGateway;
@@ -60,7 +62,7 @@ import java.util.stream.Collectors;
  * <p>
  * 数据口径：产品 / 资源 = ts_shelf_item(shelf_status=ON) + 一期 Gateway；伙伴 / 需求 / 上架关系复用 W1/W3/W4 实体（只读）；需求 = ts_demand_shelf(ON) ⋈ ts_demand；
  * 数商 = ts_partner(coop_status=ACTIVE)；统计 = 在架数 / 伙伴数 / 需求数 / 一期订单；手机号、信用代码、评价人、买方均脱敏。
- * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11
+ * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11  修改：2026-12-12 consultType（ORDER 意向）/ about 联系人脱敏 / 埋点改页面触发
  *
  * @author AI研发
  */
@@ -69,6 +71,10 @@ import java.util.stream.Collectors;
 public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
 
     private static final Set<String> CONSULT_TYPES = Set.of("PRODUCT", "DEMAND", "RESOURCE", "PARTNER");
+    /** 咨询类型：CONSULT 普通咨询（默认）；ORDER 订购 / 申请使用意向（仅产品 / 资源，须登录） */
+    private static final String CONSULT = "CONSULT";
+    private static final String ORDER = "ORDER";
+    private static final Set<String> ORDER_OBJ_TYPES = Set.of("PRODUCT", "RESOURCE");
     private static final Set<String> VISIT_TYPES = Arrays.stream(ShelfObjTypeEnum.values()).map(ShelfObjTypeEnum::getCode).collect(Collectors.toSet());
 
     private final PortalSupport support;
@@ -87,7 +93,7 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     private final Phase1OrderGateway orderGateway;
     private final ReslibEnricher enricher;
     private final ITsSolutionService solutionService;
-    private final SensitiveLogService sensitiveLogService;
+    private final TsVisitLogMapper visitLogMapper;
 
     // ------------------------------------------------------------------ config / home / about
 
@@ -125,6 +131,9 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         List<TsPartner> list = partnerMapper.selectList(activePartners(space.getSpaceId())
             .in(TsPartner::getPartnerLevel, List.of("STRATEGIC", "CORE")).orderByDesc(TsPartner::getRatingScore).last("limit 8"));
         vo.setStrategicPartners(toPartnerCards(space.getSpaceId(), list));
+        // 联系信息脱敏规则与 MaskUtils 一致（姓名 赵* / 手机 138****1003）
+        vo.setContactName(MaskUtils.name(space.getOwnerName()));
+        vo.setContactPhone(MaskUtils.phone(space.getOwnerPhone()));
         return vo;
     }
 
@@ -347,7 +356,6 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         List<TsShelfItem> others = onItems(space.getSpaceId(), ShelfObjTypeEnum.PRODUCT).stream()
             .filter(i -> !Objects.equals(i.getObjId(), productId)).limit(6).collect(Collectors.toList());
         vo.setRelated(toCards(space.getSpaceId(), others));
-        sensitiveLogService.visit(ShelfObjTypeEnum.PRODUCT.getCode(), productId, space.getSpaceId());
         return vo;
     }
 
@@ -371,7 +379,6 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         List<TsShelfItem> others = onItems(space.getSpaceId(), ShelfObjTypeEnum.RESOURCE).stream()
             .filter(i -> !Objects.equals(i.getObjId(), resourceId)).limit(6).collect(Collectors.toList());
         vo.setRelated(toCards(space.getSpaceId(), others));
-        sensitiveLogService.visit(ShelfObjTypeEnum.RESOURCE.getCode(), resourceId, space.getSpaceId());
         return vo;
     }
 
@@ -507,7 +514,6 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         TsPortalDemandVo vo = toDemandVo(s, d);
         vo.setVisitCount(enricher.visitCountMap(ShelfObjTypeEnum.DEMAND, List.of(demandId)).getOrDefault(demandId, 0L));
         vo.setConsultCount(consultMapper.selectCount(Wrappers.<TsPortalConsult>lambdaQuery().eq(TsPortalConsult::getObjType, "DEMAND").eq(TsPortalConsult::getObjId, demandId)));
-        sensitiveLogService.visit(ShelfObjTypeEnum.DEMAND.getCode(), demandId, space.getSpaceId());
         return vo;
     }
 
@@ -603,7 +609,6 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         } else {
             vo.setProducts(new ArrayList<>());
         }
-        sensitiveLogService.visit(ShelfObjTypeEnum.PARTNER.getCode(), partnerId, space.getSpaceId());
         return vo;
     }
 
@@ -667,7 +672,14 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     public Long consult(String slug, TsPortalConsultBo bo) {
         TsSpace space = support.resolve(slug);
         if (!CONSULT_TYPES.contains(bo.getObjType())) throw new ServiceException("咨询对象类型非法");
+        String consultType = StringUtils.defaultIfBlank(bo.getConsultType(), CONSULT);
+        if (!CONSULT.equals(consultType) && !ORDER.equals(consultType)) throw new ServiceException("咨询类型非法");
         boolean login = LoginHelper.isLogin();
+        if (ORDER.equals(consultType)) {
+            // 二期不做下单流程：「立即订购 / 申请使用」以 ORDER 意向落库由运营跟进，须登录且仅限产品 / 资源
+            if (!login) throw new ServiceException("订购 / 申请使用需要先登录", HttpStatus.UNAUTHORIZED);
+            if (!ORDER_OBJ_TYPES.contains(bo.getObjType())) throw new ServiceException("仅数据产品 / 数据资源支持订购申请");
+        }
         if (!login) {
             if (StringUtils.isBlank(bo.getConsultName()) || StringUtils.isBlank(bo.getConsultPhone())) {
                 throw new ServiceException("未登录时请填写姓名与手机号");
@@ -699,18 +711,39 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         }
         c.setConsultPhone(bo.getConsultPhone());
         c.setContent(bo.getContent().trim());
+        c.setConsultType(consultType);
         c.setStatus("PENDING");
         c.setCreateTime(new Date());
         consultMapper.insert(c);
         return c.getConsultId();
     }
 
+    /**
+     * 访问埋点：由门户页面进入时调用一次（详情页 PRODUCT / RESOURCE / DEMAND / PARTNER），已登录带 userId；
+     * 详情 GET 接口不再服务端埋点，避免接口拉取（冒烟 / 预取）与页面访问双计。
+     * <p>
+     * 注：公共件 SensitiveLogService.visit 为 @Async，异步线程内 LoginHelper / ServletUtils 无请求上下文，user_id / visit_ip 恒为空
+     * （已报架构师）；W6 visit_count 需要 userId，故门户埋点在请求线程内同步写 ts_visit_log（单行插入，已按 IP 限流 60 次/分）。
+     */
     @Override
     public void visit(String slug, TsPortalVisitBo bo) {
         TsSpace space = support.resolve(slug);
         if (!VISIT_TYPES.contains(bo.getObjType())) throw new ServiceException("对象类型非法");
         support.checkRate("visit", 60, 60);
-        sensitiveLogService.visit(bo.getObjType(), bo.getObjId(), space.getSpaceId());
+        TsVisitLog log = new TsVisitLog();
+        log.setObjType(bo.getObjType());
+        log.setObjId(bo.getObjId());
+        log.setSpaceId(space.getSpaceId());
+        log.setUserId(LoginHelper.isLogin() ? LoginHelper.getUserId() : null);
+        String ip;
+        try {
+            ip = ServletUtils.getClientIP();
+        } catch (Exception e) {
+            ip = null;
+        }
+        log.setVisitIp(ip);
+        log.setVisitTime(new Date());
+        visitLogMapper.insert(log);
     }
 
     // ------------------------------------------------------------------ util
