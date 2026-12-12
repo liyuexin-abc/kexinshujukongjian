@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+山西（太原）可信数据空间 · 二期 — 运营资源库 P08–P13 浏览器级联调（Playwright / Chromium headless）
+用途：
+  ts_admin 登录 →
+    P08 /space-admin/reslib/resource（分类树 + 卡片 ≥1）→ 点卡片进 P09 抽屉（字段/样例/关联产品/申请记录 tab）→ 填便捷申请并提交
+    P10 /space-admin/reslib/product（卡片 ≥1）→ P11 抽屉（场景/案例 tab）→ 切换热度标签 HOT → 还原
+    P12 /space-admin/reslib/solution（表格）→ 新建草稿 → P13 详情抽屉 → 发布 → 下架 → 关闭
+  每步截图到 shots/，收集 console error / 页面异常 / 失败请求（4xx/5xx），任一出现即判失败。
+用法：python3 e2e_reslib.py [--base http://localhost:5177] [--redis-pwd trustspace123]
+版本：v2.0.0-m1   创建：AI研发   日期：2026-12-11
+"""
+import argparse, os, sys, time
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import e2e_golden_sample as g  # 复用 login / shot / ERRORS 收集
+
+
+def wait_cards(page, n=1, timeout=15000):
+    page.wait_for_function(f"document.querySelectorAll('.obj-card').length >= {n}", timeout=timeout)
+    page.wait_for_timeout(600)
+
+
+def drawer(page):
+    return page.locator('.el-drawer:visible').last
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--base', default='http://localhost:5177')
+    ap.add_argument('--redis-pwd', default='trustspace123')
+    a = ap.parse_args()
+    os.makedirs(g.SHOTS, exist_ok=True)
+    steps = 0
+    stamp = time.strftime('%m%d%H%M%S')
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        ctx = br.new_context(viewport={'width': 1440, 'height': 900}, locale='zh-CN')
+        page = ctx.new_page()
+        page.on('console', lambda m: g.ERRORS.append(f'[console.{m.type}] {g.PHASE[0]}: {m.text}') if m.type == 'error' else None)
+        page.on('pageerror', lambda e: g.ERRORS.append(f'[pageerror] {g.PHASE[0]}: {e}'))
+        page.on('response', lambda r: g.ERRORS.append(f'[http {r.status}] {g.PHASE[0]}: {r.url}') if r.status >= 400 and '/dev-api/' in r.url else None)
+
+        g.PHASE[0] = 'login'; g.login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+
+        # ---------------- P08 资源目录
+        g.PHASE[0] = 'P08-resource-list'
+        page.goto(a.base + '/space-admin/reslib/resource'); wait_cards(page)
+        assert '数据资源目录' in page.locator('.page-head__title').inner_text()
+        assert page.locator('.el-tree').count() >= 1, '分类树未渲染'
+        g.shot(page, 'reslib_p08_list'); steps += 1
+        # 关键字搜索
+        page.get_by_placeholder('资源名称 / 业务含义').fill('数据'); page.keyboard.press('Enter'); page.wait_for_timeout(1200)
+        g.shot(page, 'reslib_p08_search'); steps += 1
+
+        # ---------------- P09 详情 + 便捷申请
+        g.PHASE[0] = 'P09-resource-detail'
+        page.locator('.obj-card').first.click()
+        d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
+        assert d.locator('.el-descriptions').count() >= 1, '资源详情描述未渲染'
+        for tab in ['样例数据', '关联产品', '申请记录']:
+            d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(400)
+        g.shot(page, 'reslib_p09_detail'); steps += 1
+        # 便捷申请表单
+        d.get_by_placeholder('说明业务场景与使用方式（10–500 字）').fill(f'E2E 联调自动申请 {stamp}：用于资源库便捷申请链路验证。')
+        d.get_by_placeholder('开始').first.click(); page.wait_for_timeout(300)
+        # 选择日期：选当月任意两天（今天 + 下一个可用日）
+        panel = page.locator('.el-picker-panel').last
+        days = panel.locator('.el-date-table td.available')
+        days.nth(0).click(); days.nth(min(5, days.count() - 1)).click(); page.wait_for_timeout(300)
+        d.locator('.el-form-item', has_text='联系人').locator('input').fill('联调机器人')
+        d.locator('.el-form-item', has_text='联系电话').locator('input').fill('13800000000')
+        d.get_by_role('button', name='提交申请').click(); page.wait_for_timeout(1500)
+        assert page.locator('.el-message--success').count() >= 1, '提交申请未提示成功'
+        d.get_by_role('tab', name='申请记录').click(); page.wait_for_timeout(500)
+        assert d.locator('.el-table__row').count() >= 1, '申请记录应 ≥1'
+        g.shot(page, 'reslib_p09_applied'); steps += 1
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+
+        # ---------------- P10 产品目录
+        g.PHASE[0] = 'P10-product-list'
+        page.goto(a.base + '/space-admin/reslib/product'); wait_cards(page)
+        assert '数据产品目录' in page.locator('.page-head__title').inner_text()
+        g.shot(page, 'reslib_p10_list'); steps += 1
+
+        # ---------------- P11 详情 + 热度标签
+        g.PHASE[0] = 'P11-product-detail'
+        page.locator('.obj-card').first.click()
+        d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
+        for tab in ['应用场景', '落地案例', '样例 / 接口文档', '关联产品']:
+            d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(300)
+        g.shot(page, 'reslib_p11_detail'); steps += 1
+        heat_sel = d.locator('.el-drawer__footer .el-select')
+        if heat_sel.count():
+            before = heat_sel.inner_text().strip()
+            heat_sel.click(); page.wait_for_timeout(300)
+            target = '新品' if before == '高频使用' else '高频使用'
+            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=target).first.click(); page.wait_for_timeout(1200)
+            msgs = [page.locator('.el-message').nth(i).inner_text() for i in range(page.locator('.el-message').count())]
+            assert page.locator('.el-message--success').count() >= 1, f'热度标签更新未提示成功 before={before!r} target={target!r} msgs={msgs}'
+            g.shot(page, 'reslib_p11_heat'); steps += 1
+            # 还原
+            heat_sel.click(); page.wait_for_timeout(300)
+            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=before or '无').first.click(); page.wait_for_timeout(800)
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+
+        # ---------------- P12 场景方案列表 → 新建
+        g.PHASE[0] = 'P12-solution-list'
+        page.goto(a.base + '/space-admin/reslib/solution')
+        page.wait_for_selector('.el-table', timeout=15000); page.wait_for_timeout(1000)
+        g.shot(page, 'reslib_p12_list'); steps += 1
+        page.get_by_role('button', name='新建场景方案').click()
+        dlg = page.locator('.el-dialog').last; dlg.wait_for(state='visible'); page.wait_for_timeout(600)
+        name = f'E2E 联调方案 {stamp}'
+        dlg.locator('.el-form-item', has_text='方案名称').locator('input').fill(name)
+        dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click(); page.wait_for_timeout(300)
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first.click(); page.wait_for_timeout(200)
+        dlg.get_by_placeholder('20–1000 字').fill('面向中小企业的信贷风控联合建模场景：聚合税务、工商、司法数据，输出企业信用评分，用于银行授信审批。')
+        dlg.locator('.ql-editor').fill('步骤一：数据归集；步骤二：隐私计算联合建模；步骤三：评分输出与接口交付。')
+        g.shot(page, 'reslib_p12_form'); steps += 1
+        dlg.get_by_role('button', name='创建草稿').click(); page.wait_for_timeout(1500)
+        assert page.locator('.el-message--success').count() >= 1, '创建草稿未提示成功'
+        page.get_by_placeholder('方案名称 / 编号').fill(name) if page.get_by_placeholder('方案名称 / 编号').count() else None
+        page.get_by_role('button', name='查询').click(); page.wait_for_timeout(1200)
+        row = page.locator('.el-table__row', has_text=name).first
+        assert row.count() == 1, '新建方案未出现在列表'
+        g.shot(page, 'reslib_p12_created'); steps += 1
+
+        # ---------------- P13 详情抽屉 → 发布 → 下线
+        g.PHASE[0] = 'P13-solution-detail'
+        row.locator('b.link').click()
+        d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
+        assert name in d.inner_text()
+        for tab in ['架构图', '关联产品', '关联资源', '落地案例', '附件']:
+            d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(250)
+        g.shot(page, 'reslib_p13_detail'); steps += 1
+        d.get_by_role('button', name='发布到门户').click(); page.wait_for_timeout(500)
+        page.locator('.el-message-box__btns .el-button--primary').click(); page.wait_for_timeout(1500)
+        assert '已发布' in d.inner_text(), '发布后状态应为已发布'
+        g.shot(page, 'reslib_p13_published'); steps += 1
+        d.get_by_role('button', name='下线').click(); page.wait_for_timeout(500)
+        page.locator('.el-message-box__btns .el-button--primary').click(); page.wait_for_timeout(1500)
+        assert '已下架' in d.inner_text(), '下架后状态应为已下架'
+        g.shot(page, 'reslib_p13_offline'); steps += 1
+        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+
+        br.close()
+
+    print(f'\n步骤 {steps}，错误 {len(g.ERRORS)}')
+    for e in g.ERRORS:
+        print('  ', e)
+    sys.exit(1 if g.ERRORS else 0)
+
+
+if __name__ == '__main__':
+    main()

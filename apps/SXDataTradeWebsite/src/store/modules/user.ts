@@ -5,6 +5,7 @@ import { LoginData } from '@/api/types';
 import defAva from '@/assets/images/profile.jpg';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { useSpaceStore } from '@/store/modules/space';
 
 export const useUserStore = defineStore('user', () => {
   const token = ref(getToken());
@@ -64,6 +65,8 @@ export const useUserStore = defineStore('user', () => {
     roles.value = [];
     permissions.value = [];
     removeToken();
+    // 二期：清空当前子空间上下文，避免切换账号后沿用旧 X-Space-Id
+    useSpaceStore().reset();
   };
 
   const setAvatar = (value: string) => {
