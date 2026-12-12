@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>太原可信数据空间 · 生态管理系统（二期设计原型）</title>
+<style>
+:root{--p:#409EFF;--ps:#ecf5ff;--bg:#f0f2f5;--dark:#304156;--dark2:#263445;--txt:#303133;--txt2:#606266;--txt3:#909399;--bd:#dcdfe6;--bd2:#e4e7ed;--success:#67C23A;--successbg:#f0f9eb;--warning:#E6A23C;--warningbg:#fdf6ec;--danger:#F56C6C;--dangerbg:#fef0f0;--info:#909399;--infobg:#f4f4f5}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font:14px/1.7 "Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--txt);background:var(--bg);overflow:hidden}
+#app{display:flex;height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#c0c4cc;border-radius:3px}
+a{color:var(--p);text-decoration:none}
+/* ========== 侧栏（RuoYi plus-ui 深色风格） ========== */
+#side{width:216px;background:var(--dark);position:relative;z-index:100;display:flex;flex-direction:column;flex-shrink:0}
+.logo{height:58px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--dark2);flex-shrink:0}
+.logo .lg{width:30px;height:30px;border-radius:6px;background:linear-gradient(135deg,#409EFF,#2f6fbf);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo .lg svg{width:18px;height:18px;fill:#fff}
+.logo b{color:#fff;font-size:14px;line-height:1.35;font-weight:600}
+.logo b span{display:block;font-size:11px;color:#8a9bb0;font-weight:400}
+#nav{flex:1;overflow-y:auto;padding:6px 0 30px}
+.nav-group-title{padding:14px 16px 6px;font-size:12px;color:#7a8ea5;letter-spacing:1px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:0 16px 0 22px;height:44px;color:#bfcbd9;cursor:pointer;border-left:3px solid transparent;transition:.15s;font-size:13.5px;white-space:nowrap}
+.nav-item svg{width:16px;height:16px;fill:currentColor;flex-shrink:0;opacity:.85}
+.nav-item:hover{color:#fff;background:rgba(255,255,255,.04)}
+.nav-item.on{color:#fff;background:var(--p);border-left-color:#2f6fbf}
+/* ========== 主区 ========== */
+#wrap{flex:1;display:flex;flex-direction:column;min-width:0}
+#topbar{height:58px;background:#fff;display:flex;align-items:center;padding:0 20px;box-shadow:0 1px 4px rgba(0,21,41,.08);z-index:99;gap:14px;flex-shrink:0}
+#topbar .crumb{color:var(--txt3);font-size:13px}
+#topbar .crumb b{color:var(--txt);font-weight:600}
+#topbar .sp{flex:1}
+#main{flex:1;overflow-y:auto;padding:16px 20px 40px}
+.pgtitle{font-size:17px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.pgdesc{color:var(--txt3);font-size:12.5px;margin-bottom:14px}
+/* ========== 通用组件 ========== */
+.card{background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px;margin-bottom:14px}
+.card .chd{display:flex;align-items:center;margin-bottom:14px;gap:10px}
+.card .chd b{font-size:15px}
+.card .chd .sp{flex:1}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar .sp{flex:1}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.filters label{color:var(--txt2);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 15px;border-radius:4px;border:1px solid var(--bd);background:#fff;color:var(--txt2);font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap;line-height:1}
+.btn:hover{color:var(--p);border-color:#c6e2ff;background:var(--ps)}
+.btn.p{background:var(--p);border-color:var(--p);color:#fff}
+.btn.p:hover{background:#66b1ff;border-color:#66b1ff}
+.btn.s{background:var(--success);border-color:var(--success);color:#fff}
+.btn.w{background:var(--warning);border-color:var(--warning);color:#fff}
+.btn.d{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.t{border:none;background:none;color:var(--p);padding:4px 8px}
+.btn.t:hover{background:var(--ps)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.input,.select{height:32px;border:1px solid var(--bd);border-radius:4px;padding:0 10px;font-size:13px;color:var(--txt);background:#fff;outline:none;min-width:150px}
+.input:focus,.select:focus{border-color:var(--p)}
+.select{padding-right:26px;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23909399'/%3E%3C/svg%3E") no-repeat right 9px center}
+textarea.input{height:auto;min-height:70px;padding:8px 10px;line-height:1.6}
+.tag{display:inline-flex;align-items:center;padding:0 8px;height:24px;border-radius:4px;font-size:12px;line-height:1;white-space:nowrap;gap:4px}
+.tag.p{background:var(--ps);color:var(--p);border:1px solid #d9ecff}
+.tag.s{background:var(--successbg);color:var(--success);border:1px solid #e1f3d8}
+.tag.w{background:var(--warningbg);color:var(--warning);border:1px solid #faecd8}
+.tag.d{background:var(--dangerbg);color:var(--danger);border:1px solid #fde2e2}
+.tag.i{background:var(--infobg);color:var(--info);border:1px solid #e9e9eb}
+.tag.dark{background:#415161;color:#fff}
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{background:#f8f9fb;color:var(--txt2);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--bd2);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #ebeef5;color:var(--txt);vertical-align:middle}
+.tbl tr:hover td{background:#f5f7fa}
+.tbl .op{color:var(--p);cursor:pointer;margin-right:10px;font-size:13px}
+.tbl .op:hover{opacity:.7}
+.tbl .op.dd{color:var(--danger)}
+.pager{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:14px;color:var(--txt2);font-size:13px}
+.pager span{min-width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:3px;cursor:pointer;background:#fff;padding:0 6px}
+.pager span.on{background:var(--p);color:#fff;border-color:var(--p)}
+/* 描述列表 */
+.desc{display:grid;grid-template-columns:repeat(2,1fr);gap:0;font-size:13.5px;border:1px solid var(--bd2);border-radius:6px;overflow:hidden}
+.desc>div{display:flex;padding:9px 14px;border-bottom:1px solid #ebeef5}
+.desc .dt{width:130px;color:var(--txt3);flex-shrink:0;background:#fafbfc}
+.desc .dd{flex:1;color:var(--txt)}
+.desc.wide{grid-template-columns:1fr}
+/* Tabs */
+.tabs{display:flex;border-bottom:2px solid var(--bd2);margin-bottom:16px;gap:4px}
+.tabs .tab{padding:9px 18px;cursor:pointer;color:var(--txt2);font-size:14px;position:relative;top:2px;border-bottom:2px solid transparent;margin-bottom:-2px}
+.tabs .tab:hover{color:var(--p)}
+.tabs .tab.on{color:var(--p);font-weight:600;border-bottom-color:var(--p)}
+/* 步骤条 */
+.steps{display:flex;margin:8px 0 22px}
+.steps .st{flex:1;text-align:center;position:relative}
+.steps .st::before{content:'';position:absolute;top:13px;left:-50%;width:100%;height:2px;background:var(--bd2)}
+.steps .st:first-child::before{display:none}
+.steps .st.done::before,.steps .st.cur::before{background:var(--p)}
+.steps .dot{width:28px;height:28px;border-radius:50%;background:#e9e9eb;color:var(--txt3);display:inline-flex;align-items:center;justify-content:center;font-size:13px;position:relative;z-index:1}
+.steps .st.done .dot{background:var(--p);color:#fff}
+.steps .st.cur .dot{background:#fff;color:var(--p);border:2px solid var(--p)}
+.steps .stt{display:block;margin-top:6px;font-size:13px;color:var(--txt2)}
+.steps .st.cur .stt{color:var(--p);font-weight:600}
+/* 时间线 */
+.tl{position:relative;padding-left:22px}
+.tl::before{content:'';position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--bd2)}
+.tl .ti{position:relative;padding-bottom:18px}
+.tl .ti::before{content:'';position:absolute;left:-21px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--p)}
+.tl .ti.gray::before{background:#c0c4cc}
+.tl .tt{color:var(--txt3);font-size:12px}
+.tl .tc{font-size:13.5px}
+.tl .tc b{color:var(--p)}
+/* 指标卡 */
+.stats{display:grid;gap:14px;margin-bottom:14px}
+.stats.c4{grid-template-columns:repeat(4,1fr)}.stats.c3{grid-template-columns:repeat(3,1fr)}.stats.c5{grid-template-columns:repeat(5,1fr)}
+.stat{background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px 18px;position:relative;overflow:hidden}
+.stat .sl{color:var(--txt3);font-size:13px}
+.stat .sv{font-size:26px;font-weight:700;margin-top:4px;font-family:DIN Alternate,Arial}
+.stat .sv small{font-size:13px;color:var(--txt3);font-weight:400;margin-left:2px}
+.stat .sx{font-size:12px;margin-top:4px;color:var(--txt3)}
+.stat .up{color:var(--danger)}.stat .down{color:var(--success)}
+.stat .ic{position:absolute;right:14px;top:14px;width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.stat .ic svg{width:20px;height:20px}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:flex-start;justify-content:center;padding:60px 20px;overflow:auto}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:8px;width:720px;max-width:96vw;box-shadow:0 8px 40px rgba(0,0,0,.2);animation:pop .18s}
+.modal.wide{width:960px}
+@keyframes pop{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+.modal .mh{padding:14px 20px;border-bottom:1px solid var(--bd2);display:flex;align-items:center;font-size:16px;font-weight:600}
+.modal .mh .x{margin-left:auto;cursor:pointer;color:var(--txt3);font-size:20px;line-height:1}
+.modal .mb{padding:18px 20px;max-height:64vh;overflow:auto}
+.modal .mf{padding:12px 20px;border-top:1px solid var(--bd2);display:flex;justify-content:flex-end;gap:8px}
+/* 表单 */
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fm .fi{display:flex;flex-direction:column;gap:5px}
+.fm .fi.full{grid-column:1/-1}
+.fm .fl{font-size:13px;color:var(--txt2)}
+.fm .fl i{color:var(--danger);font-style:normal;margin-right:2px}
+/* 图表 */
+.bars{display:flex;align-items:flex-end;gap:14px;height:200px;padding:10px 4px 0}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+.bars .bv{font-size:11px;color:var(--txt2)}
+.bars .bb{width:60%;max-width:38px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#79bbff,#409EFF)}
+.bars .b.alt .bb{background:linear-gradient(180deg,#b3e19d,#67C23A)}
+.bars .b.w2 .bb{background:linear-gradient(180deg,#f3d19e,#E6A23C)}
+.bars .bl{font-size:11px;color:var(--txt3)}
+.hbar{margin:7px 0}
+.hbar .hl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--txt2)}
+.hbar .ht{height:9px;background:#eef1f6;border-radius:5px;overflow:hidden;margin-top:3px}
+.hbar .ht i{display:block;height:100%;border-radius:5px;background:var(--p)}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--txt2);margin-bottom:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* 空态/提示 */
+.tip{background:#f4f8ff;border:1px solid #d9ecff;color:#4a7bb5;padding:9px 14px;border-radius:5px;font-size:12.5px;margin-bottom:12px;line-height:1.7}
+.tip.warn{background:var(--warningbg);border-color:#faecd8;color:#a2814c}
+/* 徽标、评分 */
+.rate{color:var(--warning);letter-spacing:1px}
+.dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.progress{height:8px;background:#eef1f6;border-radius:5px;overflow:hidden;min-width:80px}
+.progress i{display:block;height:100%;background:var(--p)}
+.progress.s i{background:var(--success)}.progress.w i{background:var(--warning)}.progress.d i{background:var(--danger)}
+.pgt{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.pgt .pt{font-size:17px;font-weight:600}
+.pgt .pd{color:var(--txt3);font-size:12.5px;margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.muted{color:var(--txt3)}
+.small{font-size:12px}
+.mt{margin-top:14px}.mb{margin-bottom:14px}
+.flex{display:flex;align-items:center;gap:10px}
+.right{text-align:right}
+.badge{position:absolute;top:-6px;right:-8px;background:var(--danger);color:#fff;font-size:10px;border-radius:8px;padding:0 5px;line-height:15px}
+/* 需求卡片 */
+.cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.pcard{background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px;border:1px solid transparent;cursor:pointer;transition:.15s;position:relative}
+.pcard:hover{border-color:var(--p);box-shadow:0 4px 14px rgba(64,158,255,.15);transform:translateY(-2px)}
+.pcard h4{font-size:14.5px;margin-bottom:6px;line-height:1.5}
+.pcard .pm{color:var(--txt3);font-size:12.5px;line-height:1.7;min-height:42px}
+.pcard .pf{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--txt3);font-size:12px}
+.spacebar{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--txt2);background:#f5f7fa;padding:2px 10px;border-radius:12px}
+.avat{width:36px;height:36px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.ktree{border:1px solid var(--bd2);border-radius:6px;padding:8px;min-height:340px}
+.ktree .kn{padding:6px 10px;border-radius:4px;cursor:pointer;font-size:13.5px;color:var(--txt2);display:flex;align-items:center;gap:7px}
+.ktree .kn:hover{background:#f5f7fa}
+.ktree .kn.on{background:var(--ps);color:var(--p)}
+.ktree .kn .cnt{margin-left:auto;font-size:11px;color:var(--txt3)}
+.ktree .kn2{padding-left:30px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:4px 12px;border-radius:14px;background:#f5f7fa;color:var(--txt2);font-size:12.5px;cursor:pointer;border:1px solid transparent}
+.chip.on,.chip:hover{background:var(--ps);color:var(--p);border-color:#d9ecff}
+.upl{border:1px dashed var(--bd);border-radius:6px;padding:22px;text-align:center;color:var(--txt3);cursor:pointer;font-size:13px;background:#fafbfc}
+.upl:hover{border-color:var(--p);color:var(--p)}
+.sigbox{border:2px dashed #b3d8ff;border-radius:6px;padding:14px;color:var(--p);text-align:center;background:#f4f9ff}
+.notice-li{display:flex;gap:12px;padding:11px 4px;border-bottom:1px dashed var(--bd2);font-size:13.5px}
+.notice-li .nd{color:var(--txt3);font-size:12px;white-space:nowrap}
+.empty{padding:50px;text-align:center;color:var(--txt3);font-size:13px}
+.minicard{background:#fafbfc;border:1px solid var(--bd2);border-radius:6px;padding:12px 14px}
+.minicard b{font-size:13.5px}
+.minicard .m{color:var(--txt3);font-size:12px;margin-top:3px;line-height:1.6}
+.kv{display:flex;font-size:12.5px;padding:3px 0;color:var(--txt2)}
+.kv b{width:88px;color:var(--txt3);font-weight:400;flex-shrink:0}
+/* 下拉菜单 */
+.drop{position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid var(--bd2);border-radius:8px;box-shadow:0 8px 30px rgba(0,20,50,.15);min-width:250px;padding:6px;display:none;z-index:60}
+.drop.show{display:block}
+.drop .di{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--txt2)}
+.drop .di:hover{background:#f5f7fa}
+.drop .di.on{background:var(--ps);color:var(--p)}
+.drop .di .dc{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.drop .di .dt2{font-size:11px;color:var(--txt3);margin-left:auto;white-space:nowrap}
+/* Toast */
+.atoast{position:fixed;top:70px;right:24px;background:#fff;border-left:4px solid var(--p);box-shadow:0 8px 30px rgba(0,20,50,.18);border-radius:8px;padding:12px 18px;font-size:13px;color:var(--txt);z-index:400;display:none}
+.atoast.show{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="logo">
+      <div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9L2 6v6c0 1.7 4.5 4 10 4s10-2.3 10-4V6l-10 5zm0 6c-2.4 0-4.7-.4-6.6-1.1L12 22l6.6-6.1c-1.9.7-4.2 1.1-6.6 1.1z"/></svg></div>
+      <b>生态管理系统<span>可信数据空间 · 二期原型</span></b>
+    </div>
+    <nav id="nav"></nav>
+  </aside>
+  <div id="wrap">
+    <header id="topbar"></header>
+    <main id="main"></main>
+  </div>
+</div>
+<div class="mask" id="mask" onclick="if(event.target===this)closeModal()"><div id="modalBox"></div></div>
+<div class="atoast" id="atoast"></div>
+<script>
+/* ================= 组件库 ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/</g,'&lt;');
+function tag(t,c){const cls={primary:'p',success:'s',warning:'w',danger:'d',info:'i'}[c||'info'];return `<span class="tag ${cls}">${t}</span>`}
+function btn(t,c,attrs){const cls={primary:'p',success:'s',warning:'w',danger:'d',text:'t'}[c||''];return `<button class="btn ${cls}" ${attrs||''}>${t}</button>`}
+function tbl(cols,rows,ops){
+  let h='<table class="tbl"><thead><tr>';
+  cols.forEach(c=>h+=`<th style="${c.w?'width:'+c.w+'px':''}">${c.t}</th>`);
+  h+='</tr></thead><tbody>';
+  if(!rows.length){h+=`<tr><td colspan="${cols.length}"><div class="empty">暂无数据</div></td></tr>`}
+  rows.forEach(r=>{h+='<tr>';
+    cols.forEach(c=>{const fn=c.fmt||c.f;const v=fn?fn(r):r[c.k];
+      h+=`<td ${c.cls?('class="'+(typeof c.cls==='function'?c.cls(r):c.cls)+'"'):''}>${v==null||v===''?'—':v}</td>`});
+    h+='</tr>'});
+  if(ops){h+=`<tr><td colspan="${cols.length}">${ops}</td></tr>`}
+  return h+'</tbody></table>'}
+function pager(total,cur){let h=`<div class="pager"><span>共 ${total} 条</span>`;
+  for(let i=1;i<=Math.min(5,Math.ceil(total/10)||1);i++)h+=`<span class="${i===(cur||1)?'on':''}">${i}</span>`;
+  return h+'<span>›</span></div>'}
+function pageBar(total){return `<div class="pager"><span>共 ${total} 条</span><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>›</span><span>10条/页</span></div>`}
+function stat(label,val,unit,extra,icon,icbg){return `<div class="stat"><div class="sl">${label}</div><div class="sv">${val}${unit?`<small>${unit}</small>`:''}</div><div class="sx">${extra||''}</div>${icon?`<div class="ic" style="background:${icbg||'#ecf5ff'}">${icon}</div>`:''}</div>`}
+function barChart(data,alt){let max=Math.max(...data.map(d=>d[1]))*1.15;let h='<div class="bars">';
+  data.forEach((d,i)=>{h+=`<div class="b ${alt==='w'?'w2':(i%2?'alt':'')}"><div class="bv">${d[1]}</div><div class="bb" style="height:${d[1]/max*100}%"></div><div class="bl">${d[0]}</div></div>`});
+  return h+'</div>'}
+function hbar(label,val,max,color,pct){return `<div class="hbar"><div class="hl"><span>${label}</span><span>${val}</span></div><div class="ht"><i style="width:${val/max*100}%;${color?'background:'+color:''}"></i></div></div>`}
+function modal(title,body,wide,foot){
+  $('#modalBox').innerHTML=`<div class="modal ${wide?'wide':''}"><div class="mh">${title}<span class="x" onclick="closeModal()">×</span></div><div class="mb">${body}</div><div class="mf">${foot||btn('取 消','')+btn('确 定','primary')}</div></div>`;
+  $('#mask').classList.add('show')}
+function closeModal(){$('#mask').classList.remove('show')}
+function desc(items){let h='<div class="desc">';items.forEach(it=>{h+=`<div><div class="dt">${it[0]}</div><div class="dd">${it[1]||'—'}</div></div>`});return h+'</div>'}
+function steps(list,cur){let h='<div class="steps">';list.forEach((s,i)=>{h+=`<div class="st ${i<cur?'done':i===cur?'cur':''}"><span class="dot">${i<cur?'✓':i+1}</span><span class="stt">${s}</span></div>`});return h+'</div>'}
+function star(n){return `<span class="rate">${'★'.repeat(n)}${'☆'.repeat(5-n)}</span>`}
+function prog(p,c){return `<div class="flex"><div class="progress ${c||''}" style="flex:1"><i style="width:${p}%"></i></div><span class="small muted">${p}%</span></div>`}
+function fi(label,ctrl,req,full){return `<div class="fi ${full?'full':''}"><label class="fl">${req?'<i>*</i>':''}${label}</label>${ctrl}</div>`}
+function ipt(ph,v){return `<input class="input" style="width:100%" placeholder="${ph||''}" value="${v||''}">`}
+function sel(opts,v){return `<select class="select" style="width:100%">${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`}
+function ta(ph){return `<textarea class="input" style="width:100%" placeholder="${ph||''}"></textarea>`}
+const NAV_ICON={
+  space:'M12 2L2 7l10 5 10-5-10-5zm0 9L2 6v6c0 1.7 4.5 4 10 4s10-2.3 10-4V6l-10 5z',
+  lib:'M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M6 12h3M6 16h3M15 8h3M15 12h3M15 16h3',
+  eco:'M12 22c5-3 8-6.6 8-11V5l-8-3-8 3v6c0 4.4 3 8 8 11zm-1.5-7l5-5-1.4-1.4-3.6 3.6-2-2L7.1 12z',
+  crm:'M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3M8 16h6',
+  bi:'M4 20h16M6 16v-5M11 16V7M16 16v-8M21 16v-3',
+  home:'M12 3l9 8h-3v10h-5v-6H11v6H6V11H3z'
+};
+function go(h){location.hash='#/'+h}
+function toast(m){const t=document.getElementById('atoast');t.textContent=m;t.classList.add('show');clearTimeout(window.__tt);window.__tt=setTimeout(()=>t.classList.remove('show'),2400)}
+function toggleMsg(e){e.stopPropagation();const d=document.getElementById('msgDrop');if(d)d.classList.toggle('show')}
+const PORTAL_FILE={fin:'金融',tour:'文旅',med:'医疗健康',ind:'工业能源',geo:'地理时空',wx:'气象',log:'物流运输'};
+function openPortal(id){id=(id||'').toLowerCase();window.open(id&&PORTAL_FILE[id]?'二期功能设计-门户端-'+PORTAL_FILE[id]+'.html':'二期功能设计-门户端-主空间.html')}
+/* ================= 菜单 ================= */
+const MENU=[
+ {g:'工作台',items:[['home','首页',0]]},
+ {g:'一、运营资源库 · 需求域',icon:'lib',items:[
+   ['reslib/demand','需求库'],
+   ['reslib/market','需求超市'],
+   ['reslib/match','需求匹配'],
+   ['reslib/insight','需求洞察'],
+   ['reslib/customer','客户需求画像']]},
+ {g:'二、运营资源库 · 支撑',icon:'lib',items:[
+   ['reslib/capability','能力资源库'],
+   ['reslib/knowledge','知识体系支撑']]},
+ {g:'三、商机管理',icon:'crm',items:[
+   ['crm/clue','线索管理'],
+   ['crm/opportunity','商机管理'],
+   ['crm/performance','业绩分析'],
+   ['crm/dashboard','多维分析看板'],
+   ['crm/project','项目管理'],
+   ['crm/acceptance','交付与结项'],
+   ['crm/pstat','项目统计']]}
+];
+const PAGES={};
+function renderNav(){
+  let h='';
+  MENU.forEach(m=>{
+    h+=`<div class="nav-group-title">${m.g}</div>`;
+    m.items.forEach(it=>{h+=`<div class="nav-item" data-r="${it[0]}" onclick="go('${it[0]}')">${it[2]?'<span class="badge">'+it[2]+'</span>':''}<svg viewBox="0 0 24 24"><path d="${NAV_ICON[m.icon]||NAV_ICON.home}"/></svg>${it[1]}</div>`})
+  });
+  $('#nav').innerHTML=h}
+function route(){
+  const r=(location.hash||'#/home').replace('#/','');
+  const page=PAGES[r]||PAGES['home'];
+  const gname=(MENU.find(m=>m.items.some(i=>i[0]===r))||{g:'工作台'}).g;
+  const iname=((MENU.find(m=>m.items.some(i=>i[0]===r))||{items:[]}).items.find(i=>i[0]===r)||[,'首页'])[1];
+  $('#topbar').innerHTML=`<div class="crumb">当前角色：<b>内部业务员（生态运营部）</b>　│　${gname.replace(/^[一二三四五]、/,'')} / <b>${iname}</b></div><div class="sp"></div><span class="muted small">二期设计原型 · 示例数据</span><span style="color:#e4e7ed">│</span><span class="flex msgbox" style="gap:6px;cursor:pointer;position:relative" onclick="toggleMsg(event)"><svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#606266"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span class="small" style="color:var(--txt2)">消息</span><span class="badge" style="position:static">3</span><div class="drop" id="msgDrop" style="left:auto;right:0;top:calc(100% + 10px);min-width:340px"><div class="di"><span class="dotc" style="background:#409EFF"></span><span style="flex:1"><b class="small">需求超市</b><br><span class="small" style="color:var(--txt3)">您发布的「游客轨迹分析数据采购需求」被文旅业务部认领</span></span><span class="dt2">3小时前</span></div><div class="di"><span class="dotc" style="background:#E6A23C"></span><span style="flex:1"><b class="small">商机跟进</b><br><span class="small" style="color:var(--txt3)">OP2026015 商务谈判会议时间待确认</span></span><span class="dt2">1小时前</span></div><div class="di"><span class="dotc" style="background:#F56C6C"></span><span style="flex:1"><b class="small">项目交付</b><br><span class="small" style="color:var(--txt3)">某城商行项目「双周运营报告」节点今日到期</span></span><span class="dt2">今天 09:00</span></div><div class="di" style="justify-content:center;color:var(--p)" onclick="toast('消息已全部标记为已读（演示）')"><span class="small">全部已读</span></div></div></span><span class="flex" style="gap:6px"><span class="avat" style="background:#67C23A">业</span><span>内部业务员</span></span>`;
+  $('#main').innerHTML=page();
+  $('#main').scrollTop=0;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('on',n.dataset.r===r));
+  document.querySelectorAll('.tabs .tab').forEach(()=>{});
+  if(!location.hash)location.hash='#/home'}
+window.addEventListener('hashchange',route);
+renderNav();
+/* ================= 工作台（生态管理系统） ================= */
+PAGES['home']=()=>{
+ const todo=[['商机管理','线索「山西焦煤数据中台」超 3 天未跟进','crm/clue','2小时前','d'],
+  ['商机管理','商机「汾酒集团数据资产盘点」实施方案待客户确认','crm/opportunity','1小时前','w'],
+  ['项目交付','「汾酒集团数据资产盘点」最后一个交付节点待验收','crm/acceptance','昨天 17:20','i'],
+  ['需求超市','需求「供应链物流数据整合」发布有效期今日到期，逾期自动下架','reslib/market','3小时前','w'],
+  ['需求洞察','10 月需求洞察月报已生成，待查看','reslib/insight','今天 09:00','i']];
+ return `
+ <div class="pgt"><div><div class="pt">工作台</div><div class="pd">欢迎回来，内部业务员。今日有 ${todo.length} 项待办，需求域与商机跟进正常。</div></div>
+ <div>${btn('进入行业空间运营平台 →','primary','onclick="window.open(\'二期功能设计-行业空间端(1).html\')"')} ${btn('进入C端门户原型 →','','onclick="openPortal()"')}</div></div>
+ <div class="stats c4">
+  ${stat('本月新增线索','32','条','待跟进 9 · 已转化 7')}
+  ${stat('在跟商机','18','个','漏斗各阶段推进中')}
+  ${stat('在交付项目','7','个','本周期交付节点 12 个')}
+  ${stat('需求池待处理','10','条','待认领 3 · 跟进中 2')}
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>待办事项</b></div>
+   ${todo.map(t=>`<div class="notice-li" style="cursor:pointer" onclick="go('${t[2]}')"><span class="dotc" style="background:${t[4]==='d'?'#F56C6C':t[4]==='w'?'#E6A23C':'#909399'};margin-top:8px"></span><span style="flex:1"><span class="tag i" style="margin-right:6px">${t[0]}</span>${t[1]}</span><span class="nd">${t[3]}</span></div>`).join('')}
+  </div>
+  <div class="card"><div class="chd"><b>平台系统入口</b></div>
+   <div class="grid2" style="gap:10px">
+    ${[['reslib/demand','需求库','统一登记 / 渠道归集 / 跟进','#409EFF'],['reslib/market','需求超市','跨部门认领 / 匹配推荐','#67C23A'],['reslib/knowledge','知识体系','九类知识库 / 政策法规','#E6A23C'],['reslib/capability','能力资源库','内部与生态能力一张表','#722ed1'],['crm/clue','商机管理','线索 → 商机 → 项目交付','#F56C6C']].map(x=>`
+    <div class="pcard" style="padding:13px" onclick="go('${x[0]}')"><h4 style="display:flex;align-items:center;gap:7px"><span class="dotc" style="background:${x[3]};margin:0"></span>${x[1]}</h4><div class="pm">${x[2]}</div></div>`).join('')}
+   </div>
+  </div>
+ </div>
+ <div class="card"><div class="chd"><b>本月业务核心指标</b><span class="sp"></span><span class="small muted">数据来源：需求域 + 商机项目域</span></div>
+  ${hbar('本月新增线索（条）','32',40,'#409EFF')}
+  ${hbar('线索→商机转化率（%）','21.9',30,'#67C23A')}
+  ${hbar('商机赢单率（%）','24.5',30,'#E6A23C')}
+  ${hbar('项目按期交付率（%）','90',100,'#F56C6C')}
+ </div>`};
+/* ================= 2.7 需求库 ================= */
+const DEMANDS=[
+ ['DM202610001','煤炭产量运销数据平台建设需求','工业能源','山西焦煤集团','高','数据中台建设','2026-10-20','已认领','数据服务部','对接潞安化工数据治理项目'],
+ ['DM202610002','游客轨迹分析数据采购需求','文旅','某5A景区管委会','中','数据采购','2026-10-21','超市已发布','—','可与客流预测产品打包'],
+ ['DM202610003','供应链金融数据服务需求','金融','晋商银行','高','数据服务','2026-10-19','已认领','数据服务部','需联合生态伙伴出方案'],
+ ['DM202610004','医疗影像脱敏数据合作需求','医疗健康','某三甲医院','低','数据合作','2026-10-15','已认领','数据服务部','合规评估中'],
+ ['DM202610005','物流园区能耗监测需求','物流运输','华远陆港集团','中','数据采购','2026-10-18','超市已发布','—','建议关联工业能源空间'],
+ ['DM202610006','遥感数据用于耕地保护监测需求','地理时空','省自然资源厅信息中心','高','数据采购','2026-10-12','跟进中','数据服务部','已有初步方案'],
+ ['DM202610007','政务数据授权运营咨询需求','政务','某市大数据局','中','平台建设','2026-11-12','已录入','—','新录入待发布，可从操作列发布至需求超市'],
+];
+let MATCH_D='DM202610001';
+PAGES['reslib/demand']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">需求库</div><div class="pd">统一结构化录入与归档来自生态伙伴（客户）的需求信息：需求内容、提出方、所属行业、紧急程度、预期价值。需求按录入部门隔离管理，其他部门无权限查看。</div></div>
+ <div>${btn('+ 录入需求','primary','onclick="demandNew()"')}</div></div>
+ <div class="card">
+  <div class="toolbar"><span class="tag p">当前数据范围：数据服务部（本部门）</span><span class="sp"></span>
+   ${tag('部门数据权限：本部门录入 + 本部门认领需求可见，跨部门不可见','info')}</div>
+  <div class="filters"><input class="input" placeholder="搜索需求名称/提出方" style="min-width:220px">${btn('搜 索','primary','onclick="toast(\'已按当前条件筛选（示例数据）\')"')}
+  <label style="margin-left:10px">行业</label>${sel(['全部','金融','文旅','医疗健康','工业能源','地理时空','物流运输','政务'])}
+  <label>紧急程度</label>${sel(['全部','高','中','低'])}
+  <label>状态</label>${sel(['全部','已录入','已认领','超市已发布','跟进中','已转化商机'])}</div>
+  ${tbl([
+   {t:'需求编号',k:0},{t:'需求名称',f:r=>`<b class="op" onclick="demandDetail('${r[0]}')">${r[1]}</b>`},{t:'行业',f:r=>tag(r[2],'info')},
+   {t:'提出方',k:3},{t:'紧急程度',f:r=>tag(r[4],r[4]==='高'?'danger':r[4]==='中'?'warning':'info')},
+   {t:'类型',k:5},{t:'录入时间',k:6},
+   {t:'状态',f:r=>tag(r[7],r[7]==='已认领'||r[7]==='已录入'||r[7]==='已转化商机'?'success':r[7]==='跟进中'?'primary':'warning')},
+   {t:'认领/负责部门',k:8},
+   {t:'备注',k:9},
+   {t:'操作',f:r=>`<span class="op" onclick="demandDetail('${r[0]}')">详情</span><span class="op" onclick="demandFollow('${r[0]}')">跟进</span><span class="op" onclick="demandEdit('${r[0]}')">编辑</span>${(r[7]==='跟进中'||r[7]==='已录入')?`<span class="op" onclick="demandPublish('${r[0]}')">发布到超市</span>`:''}<span class="op" onclick="demandDel('${r[0]}')">删除</span>`}
+  ],DEMANDS)}
+  ${pageBar(7)}
+ </div>
+`};
+function demandNew(){
+ modal('录入客户需求',`
+  <div class="fm">
+   ${fi('需求名称',ipt('如：煤炭产量运销数据平台建设需求'),1)}
+   ${fi('提出方',sel(['（关联生态主体档案）山西焦煤集团','晋商银行','华远陆港集团','+ 新建潜在客户']),1)}
+   ${fi('所属行业',sel(['金融','文旅','医疗健康','工业能源','地理时空','气象','物流运输','其他']),1)}
+   ${fi('需求类型',sel(['数据采购','数据服务','平台建设','数据合作','数据中台建设']),1)}
+   ${fi('紧急程度',sel(['高','中','低']),1)}
+   ${fi('预期价值',ipt('预算 / 带动上架预期等'))}
+   ${fi('需求描述',ta('客户需求详情、决策链、时间要求…'),1,1)}
+  </div>
+  <div class="tip mt">录入后仅本部门可见（数据权限=部门）；可随时「发布到需求超市」供其他部门认领，或直接「转化为商机线索」。</div>`,0,
+  `${btn('存草稿','')}${btn('保存并归档','primary','onclick="closeModal();toast(\'需求已录入需求库（仅本部门可见）\')"')}`)}
+function demandDetail(id){
+ const r=DEMANDS.find(x=>x[0]===id)||DEMANDS[0];
+ const isMain=r[0]==='DM202610001';
+ modal('需求详情 · '+r[0],`
+  ${desc([['需求名称',r[1]],['提出方',r[3]+'（生态伙伴档案）'],
+   ['所属行业',r[2]],['紧急程度',tag(r[4],r[4]==='高'?'danger':r[4]==='中'?'warning':'info')],['需求类型',r[5]],
+   ['预期价值',isMain?'客户预算约 300 万，可带动数据资源接入与产品上架':'按需求评估中（详见跟进记录）'],
+   ['需求描述',r[9]],
+   ['录入部门','数据服务部'],['录入人','王芳'],['录入时间',r[6]],['当前状态',tag(r[7],r[7]==='已认领'||r[7]==='已录入'||r[7]==='已转化商机'?'success':r[7]==='跟进中'?'primary':'warning')]])}
+  <b class="small" style="display:block;margin:14px 0 4px">需求轨迹</b>
+  <div class="tl">
+   ${isMain?`
+   <div class="ti"><div class="tt">2026-10-26 · 王芳 · 上门拜访</div><div class="tc">与客户信息部门沟通平台建设范围，客户认可分阶段实施思路</div></div>
+   <div class="ti"><div class="tt">2026-10-21 · 王芳 · 电话沟通</div><div class="tc">确认预算区间约 300 万，决策链：信息中心主任 → 分管副总</div></div>`:`
+   <div class="ti"><div class="tt">${r[6]} · 王芳 · 跟进</div><div class="tc">${r[9]}</div></div>`}
+   <div class="ti gray"><div class="tt">${r[6]} · 系统</div><div class="tc">需求录入需求库（数据服务部）</div></div>
+  </div>
+  <div class="mt flex">${btn('推荐匹配资源/产品','primary','onclick="closeModal();MATCH_D=\''+r[0]+'\';go(\'reslib/match\')"')}${btn('转化为商机','primary','onclick="closeModal();MATCH_D=\''+r[0]+'\';go(\'reslib/match\');setTimeout(()=>matchToClue(),400)"')}</div>`)}
+function demandFollow(id){
+ const r=DEMANDS.find(x=>x[0]===id)||DEMANDS[0];
+ modal('需求跟进 · '+r[0],`
+  ${desc([['需求名称',r[1]],['当前状态',tag(r[7],r[7]==='已认领'||r[7]==='已录入'?'success':r[7]==='跟进中'?'primary':'warning')],['负责人','王芳（数据服务部）']])}
+  <div class="fm mt">
+   ${fi('跟进方式',sel(['电话沟通','上门拜访','方案沟通','商务谈判','内部推进']),1)}
+   ${fi('跟进时间',ipt('','2026-11-05'),1)}
+   ${fi('跟进内容',ta('本次沟通要点、客户反馈、待办事项…'),1,1)}
+   ${fi('状态流转',sel(['保持跟进中（默认）','标记为已转化商机','需求关闭（无效/撤回）']),1)}
+  </div>
+  <b class="small" style="display:block;margin:14px 0 4px">历史跟进记录</b>
+  <div class="tl">
+   <div class="ti"><div class="tt">2026-10-26 · 王芳 · 上门拜访</div><div class="tc">与客户信息部门沟通数据平台建设范围，客户认可分阶段实施思路</div></div>
+   <div class="ti"><div class="tt">2026-10-21 · 王芳 · 电话沟通</div><div class="tc">确认客户预算区间约 300 万，决策链：信息中心主任 → 分管副总</div></div>
+   <div class="ti gray"><div class="tt">2026-10-20 · 系统</div><div class="tc">需求录入需求库</div></div>
+  </div>`,1,
+  `${btn('取 消','')}${btn('保存跟进记录','primary','onclick="closeModal();toast(\'跟进记录已保存\')"')}`)}
+function demandEdit(id){
+ const r=DEMANDS.find(x=>x[0]===id)||DEMANDS[0];
+ modal('编辑需求 · '+r[0],`
+  <div class="fm">
+   ${fi('需求名称',ipt('','' + r[1]),1)}
+   ${fi('提出方',sel(['（关联生态主体档案）山西焦煤集团','晋商银行','华远陆港集团','+ 新建潜在客户'], r[3]),1)}
+   ${fi('所属行业',sel(['工业能源','金融','文旅','医疗健康','地理时空','气象','物流运输','其他'], r[2]),1)}
+   ${fi('需求类型',sel(['数据中台建设','数据采购','数据服务','平台建设','数据合作'], r[5]),1)}
+   ${fi('紧急程度',sel(['高','中','低'], r[4]),1)}
+   ${fi('预期价值',ipt('','客户预算约 300 万，可带动数据资源接入与产品上架'))}
+   ${fi('需求描述',ta('客户需求详情、决策链、时间要求…'),1,1)}
+  </div>
+  <div class="tip mt">仅「已录入 / 跟进中」状态可编辑核心字段；已发布至超市或已转商机的需求仅可补充备注。</div>`,0,
+  `${btn('取 消','')}${btn('保 存','primary','onclick="closeModal();toast(\'需求信息已更新\')"')}`)}
+function demandPublish(id){
+ const r=DEMANDS.find(x=>x[0]===id)||DEMANDS[0];
+ modal('发布到需求超市 · '+r[0],`
+  ${desc([['需求名称',r[1]],['所属行业',r[2]],['紧急程度',tag(r[4],r[4]==='高'?'danger':r[4]==='中'?'warning':'info')],['需求类型',r[5]]])}
+  <div class="fm mt">
+   ${fi('发布有效期',sel(['7 天','15 天','30 天','长期有效']),1)}
+   ${fi('发布范围',sel(['全部门可见（默认）','指定部门可见']),1)}
+   ${fi('脱敏确认','<div class="tip" style="margin:0">发布后自动隐藏：<b>提出方联系人、联系方式、预算金额</b>；保留：行业、需求描述、紧急程度</div>',0,1)}
+  </div>
+  <div class="tip warn mt">发布后其他部门可在需求超市认领该需求；认领后您所在部门将收到站内通知，双方建立协作关系。</div>`,0,
+  `${btn('取 消','')}${btn('确认发布','primary','onclick="closeModal();toast(\'需求已发布至需求超市（已脱敏）\')"')}`)}
+function demandDel(id){
+ const r=DEMANDS.find(x=>x[0]===id)||DEMANDS[0];
+ modal('删除确认 · '+r[0],`
+  ${desc([['需求名称',r[1]],['当前状态',tag(r[7],r[7]==='跟进中'?'primary':'warning')],['影响说明','删除后该需求及其跟进记录一并归档，暂不可见']])}
+  <div class="tip warn mt">请确认该需求确属无效（重复录入 / 客户撤回）；建议优先使用「需求关闭」保留业务沉淀。</div>`,0,
+  `${btn('取 消','')}${btn('确认删除','danger','onclick="closeModal();toast(\'需求已删除（逻辑删除，30 天内可恢复）\')"')}`)}
+/* ================= 2.8 需求超市 ================= */
+const MARKET_ITEMS=[
+  ['游客轨迹分析数据采购需求','文旅','某5A景区管委会','2026-10-21','已认领 2','希望采购游客轨迹脱敏数据，用于景区动线优化','李强（文旅业务部）'],
+  ['物流园区能耗监测需求','物流运输','华远陆港集团','2026-10-18','已认领 1','园区能耗数据监测与分析服务','—'],
+  ['中小企业征信数据合作需求','金融','太原市金融办','2026-10-16','已认领 3','面向全市中小企业征信服务平台数据合作','赵敏（金融业务部）'],
+  ['空气质量数据用于环保监测需求','气象','某环保科技公司','2026-10-14','待认领','高频空气质量数据接口采购','—'],
+];
+PAGES['reslib/market']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">需求超市</div><div class="pd">需求归属部门可将本部门需求发布至需求超市，其他部门可认领并跟进后续业务，实现跨部门需求协作；已认领需求支持多部门协作认领。</div></div></div>
+ <div class="filters"><input class="input" placeholder="搜索需求" style="min-width:240px">${btn('搜 索','primary','onclick="toast(\'已按当前条件筛选（示例数据）\')"')}<label>行业</label>${sel(['全部','金融','文旅','物流运输','气象'])}<label>认领状态</label>${sel(['全部','待认领','已认领'])}</div>
+ <div class="cardgrid">
+  ${MARKET_ITEMS.map((d,i)=>`<div class="pcard">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px">${tag(d[1],'info')}${d[4]==='待认领'?tag('待认领','warning'):tag(d[4]+' · 可协作','success')}</div>
+    <h4 style="cursor:pointer" onclick="marketDetail(${i})">${d[0]}</h4>
+    <div class="pm">${d[5]}</div>
+    <div class="pf"><span>提出方：${d[2]}</span><span>${d[3]}</span></div>
+    <div class="pf" style="margin-top:6px"><span class="muted">认领人：${d[6]==='—'?'暂无':d[6]}</span>
+     ${btn('详情','sm','onclick="marketDetail('+i+')"')}
+     ${btn(d[4]==='待认领'?'认 领':'协作认领','primary sm','onclick="claimDemand('+i+')"')}</div>
+   </div>`).join('')}
+ </div>
+`};
+function marketDetail(i){
+ const d=MARKET_ITEMS[i]||MARKET_ITEMS[0];
+ modal('需求详情（超市 · 已脱敏）',`
+  ${desc([['需求名称',d[0]],['提出方',d[2]+'（联系人已隐藏）'],['行业',d[1]],['发布时间',d[3]],['需求描述',d[5]],['认领状态',d[4]==='待认领'?tag('待认领','warning'):tag(d[4]+' · 可协作','success')]])}
+  <b class="small" style="display:block;margin:14px 0 4px">认领记录</b>
+  ${tbl([{t:'认领部门',k:0},{t:'认领人',k:1},{t:'认领时间',k:2},{t:'跟进说明',k:3}],
+   d[4]==='待认领'?[]:[['文旅业务部','李强','2026-10-22','已有景区客流项目经验，可复用数据源'],['数据服务部','王芳','2026-10-23','可提供轨迹数据治理支持']])}
+  ${d[4]!=='待认领'?`<b class="small" style="display:block;margin:14px 0 4px">跟进成果沉淀（认领后协作）</b>
+   <div class="tl">
+    <div class="ti"><div class="tt">10-28 · 文旅业务部 · 李强</div><div class="tc">输出需求解决方案 V1，已沉淀至该需求下 <span class="op" onclick="closeModal();go('reslib/solutionDetail')">查看方案</span></div></div>
+    <div class="ti"><div class="tt">10-26 · 数据服务部 · 王芳</div><div class="tc">转化为商机线索，进入商机管理推进</div></div>
+   </div>`:''}
+  <div class="tip mt">超市视图为脱敏展示：提出方联系人、联系方式、预算金额仅需求归属部门与已认领部门可见；已认领需求仍可协作认领，跟进成果自动沉淀至需求下。</div>`,1,
+  `${btn('关 闭','')}${btn(d[4]==='待认领'?'认 领':'协作认领','primary','onclick="closeModal();claimDemand('+i+')"')}`)}
+function claimDemand(i){
+ const d=MARKET_ITEMS[i]||MARKET_ITEMS[0];
+ modal('认领需求',`
+  ${desc([['需求名称',d[0]],['提出方',d[2]+'（已脱敏）'],['行业',d[1]],['当前状态',d[4]==='待认领'?'待认领':d[4]+'（可继续协作认领）']])}
+  <div class="fm mt">
+   ${fi('认领部门','<div class="tip" style="margin:0">数据服务部（当前账号所在部门）</div>',1)}
+   ${fi('认领说明',ta('说明本部门的跟进计划与优势…'),1,1)}
+  </div>
+  <div class="tip mt">认领后需求归属部门将收到站内通知并可见您的部门信息；跟进成果（方案/商机）将沉淀在该需求下。</div>`,0,
+  `${btn('取 消','')}${btn(d[4]==='待认领'?'确认认领':'确认协作认领','primary','onclick="closeModal();toast(\'认领成功，已通知需求归属部门，跟进成果将沉淀至该需求下\')"')}`)}
+/* ================= 2.9 需求匹配 ================= */
+PAGES['reslib/match']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">需求匹配</div><div class="pd">对需求进行智能匹配推荐：推荐平台上现有的数据资源、数据产品、场景解决方案与服务商，辅助业务人员快速组方案。</div></div>
+ <div>${btn('重新匹配','primary','onclick="toast(\'匹配引擎已重新计算，推荐结果已更新（5 条）\')"')}</div></div>
+ <div class="card"><div class="chd"><b>当前需求</b><span class="sp"></span><span class="small muted">从需求库选择要匹配的需求（从需求详情进入会自动带入）</span></div>
+  <div class="filters" style="margin-bottom:10px"><label>选择需求</label><select class="select" style="min-width:360px" onchange="MATCH_D=this.value;route()">${DEMANDS.map(x=>`<option value="${x[0]}" ${x[0]===(MATCH_D||'DM202610001')?'selected':''}>${x[0]} · ${x[1]}</option>`).join('')}</select></div>
+  ${(()=>{const r=DEMANDS.find(x=>x[0]===MATCH_D)||DEMANDS[0];return desc([['需求名称',r[1]],['提出方',r[3]],['行业',r[2]],['紧急程度',tag(r[4],r[4]==='高'?'danger':r[4]==='中'?'warning':'info')],['需求类型',r[5]],['需求描述',r[9]]])})()}
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>匹配数据资源</b><span class="sp"></span><span class="small muted">按行业/关键词相似度推荐</span></div>
+   ${tbl([{t:'资源',k:0},{t:'相似度',f:r=>prog(r[1],'s')}],
+    [['煤炭产量运销存数据资源（省能源局）',92],['电网运行监测数据资源（国网山西）',78],['煤炭产业链景气指数产品数据',71]])}
+   <div class="chd mt"><b>匹配数据产品</b></div>
+   ${tbl([{t:'产品',k:0},{t:'相似度',f:r=>prog(r[1],'s')}],
+    [['煤炭产业链景气指数产品',88],['电力负荷预测数据集',64]])}
+  </div>
+  <div class="card"><div class="chd"><b>匹配解决方案</b></div>
+   <div class="minicard mb"><b>园区能碳管理数据解决方案</b><div class="m">覆盖能源数据汇聚与治理场景，匹配度 82%</div><div class="flex mt" style="gap:8px">${btn('查看方案','t sm','onclick="go(\'reslib/solutionDetail\')"')}</div></div>
+   <div class="chd"><b>推荐生态服务商</b></div>
+   ${tbl([{t:'服务商',k:0},{t:'能力',k:1},{t:'匹配',f:r=>prog(r[2])},{t:'操作',f:r=>`<span class="op" onclick="capEcoDetail('${r[0]}')">能力档案</span><span class="op" onclick="matchConsult()">咨询</span>`}],
+    [['山西某数据治理公司','数据清洗/治理实施',90],['某工业互联网公司','工业数据中台建设',84],['山西某律所','数据合规评估',66]])}
+  </div>
+ </div>
+ <div class="card"><div class="chd"><b>匹配结果输出</b></div>
+  <div class="flex">${btn('转为商机线索','primary','onclick="matchToClue()"')}${btn('一键发起咨询','','onclick="matchConsult()"')}</div>
+ </div>
+`};
+function matchConsult(){
+ modal('一键发起咨询',`
+  <div class="fm">
+   ${fi('咨询对象',sel(['山西某数据治理公司（数据治理实施）','某工业互联网公司（工业数据中台建设）','山西某律所（数据合规评估）','交易所方案部（内部支援）']),1)}
+   ${fi('关联需求',ipt('','煤炭产量运销数据平台建设需求'),1)}
+   ${fi('咨询说明',ta('说明需要支援的内容：方案边界、交付要求…'),1,1)}
+   ${fi('期望响应',sel(['24 小时内','3 个工作日','一周内']),1)}
+  </div>
+  <div class="tip mt">咨询将同时通知对方站内消息 + 短信；咨询进展可通过顶部「消息中心」与工作台待办跟踪回复进度。</div>`,0,
+  `${btn('取 消','')}${btn('发送咨询','primary','onclick="closeModal();toast(\'咨询已发送，等待对方响应\')"')}`)}
+function matchToClue(){
+ const d=DEMANDS.find(x=>x[0]===MATCH_D)||DEMANDS[0];
+ modal('转为商机线索',`
+  ${desc([['需求名称',d[1]],['提出方',d[3]],['转入模块','商机管理 / 线索管理'],['预填信息','来源=需求库转化，关联需求 '+d[0]]])}
+  <div class="tip mt">转化后需求状态将标记为「已转化商机」，与线索双向关联，可在商机管理中继续推进。</div>`,0,
+  `${btn('取 消','')}${btn('确认转化','primary','onclick="closeModal();toast(\'已生成线索，正在跳转商机管理…\');go(\'crm/clue\')"')}`)}
+/* ================= 2.9.1 解决方案详情 ================= */
+PAGES['reslib/solutionDetail']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">园区能碳管理数据解决方案</div><div class="pd">${tag('场景解决方案','success')} ${tag('工业能源','info')} 来源：需求超市跟进成果沉淀（文旅业务部 · 李强）｜更新：2026-10-28</div></div>
+ <div>${btn('< 返回需求匹配','','onclick="go(\'reslib/match\')"')}</div></div>
+ <div class="grid2" style="grid-template-columns:1fr 340px">
+  <div>
+   <div class="card"><div class="chd"><b>方案概述</b></div>
+    <p class="small" style="line-height:2;color:var(--txt2)">面向园区/集团客户的能碳数据管理整体方案：汇聚电、水、气、煤多源能耗数据，完成数据治理与能碳指标体系建设，输出能碳看板与异动预警能力。已在本平台 2 个能源集团客户落地，平均交付周期 3 个月。</p>
+   </div>
+   <div class="card"><div class="chd"><b>方案构成</b></div>
+    ${tbl([
+     {t:'构成',f:r=>tag(r[0],r[0]==='数据资源'?'info':r[0]==='数据产品'?'primary':'success')},
+     {t:'内容',f:r=>`<b>${r[1]}</b>`},{t:'提供方',k:2},{t:'操作',f:r=>`<span class="op" onclick="go('reslib/match')">去匹配</span>`}],
+     [['数据资源','园区能耗监测数据资源（省能源局）','资源目录'],
+      ['数据产品','电力负荷预测数据集','某能源数据公司'],
+      ['解决方案','能碳数据治理与看板建设','山西某数据治理公司（联合输出）']])}
+   </div>
+   <div class="card"><div class="chd"><b>实施路径（3 阶段 · 约 12 周）</b></div>
+    <div class="tl">
+     <div class="ti"><div class="tt">第 1 阶段 · 约 4 周</div><div class="tc">数据接入与治理：多源数据接入、清洗规则配置、数据质量评估报告</div></div>
+     <div class="ti"><div class="tt">第 2 阶段 · 约 6 周</div><div class="tc">指标体系与看板：能碳指标建模、看板配置、异动预警规则</div></div>
+     <div class="ti gray"><div class="tt">第 3 阶段 · 约 2 周</div><div class="tc">上线移交：试运行、用户培训、运维交接</div></div>
+    </div>
+   </div>
+  </div>
+  <div>
+   <div class="card"><div class="chd"><b>落地案例</b></div>
+    <div class="minicard"><b>某能源集团能碳管理项目</b><div class="m">交付周期 3 个月；客户能耗报表编制效率提升 60%，异动预警准确率 92%</div></div>
+   </div>
+   <div class="card"><div class="chd"><b>联合实施服务商</b></div>
+    <div class="minicard"><b>山西某数据治理公司</b><div class="m">能源行业数据治理 20+ 项目；合作方式：项目分成</div><div class="flex mt">${btn('发起咨询','primary sm','onclick="matchConsult()"')}</div></div>
+   </div>
+  </div>
+ </div>
+`};
+/* ================= 2.10 需求洞察 ================= */
+PAGES['reslib/insight']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">需求洞察与趋势分析</div><div class="pd">对需求数据进行多维度分析（热门需求领域、需求趋势变化），生成需求热点分析报告，辅助业务人员与管理层洞察市场动向。</div></div>
+ </div>
+ <div class="stats c4">
+  ${stat('本期录入需求','64','条','环比 +18%')}
+  ${stat('需求转化商机','15','个','转化率 23.4%')}
+  ${stat('超市认领率','78%','','跨部门协作占比提升')}
+  ${stat('热门领域','工业能源','','连续 3 期第一')}
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>热门需求领域 TOP（近 90 天）</b><span class="sp"></span><span class="small muted">点击领域下钻需求明细</span></div>
+   <div style="cursor:pointer" onclick="insightDrill('工业能源（数据治理/中台建设）')">${hbar('工业能源（数据治理/中台建设）','21',21)}</div>
+   <div style="cursor:pointer" onclick="insightDrill('金融（风控/征信数据）')">${hbar('金融（风控/征信数据）','14',21,'#67C23A')}</div>
+   <div style="cursor:pointer" onclick="insightDrill('文旅（客流/营销数据）')">${hbar('文旅（客流/营销数据）','11',21,'#67C23A')}</div>
+   <div style="cursor:pointer" onclick="insightDrill('医疗健康（脱敏/科研数据）')">${hbar('医疗健康（脱敏/科研数据）','8',21,'#E6A23C')}</div>
+   <div style="cursor:pointer" onclick="insightDrill('物流运输（轨迹/供应链）')">${hbar('物流运输（轨迹/供应链）','6',21,'#E6A23C')}</div>
+   <div style="cursor:pointer" onclick="insightDrill('气象（指数保险/新能源）')">${hbar('气象（指数保险/新能源）','4',21,'#F56C6C')}</div>
+  </div>
+  <div class="card"><div class="chd"><b>需求量趋势（近 6 期）</b></div>
+   ${barChart([['5月',7],['6月',9],['7月',11],['8月',10],['9月',13],['10月',14]])}
+   <div class="small muted right">单位：条 / 月</div>
+  </div>
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>需求类型分布</b></div>
+   ${tbl([{t:'需求类型',k:0},{t:'数量',k:1},{t:'占比',f:r=>prog(r[2],'')},{t:'转化率',k:3}],
+    [['数据采购','28','44%','25%'],['数据服务/方案','22','34%','27%'],['数据合作/接入','14','22%','14%']])}
+  </div>
+  <div class="card"><div class="chd"><b>本期需求热点分析报告</b><span class="sp"></span>${btn('查看全文','t','onclick="insightReport()"')}</div>
+   <div class="tl">
+    <div class="ti"><div class="tt">2026-10 · 第 42 期</div><div class="tc">工业能源领域需求持续走高，<b>数据治理与中台建设类需求</b>占该领域 57%，建议联合生态服务商打包「数据治理 + 平台建设」组合方案。</div></div>
+    <div class="ti"><div class="tt">2026-10 · 第 42 期</div><div class="tc">气象指数保险需求进入落地期，已对接某保险公司，预计带动气象数据产品采购。</div></div>
+    <div class="ti gray"><div class="tt">2026-09 · 第 38 期</div><div class="tc">文旅需求受旺季带动环比 +38%，重点关注景区数据合规采购通道。</div></div>
+   </div>
+  </div>
+ </div>
+`};
+function insightDrill(dom){
+ modal('领域需求明细 · '+dom+'（近 90 天）',`
+  ${tbl([
+   {t:'需求编号',k:0},{t:'需求名称',f:r=>`<b>${r[1]}</b>`},{t:'提出方',k:2},
+   {t:'紧急程度',f:r=>tag(r[3],r[3]==='高'?'danger':r[3]==='中'?'warning':'info')},
+   {t:'状态',f:r=>tag(r[4],r[4]==='已转化商机'?'success':r[4]==='跟进中'?'primary':'warning')},
+   {t:'归属部门',k:5}],
+   [['DM202610001','煤炭产量运销数据平台建设需求','山西焦煤集团','高','已转化商机','数据服务部'],
+    ['DM202609038','集团主数据治理咨询需求','山西焦煤集团','中','跟进中','数据服务部'],
+    ['DM202609031','洗煤厂能耗数据接入需求','某洗煤公司','低','超市已发布','数据服务部'],
+    ['DM202609024','煤矿安全监测数据合作需求','某煤业集团','高','跟进中','数据服务部']])}
+  <div class="tip mt">明细已按部门数据权限过滤展示（示例：当前账号可见全量统计、明细仅本部门 + 已认领需求）。</div>`,1,
+  `${btn('关 闭','')}${btn('导出领域清单','primary','onclick="closeModal();toast(\'领域需求清单已导出\')"')}`)}
+function insightReport(){
+ modal('需求热点分析报告 · 2026-10 第 42 期',`
+  ${desc([['报告期','2026-10（第 42 期）'],['发布方式','系统自动汇总 + 运营人工编辑'],['阅读次数','86 次']])}
+  <b class="small" style="display:block;margin:14px 0 4px">一、总体情况</b>
+  <p class="small" style="line-height:2;color:var(--txt2)">本期录入需求 64 条，环比 +18%；转化商机 15 个，转化率 23.4%。工业能源领域连续 3 期居首位，占本期需求 33%。</p>
+  <b class="small" style="display:block;margin:10px 0 4px">二、热点领域</b>
+  <p class="small" style="line-height:2;color:var(--txt2)">① 工业能源：数据治理与中台建设类占该领域 57%，需求方以省属国企为主；② 金融：征信与供应链金融数据需求稳定增长；③ 气象：指数保险需求进入落地期，已对接保险公司。</p>
+  <b class="small" style="display:block;margin:10px 0 4px">三、行动建议</b>
+  <div class="tl">
+   <div class="ti"><div class="tt">建议 1</div><div class="tc">联合生态服务商打包「数据治理 + 平台建设」组合方案，首批面向 3 家能源集团客户</div></div>
+   <div class="ti"><div class="tt">建议 2</div><div class="tc">气象指数保险需求对接保险公司，带动气象数据产品采购</div></div>
+   <div class="ti"><div class="tt">建议 3</div><div class="tc">文旅旺季前提前布局景区数据合规采购通道宣讲</div></div>
+  </div>`,1,
+  `${btn('关 闭','')}${btn('导出 PDF','primary','onclick="toast(\'报告导出中…\')"')}`)}
+/* ================= 2.11 客户需求画像 ================= */
+const CUSTS=[
+ ['EP-0021','山西焦煤集团','省属国企 · 工业','数据提供方','6','3 单','数据治理、中台建设','#fa8c16',['高价值','danger']],
+ ['EP-0035','晋商银行','城商行 · 金融','需求方','4','2 单','风控数据、供应链金融','#2f54eb',['高价值','danger']],
+ ['EP-0042','华远陆港集团','省属国企 · 物流','数据提供方','3','1 单','能耗监测、供应链可视化','#eb2f96',['成长','primary']],
+ ['EP-0056','某5A景区管委会','事业单位 · 文旅','需求方','2','0 单','游客分析、精准营销','#13c2c2',['潜力','warning']],
+];
+const CUST_DTL={
+ 'EP-0021':{type:'数据提供方 / 需求方（双向）',ind:'工业能源',join:'2026-06-12',dept:'数据服务部 · 王芳',
+  pref:[['工业能源 · 数据治理','9 次',9],['平台建设服务','4 次',9,'#67C23A'],['金融场景合作','2 次',9,'#E6A23C']],
+  tl:[['2026-10-20','提出「煤炭产量运销数据平台建设需求」','已转化商机',''],['2026-09-02','采购「电力负荷预测数据集」年订阅','',''],['2026-06','入驻并上架「煤炭产业链景气指数产品」','','gray']],
+  rec:'「数据治理 + 能碳管理方案」组合，联合山西某数据治理公司输出'},
+ 'EP-0035':{type:'需求方',ind:'金融',join:'2026-03-08',dept:'金融业务部 · 李强',
+  pref:[['金融 · 风控数据','7 次',7],['供应链金融数据','3 次',7,'#67C23A']],
+  tl:[['2026-10-15','风控数据产品采购线索（已转化商机 OP2026012，已赢单）','已转化商机',''],['2026-08','采购企业信用评分API 年订阅（累计 2 单）','',''],['2026-03','入驻生态主体档案','','gray']],
+  rec:'「企业信用评分API + 供应链金融数据」组合，扩大风控数据年订阅'},
+ 'EP-0042':{type:'数据提供方 / 需求方（双向）',ind:'物流运输',join:'2026-05-20',dept:'数据服务部 · 王芳',
+  pref:[['物流 · 能耗监测','5 次',5],['供应链可视化','3 次',5,'#67C23A']],
+  tl:[['2026-10-18','提出「物流园区能耗监测需求」','',''],['2026-07','上架车辆轨迹脱敏数据产品','',''],['2026-05','入驻并完成数据资源登记','','gray']],
+  rec:'「能耗监测 + 轨迹数据合作」组合，推动第二单采购落地'},
+ 'EP-0056':{type:'需求方',ind:'文旅',join:'2026-07-15',dept:'数据服务部 · 王芳',
+  pref:[['文旅 · 游客分析','4 次',4],['精准营销','2 次',4,'#67C23A']],
+  tl:[['2026-09-28','景区智慧运营年度续约赢单（12 万/年，OP2026009）','已赢单',''],['2026-07','入驻并提出游客分析需求','','gray']],
+  rec:'「景区客流预测 + 精准营销工具包」轻量方案，培育首单数据采购'},
+};
+PAGES['reslib/customer']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">客户需求画像</div><div class="pd">与「生态管理」打通：将需求与具体客户（生态主体档案）关联，构建立体的客户需求画像，实现需求精细化管理和个性化服务。</div></div>
+ </div>
+ <div class="card">
+  <div class="toolbar"><input class="input" placeholder="搜索客户名称" style="min-width:220px">${btn('搜 索','primary','onclick="toast(\'已按客户名称筛选（示例数据）\')"')}<span class="sp"></span><span class="small muted">数据来源：需求库 × 生态主体档案 × 交易订单</span></div>
+  ${tbl([
+   {t:'客户（生态主体）',f:r=>`<span class="flex"><span class="avat" style="background:${r[7]};width:28px;height:28px;font-size:12px">${r[1][0]}</span><span><b>${r[1]}</b><br><span class="small muted">${r[2]}</span></span></span>`},
+   {t:'类型',f:r=>tag(r[3],r[3]==='数据提供方'?'success':r[3]==='需求方'?'primary':'warning')},
+   {t:'累计需求',k:4},{t:'累计成交',k:5},{t:'主要需求领域',k:6},
+   {t:'客户价值',f:r=>tag(...r[8])},
+   {t:'操作',f:r=>`<span class="op" onclick="custModal('${r[0]}')">画像详情</span>`}
+  ],CUSTS)}
+  ${pageBar(4)}
+ </div>
+`};
+function custModal(id){
+ const c=CUSTS.find(x=>x[0]===id)||CUSTS[0];
+ const d=CUST_DTL[c[0]]||CUST_DTL['EP-0021'];
+ modal('客户需求画像 · '+c[1],`
+  <div class="grid2">
+   <div>
+    <b class="small">基本档案</b>
+    <div class="mt">${desc([['主体名称',c[1]],['主体类型',d.type],['行业',d.ind],['入驻时间',d.join],['客户价值',tag(...c[8])],['对接部门',d.dept]])}</div>
+    <b class="small" style="display:block;margin-top:16px">需求轨迹</b>
+    <div class="tl mt">
+     ${d.tl.map(t=>`<div class="ti ${t[3]||''}"><div class="tt">${t[0]}</div><div class="tc">${t[1]}${t[2]?`<span class="tag ${t[2]==='已赢单'?'s':'w'}" style="margin-left:6px">${t[2]}</span>`:''}</div></div>`).join('')}
+    </div>
+   </div>
+   <div>
+    <b class="small">需求偏好</b>
+    <div class="mt">
+     ${d.pref.map(p=>hbar(p[0],p[1],p[2],p[3])).join('')}
+    </div>
+    <b class="small mt" style="display:block;margin-top:16px">推荐动作</b>
+    <div class="minicard mt"><b>推荐组合方案</b><div class="m">${d.rec}</div>${btn('生成推荐','primary sm mt','onclick="custRec(\''+c[0]+'\')"')}</div>
+   </div>
+  </div>`,1,`${btn('关 闭','')}`)}
+function custRec(id){
+ const c=CUSTS.find(x=>x[0]===id)||CUSTS[0];
+ const d=CUST_DTL[c[0]]||CUST_DTL['EP-0021'];
+ modal('生成推荐方案 · '+c[1],`
+  ${desc([['目标客户',c[1]+'（'+c[8][0]+'）'],['偏好领域',d.pref[0][0]+' / '+d.pref[1][0]],['方案构成','数据资源 + 解决方案 + 生态伙伴联合实施']])}
+  <b class="small" style="display:block;margin:14px 0 4px">推荐方案预览</b>
+  ${tbl([{t:'构成',f:r=>tag(r[0],'info')},{t:'内容',f:r=>`<b>${r[1]}</b>`},{t:'来源',k:2}],
+   [['数据资源','煤炭产量运销存数据资源（省能源局）','资源目录'],
+    ['解决方案','园区能碳管理数据解决方案','场景解决方案'],
+    ['服务商','山西某数据治理公司（联合实施）','生态能力目录']])}
+  <div class="fm mt">${fi('推荐话术',ta('王总您好，针对贵集团数据平台建设需求，我们整合了……'),1,1)}</div>
+  <div class="tip mt">推荐方案将沉淀至客户画像「推荐动作」记录，并可直接进入「需求匹配」生成完整推荐清单。</div>`,1,
+  `${btn('继续编辑','')}${btn('生成并发送','primary','onclick="closeModal();toast(\'推荐方案已生成并推送至客户对接人\')"')}`)}
+/* ================= 2.12 能力资源库 ================= */
+const CAP_INNER=[
+ ['数据产权登记服务','数据产权登记','数据资源/产品登记申报辅导与流程代办','登记受理部 · 刘敏'],
+ ['数据资产评估服务','数据资产评估','数据资产价值评估（成本法/收益法）咨询','评估咨询部 · 陈刚'],
+ ['供需撮合服务','撮合能力','数据供需匹配、交易撮合与商务谈判支持','交易运营部 · 李强'],
+ ['行业解决方案编制','方案能力','面向客户的数据要素解决方案设计与编写','方案部 · 赵敏'],
+ ['数据接入与治理实施','技术能力','数据源接入、清洗治理、质量评估实施','技术部 · 王浩'],
+ ['数据要素政策咨询','咨询能力','数据要素市场化政策解读与合规咨询','政策研究部 · 孙悦'],
+ ['数据经理人培训','培训能力','数据要素相关培训课程与实训','培训部 · 周琳'],
+];
+const CAP_ECO=[
+ ['数据清洗与质量治理','山西某数据治理公司','能源行业数据治理 20+ 项目','某集团数据中台项目','项目分成'],
+ ['算法建模服务','某人工智能科技公司','时序预测与信用建模','电力负荷预测模型交付','项目制'],
+ ['数据合规评估','山西某律师事务所','数据要素合规评估 30+ 例','医疗数据合作合规评估','按次计费'],
+ ['系统集成实施','某信息技术公司','政企系统集成一级资质','多个厅局数据平台建设','项目制'],
+];
+PAGES['reslib/capability']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">能力资源库</div><div class="pd">梳理交易所内部能力与生态伙伴服务能力，目录化管理，供业务人员按项目需要快速检索与参考。</div></div>
+ <div>${btn('+ 登记能力','primary','onclick="capNew()"')}</div></div>
+ <div class="card">
+  <div class="tabs" id="captabs"><div class="tab on" onclick="capRender(0)">内部能力库</div><div class="tab" onclick="capRender(1)">生态伙伴能力库</div></div>
+  <div class="filters"><input class="input" placeholder="搜索能力名称/关键词" style="min-width:220px">${btn('搜 索','primary','onclick="toast(\'已按关键词筛选（示例数据）\')"')}<label>能力类型</label>${sel(['全部','数据产权登记','数据资产评估','撮合能力','方案能力','技术能力','咨询能力','培训能力'])}</div>
+  <div id="capbody">${capInner()}</div>
+ </div>
+`};
+function capInner(){
+ return `<b class="small">内部能力（交易所自身）</b>
+  ${tbl([
+   {t:'能力名称',f:r=>`<b class="op" onclick="capDetail('${r[0]}')">${r[0]}</b>`},{t:'能力类型',f:r=>tag(r[1],'primary')},{t:'服务内容',k:2},{t:'提供人',k:3},{t:'操作',f:r=>`<span class="op" onclick="capDetail('${r[0]}')">详情</span>`}
+  ],CAP_INNER)}`}
+function capEco(){
+ return `<b class="small">生态伙伴能力（摘自生态能力目录）</b>
+  ${tbl([
+   {t:'能力名称',f:r=>`<b>${r[0]}</b>`},{t:'提供方',k:1},{t:'核心优势',k:2},{t:'成功案例',k:3},{t:'合作方式',k:4},{t:'操作',f:r=>`<span class="op" onclick="capEcoDetail('${r[0]}')">能力档案</span><span class="op" onclick="matchConsult()">发起咨询</span>`}
+  ],CAP_ECO)}`}
+function capEcoDetail(key){
+ const r=CAP_ECO.find(x=>x[0]===key||x[1]===key)||CAP_ECO[0];
+ modal('能力档案 · '+r[0],`
+  ${desc([['能力名称',r[0]],['提供方',r[1]],['核心优势',r[2]],['成功案例',r[3]],
+   ['合作方式',r[4]],['服务次数','6 次'],['平均评分',star(5)+' 4.8']])}
+  <div class="sigbox mt">资质附件：能力介绍材料 · 案例说明（生态伙伴维护上传）</div>`,0,
+  `${btn('关 闭','')}${btn('发起咨询','primary','onclick="closeModal();matchConsult()"')}`)}
+function capRender(eco){
+ document.querySelectorAll('#captabs .tab').forEach((t,i)=>t.classList.toggle('on',i===(eco?1:0)));
+ $('#capbody').innerHTML=eco?capEco():capInner()}
+function capNew(){
+ modal('登记能力',`
+  <div class="fm">
+   ${fi('能力归属',sel(['内部能力（交易所自身）','生态伙伴能力']),1)}
+   ${fi('能力名称',ipt('如：数据资产抵押融资咨询'),1)}
+   ${fi('能力类型',sel(['数据产权登记','数据资产评估','撮合能力','方案能力','技术能力','咨询能力','培训能力']),1)}
+   ${fi('服务内容',ta('该能力可提供的具体服务与交付物…'),1,1)}
+   ${fi('提供人 / 提供方',ipt('内部：部门+姓名；生态：生态主体名称'),1)}
+   ${fi('核心优势',ipt('资质、经验、案例亮点'),1)}
+   ${fi('合作方式',sel(['内部免费支援','项目制','按次计费','项目分成']),1)}
+  </div>
+  <div class="tip mt">生态伙伴能力需挂接生态主体档案（eco_partner），与「生态能力目录」同源展示，避免两套数据。</div>`,0,
+  `${btn('取 消','')}${btn('保存登记','primary','onclick="closeModal();toast(\'能力已登记入库\')"')}`)}
+function capDetail(name){
+ const c=CAP_INNER.find(x=>x[0]===name)||CAP_INNER[0];
+ modal('能力详情 · '+c[0],`
+  ${desc([['能力名称',c[0]],['能力类型',tag(c[1],'primary')],['提供人',c[3]],['合作方式','内部免费支援'],['服务内容',c[2]]])}`,0,
+  `${btn('关 闭','')}`)}
+/* ================= 2.13 知识体系支撑 ================= */
+const KB_TREE=[['行业知识库','',36],['行业案例库','',21],['公司百科','',18],['业务指导','',26],['资源支撑','',12],['行业动态','',31],['专题培训','',8],['政策法规库','',44],['营销素材与工具库','',17]];
+const KB_LIST={
+ '行业知识库':[['数据要素市场化的十个基本概念','行业知识','赵敏','2026-10-18','数据要素,基础概念'],['数据资产入表操作指引要点','行业知识','孙悦','2026-10-15','数据资产入表,财务'],['可信数据空间技术白皮书导读','行业知识','王浩','2026-10-09','可信数据空间'],['公共数据授权运营模式解析','行业知识','孙悦','2026-09-28','公共数据']],
+ '行业案例库':[['某城商行小微信贷风控案例复盘','案例','李强','2026-10-12','金融,风控'],['景区客流预测项目交付案例','案例','王芳','2026-09-30','文旅'],['医保基金智能监管试点案例','案例','赵敏','2026-09-22','医疗健康']],
+ '公司百科':[['交易所组织架构与部门职责','公司','行政部','2026-08-20',''],['党建引领：数据要素党课材料','党建','党委办','2026-10-01','党建']],
+ '业务指导':[['数据产权登记业务操作手册（V2）','制度流程','刘敏','2026-10-10','登记'],['数据交易撮合业务流程规范','制度流程','李强','2026-09-25','交易'],['数据产品合同模板（标准版）','合同模板','法务部','2026-09-18','合同'],['客户接待与商务话术手册','服务手册','市场部','2026-09-05','']],
+ '资源支撑':[['平台数据产品目录（对外版）','资源','方案部','2026-10-20',''],['数商能力一览表','资源','生态运营部','2026-10-16',''],['典型场景案例集（对外宣讲版）','资源','方案部','2026-10-08','']],
+ '行业动态':[['国家数据局发布新型数据基础设施三年计划','国家政策','孙悦','2026-10-21',''],['山西省数据要素市场化配置改革方案出台','省内政策','孙悦','2026-10-15',''],['《数据流通交易合同（示范文本）》发布','行业标准','法务部','2026-10-09','']],
+ '专题培训':[['第8期数据经纪人内部培训（10月28日）','培训公告','培训部','2026-10-20',''],['数据要素主题沙龙报名通知','培训公告','市场部','2026-10-14','']],
+ '政策法规库':[['《数据安全法》（全文+解读）','法律法规','孙悦','2026-08-01',''],['山西省数据条例（全文+解读）','地方性法规','孙悦','2026-09-15',''],['数据二十条重点条款提示','政策文件','孙悦','2026-09-02',''],['数据资产评估指导意见','标准规范','陈刚','2026-08-28','']],
+ '营销素材与工具库':[['平台介绍PPT（2026版）','营销素材','市场部','2026-10-11',''],['数据要素宣传海报（3款）','营销素材','市场部','2026-09-26',''],['技术白皮书（对外版）','技术白皮书','技术部','2026-09-20','']],
+};
+let KB_CUR='行业知识库';
+function kbTable(cur){
+ KB_CUR=cur||KB_CUR;
+ const list=KB_LIST[KB_CUR]||Object.values(KB_LIST).flat();
+ if(!list.length)return `<div class="empty">该分类下暂无知识<br><span class="small" style="color:var(--txt3)">点击右上「+ 发布知识」并选择本分类即可收录</span></div>`;
+ return tbl([
+  {t:'标题',f:r=>`<b>${r[0]}</b>`},{t:'分类',f:r=>tag(r[1],'info')},{t:'作者/部门',k:2},{t:'发布时间',k:3},{t:'标签',f:r=>r[4]?r[4].split(',').map(t=>`<span class="tag i" style="margin-right:4px">${t}</span>`).join(''):'—'},
+  {t:'操作',f:r=>r[1]==='法律法规'||r[1]==='地方性法规'?`<span class="op" onclick="go('reslib/policyDetail')">阅读</span><span class="op" onclick="kbJiedu()">解读</span>`:`<span class="op" onclick="kbRead('${r[0]}')">阅读</span><span class="op" onclick="toast('附件开始下载…')">下载</span>`}
+ ],list)+pageBar(list.length)}
+function kbRead(title){
+ const list=KB_LIST[KB_CUR]||Object.values(KB_LIST).flat();
+ const k=(list.find(x=>x[0]===title))||list[0];
+ modal('知识阅读 · '+k[0],`
+  ${desc([['标题',k[0]],['分类',tag(k[1],'info')],['作者/部门',k[2]],['发布时间',k[3]]])}
+  <div class="upl mt" style="min-height:150px;text-align:left">正文富文本区域（一期 vue-quill 渲染，此处为示意）</div>
+  <div class="tip mt">全文检索命中关键词将高亮显示；附件支持在线预览与下载。</div>`,1,
+  `${btn('关 闭','')}${btn('下载附件','primary','onclick="toast(\'附件开始下载…\')"')}`)}
+window.renderKB=cur=>{document.querySelector('#kblist').innerHTML=kbTable(cur);
+ document.querySelectorAll('.ktree .kn[data-cat]').forEach(k=>k.classList.toggle('on',k.dataset.cat===cur))};
+function kbCatNew(){
+ modal('新增知识分类',`
+  <div class="fm">
+   ${fi('分类名称','<input class="input" id="kbCatName" style="width:100%" placeholder="如：客户成功案例库、竞品情报库">',1)}
+   ${fi('分类说明',ta('该分类的定位与收录范围…'),1,1)}
+  </div>
+  <div class="tip mt">分类树（kb_category）预置九类，支持按运营需要自定义新增；新增分类即刻生效，发布知识与分类浏览均可选择。</div>`,0,
+  `${btn('取 消','')}${btn('确认新增','primary','onclick="kbCatAdd()"')}`)}
+function kbCatAdd(){
+ const el=document.getElementById('kbCatName');
+ const n=(el&&el.value||'').trim();
+ if(!n){toast('请填写分类名称');return}
+ if(KB_TREE.some(k=>k[0]===n)){toast('分类「'+n+'」已存在');return}
+ KB_TREE.push([n,'',0]);
+ KB_LIST[n]=[];
+ KB_CUR=n;
+ closeModal();
+ route();
+ toast('分类「'+n+'」已新增并选中，发布知识时可直接选择')}
+function kbNew(){
+ modal('发布知识',`
+  <div class="fm">
+   ${fi('知识分类',sel(KB_TREE.map(k=>k[0]),KB_CUR),1)}
+   ${fi('标题',ipt(''),1)}
+   ${fi('标签',ipt('逗号分隔，用于检索'))}
+   ${fi('发布部门',sel(['数据服务部','金融业务部','生态运营部','方案部','政策研究部','市场部','培训部']))}
+   ${fi('正文（富文本）','<div class="upl" style="min-height:120px;text-align:left">富文本编辑器（一期 vue-quill，图片上传走 OSS）</div>',1,1)}
+   ${fi('附件','<div class="upl">点击上传（PDF / Word / PPT / 图片）</div>',0,1)}
+  </div>
+  <div class="tip warn mt">选择「政策法规库」分类时需额外填写：解读摘要、重点条款提示、对交易所业务的影响分析、实操指南（政策扩展字段，随分类联动显示）。</div>`,0,
+  `${btn('存草稿','')}${btn('发 布','primary','onclick="closeModal();toast(\'知识已发布\')"')}`)}
+PAGES['reslib/knowledge']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">知识体系支撑</div><div class="pd">九类预置分类统一管理：行业知识库、行业案例库、公司百科、业务指导、资源支撑、行业动态、专题培训、政策法规库、营销素材与工具库；支持自定义新增分类。支持全文检索与分类浏览。</div></div>
+ <div>${btn('+ 发布知识','primary','onclick="kbNew()"')}</div></div>
+ <div class="card">
+  <div class="toolbar"><input class="input" placeholder="全文检索：标题 / 正文 / 标签" style="min-width:320px">${btn('搜 索','primary')}<span class="sp"></span>${tag('全文检索基于数据库 LIKE 实现（一期）','info')}</div>
+  <div class="grid2" style="grid-template-columns:250px 1fr;gap:14px">
+   <div class="ktree">
+    ${KB_TREE.filter(k=>k[0]!=='全部知识').map(k=>`<div class="kn ${k[0]===KB_CUR?'on':''}" data-cat="${k[0]}" onclick="renderKB('${k[0]}')">${k[0]}<span class="cnt">${k[2]} 篇</span></div>`).join('')}
+    <div class="kn" style="margin-top:10px;border:1px dashed var(--bd);justify-content:center;color:var(--p)" onclick="kbCatNew()">+ 新增分类</div>
+   </div>
+   <div id="kblist">${kbTable(KB_CUR)}</div>
+  </div>
+ </div>
+`};
+function kbJiedu(){
+ modal('解读 · 山西省数据条例',`
+  ${desc([['解读摘要','全国首批数据领域地方性法规之一，确立省数据局对数据要素市场的统筹地位，明确登记、入表、交易场所行为规范'],
+   ['重点条款','第二十三条（登记与资产入表）· 第二十五条（来源审核留痕）'],
+   ['影响分析','① 登记受理量预期上升；② 交易合规审查需按条例完善留痕；③ 资产评估业务窗口打开']])}
+  <div class="tl mt">
+   <div class="ti"><div class="tt">对交易所业务</div><div class="tc">登记业务法律依据进一步明确，<b>建议全员学习</b></div></div>
+   <div class="ti"><div class="tt">实操指南</div><div class="tc">登记受理部已更新申报材料清单与话术（见业务指导库）</div></div>
+  </div>
+  <div class="tip mt">完整解读与实操指南请阅读原文页面；解读内容随政策更新同步维护。</div>`,0,
+  `${btn('关 闭','')}${btn('前往阅读全文','primary','onclick="closeModal();go(\'reslib/policyDetail\')"')}`)}
+/* ================= 2.14 政策法规详情 ================= */
+PAGES['reslib/policyDetail']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">山西省数据条例（全文+解读）</div><div class="pd">${tag('政策法规库','info')} ${tag('地方性法规','primary')} 发布：2026-09-15 ｜ 更新：2026-10-10</div></div>
+ <div>${btn('< 返回知识库','','onclick="go(\'reslib/knowledge\')"')}${btn('下载全文','primary','onclick="toast(\'全文 PDF 开始下载…\')"')}</div></div>
+ <div class="grid2" style="grid-template-columns:1fr 320px">
+ <div class="card"><div class="chd"><b>政策原文（节选）</b></div>
+  <div style="font-size:13.5px;line-height:2;color:var(--txt2)">
+  <p><b>第十七条</b>　省人民政府数据管理部门应当统筹推进数据要素市场化配置改革，培育数据交易市场，规范数据流通交易行为……</p>
+  <p><b>第二十三条</b>　鼓励企业和社会组织按照国家有关规定登记数据资源、数据知识产权，推动数据资产入表……</p>
+  <p class="muted">……共六章五十八条，点击"下载全文"查看完整文本。</p></div>
+ </div>
+ <div>
+  <div class="card"><div class="chd"><b>解读摘要</b></div>
+   <p class="small" style="line-height:1.9;color:var(--txt2)">全国首批数据领域地方性法规之一，确立省数据局对数据要素市场的统筹地位，明确数据资源登记、资产入表、交易场所行为规范，对交易所业务是直接利好。</p>
+  </div>
+  <div class="card"><div class="chd"><b>重点条款提示</b></div>
+   <div class="tl">
+    <div class="ti"><div class="tt">第二十三条 · 与我方强相关</div><div class="tc">数据资源登记业务的法律依据，<b>建议全员学习</b></div></div>
+    <div class="ti"><div class="tt">第二十五条</div><div class="tc">交易场所须建立数据来源审核与记录制度</div></div>
+   </div>
+  </div>
+  <div class="card"><div class="chd"><b>对交易所业务的影响分析</b></div>
+   <p class="small" style="line-height:1.9;color:var(--txt2)">① 登记受理量预期上升；② 交易合规审查需按条例第二十五条完善留痕；③ 资产评估业务窗口打开。</p>
+   ${btn('查看实操指南','t','onclick="toast(\'实操指南：登记受理部申报材料清单与话术（见业务指导库）\')"')}
+  </div>
+ </div>
+ </div>`};
+/* ================= 4.1 线索管理 ================= */
+const CLUES=[
+ ['CL20261022001','山西焦煤数据中台建设意向','工业能源','数据中台建设','王芳','数据服务部','待跟进','高','2026-10-20','2026-10-21 16:30 王芳电话沟通'],
+ ['CL20261021002','某城商行风控数据产品咨询','金融','数据采购','李强','金融业务部','已转化',null,'2026-10-15','已转商机 OP2026012'],
+ ['CL20261021003','某保险公司气象指数数据需求','气象','数据采购','赵敏','数据服务部','跟进中','中','2026-10-18','2026-10-21 已发送产品介绍'],
+ ['CL20261020004','某环保公司空气质量数据API咨询','气象','数据采购','—','—','待分配','低','2026-10-19','官网表单线索'],
+ ['CL20261019005','某区县政务数据开放平台建设','政务','平台建设','孙悦','生态运营部','跟进中','中','2026-10-10','等待客户内部审批'],
+ ['CL20261018006','某物流企业轨迹数据合作','物流运输','数据合作','—','—','待分配','低','2026-10-08','展会收集'],
+];
+const CLUE_CUST={'CL20261022001':'山西焦煤集团（关联生态档案 EP-0021）','CL20261021002':'某城商行（关联生态档案）','CL20261021003':'某保险公司','CL20261020004':'某环保公司','CL20261019005':'某区县大数据中心','CL20261018006':'某物流企业'};
+PAGES['crm/clue']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">线索管理</div><div class="pd">潜在商机线索统一归集登记；严格对线索按全局/业务部门权限隔离；标准化打标（行业、需求类型）后分配线索负责人，有价值线索转化为商机。</div></div>
+ <div>${btn('+ 登记线索','primary','onclick="clueNew()"')}</div></div>
+ <div class="card">
+  <div class="toolbar">
+   <span class="tag p">数据范围：全局（管理员视图）</span>
+   <span class="tag i">部门账号仅见本部门线索</span>
+   <span class="sp"></span>
+   ${btn('批量分配','')}${btn('导出','')}
+  </div>
+  <div class="filters"><input class="input" placeholder="搜索线索名称/客户" style="min-width:220px">${btn('搜 索','primary')}
+   <label style="margin-left:10px">行业</label>${sel(['全部','金融','文旅','医疗健康','工业能源','气象','物流运输','政务'])}
+   <label>需求类型</label>${sel(['全部','数据采购','数据服务','平台建设','数据合作','数据中台建设'])}
+   <label>状态</label>${sel(['全部','待分配','待跟进','跟进中','已转化','已关闭'])}</div>
+  ${tbl([
+   {t:'线索编号',k:0},{t:'线索名称',f:r=>`<b>${r[1]}</b>`},
+   {t:'行业',f:r=>tag(r[2],'info')},{t:'需求类型',k:3},
+   {t:'负责人',k:4},{t:'所属部门',k:5},
+   {t:'状态',f:r=>tag(r[6],r[6]==='已转化'?'success':r[6]==='跟进中'?'primary':r[6]==='待分配'?'info':'warning')},
+   {t:'可靠度',f:r=>r[7]?tag(r[7],r[7]==='高'?'danger':r[7]==='中'?'warning':'info'):'—'},
+   {t:'创建时间',k:8},{t:'最近动态',k:9,cls:'small muted'},
+   {t:'操作',f:r=>r[6]==='待分配'?`<span class="op" onclick="clueAssign('${r[0]}')">分配</span><span class="op" onclick="clueModal('${r[0]}')">详情</span>`:r[6]==='待跟进'||r[6]==='跟进中'?`<span class="op" onclick="clueModal('${r[0]}')">跟进</span><span class="op" onclick="clueModal('${r[0]}')">详情</span><span class="op" onclick="clueConvert('${r[0]}')">转商机</span>`:r[6]==='已转化'?`<span class="op" onclick="clueModal('${r[0]}')">详情</span><span class="op" onclick="oppModal('OP2026012')">关联商机</span>`:`<span class="op" onclick="clueModal('${r[0]}')">详情</span>`}
+  ],CLUES)}
+  ${pageBar(32)}
+ </div>
+`};
+const curMap={'待分配':1,'待跟进':2,'跟进中':3,'已转化':4,'已关闭':2};
+function clueModal(id){
+ const c=CLUES.find(x=>x[0]===id)||CLUES[0];
+ const isMain=c[0]==='CL20261022001';
+ modal('线索详情 · '+c[1],`
+  ${steps(['线索登记','标准化打标','分配负责人','跟进培育','转化为商机'],curMap[c[6]]??3)}
+  ${desc([['线索编号',c[0]],['线索名称',c[1]],
+   ['客户',CLUE_CUST[c[0]]||'—'],['行业',tag(c[2],'info')],
+   ['需求类型',c[3]],['可靠度',c[7]?tag(c[7],c[7]==='高'?'danger':c[7]==='中'?'warning':'info')+(c[7]==='高'?'（预算明确 · 决策链清晰）':''):'待初评'],
+   ['来源渠道',isMain?'客户主动咨询 + 需求库转化':(c[9]||'—')],['负责人',c[4]==='—'?'待分配':c[4]+'（'+c[5]+'）'],
+   ['创建时间',c[8]]])}
+  <div class="mt"><b class="small">跟进记录（可追溯）</b>
+   <div class="tl mt">
+    <div class="ti"><div class="tt">10-22 09:14 · 王芳</div><div class="tc">电话沟通：客户确认预算约 300 万，希望 11 月启动；<b>下次联系 10-25</b>，需带治理方案</div></div>
+    <div class="ti"><div class="tt">10-20 16:30 · 系统</div><div class="tc">由需求库 DM202610001 转化生成线索</div></div>
+   </div>
+  </div>
+  <div class="mt"><b class="small">快捷操作</b>
+   <div class="flex mt">${btn('+ 添加跟进记录','primary','onclick="toast(\'跟进记录已保存（演示）\')"')}${btn('+ 上传沟通材料','','onclick="toast(\'演示原型：已模拟选择文件并上传\')"')}${btn('转化为商机 →','primary','onclick="closeModal();go(\'crm/opportunity\')"')}</div>
+  </div>`,1,`${btn('关 闭','')}`)}
+function clueAssign(id){
+ const c=CLUES.find(x=>x[0]===id)||CLUES.find(x=>x[6]==='待分配')||CLUES[0];
+ modal('分配线索 · '+c[0],`
+  ${desc([['线索名称',c[1]],['行业',c[2]],['需求类型',c[3]],['来源渠道',c[9]]])}
+  <div class="fm mt">
+   ${fi('分配负责人',sel(['王芳（数据服务部）','李强（金融业务部）','赵敏（数据服务部）','孙悦（生态运营部）']),1)}
+   ${fi('分配备注',ipt('优先安排行业对口的负责人'))}
+  </div>`,0,`${btn('取 消','')}${btn('确认分配','primary','onclick="closeModal();toast(\'分配成功，已站内通知负责人\')"')}`)}
+function clueConvert(id){
+ const c=CLUES.find(x=>x[0]===id)||CLUES[0];
+ modal('转化为商机 · '+c[0],`
+  ${desc([['线索名称',c[1]],['客户',CLUE_CUST[c[0]]||'—'],['转入模块','商机管理'],['预填信息','来源线索='+c[0]+'，行业/需求类型/负责人自动带入']])}
+  <div class="tip mt">转化后生成商机并回写线索状态为「已转化」，线索与商机双向关联，全程站内闭环。</div>`,0,
+  `${btn('取 消','')}${btn('确认转化','primary','onclick="closeModal();toast(\'已生成商机，正在跳转商机管理…\');go(\'crm/opportunity\')"')}`)}
+function clueNew(){
+ modal('登记线索',`
+  <div class="fm">
+   ${fi('线索名称',ipt('如：山西焦煤数据中台建设意向'),1)}
+   ${fi('客户',sel(['（关联生态主体档案）山西焦煤集团','晋商银行','华远陆港集团','+ 新建潜在客户']),1)}
+   ${fi('行业',sel(['金融','文旅','医疗健康','工业能源','地理时空','气象','物流运输','政务','其他']),1)}
+   ${fi('需求类型',sel(['数据采购','数据服务','平台建设','数据合作','数据中台建设']),1)}
+   ${fi('来源渠道',sel(['客户主动咨询','需求库转化','官网表单','展会活动','伙伴推荐']))}
+   ${fi('可靠度初评',sel(['高（预算明确）','中','低（待确认）']))}
+   ${fi('线索说明',ta('背景、决策链、时间要求…'),1,1)}
+  </div>
+  <div class="tip mt">登记后进入「待分配」；由线索管理员分配负责人后开始跟进。普通业务员仅可见本部门线索。</div>`,0,
+  `${btn('存草稿','')}${btn('保存并归集','primary','onclick="closeModal();toast(\'线索已登记归集\')"')}`)}
+function oppNew(){
+ modal('新建商机',`
+  <div class="fm">
+   ${fi('商机名称',ipt('如：供应链金融数据服务项目'),1)}
+   ${fi('来源线索',sel(['（直接新建）','CL20261022001 山西焦煤数据中台','CL20261021003 气象指数数据需求']),1)}
+   ${fi('客户',sel(['（关联生态主体档案）山西焦煤集团','晋商银行','+ 新建潜在客户']),1)}
+   ${fi('行业',sel(['金融','文旅','医疗健康','工业能源','气象','物流运输','其他']),1)}
+   ${fi('项目类型',sel(['撮合项目','平台项目','线下服务','引入项目']),1)}
+   ${fi('负责人',sel(['王芳（数据服务部）','李强（金融业务部）','赵敏（数据服务部）','孙悦（生态运营部）']),1)}
+   ${fi('预计金额（万元）',ipt('300'))}
+   ${fi('赢单概率',sel(['10%','20%','40%','60%','70%','90%']))}
+   ${fi('商机说明',ta('需求背景、竞争情况、关键动作…'),1,1)}
+  </div>
+  <div class="tip mt">评级由系统按规则自动计算（金额档位 × 行业权重 × 阶段系数），可人工修正；商机下的沟通记录与方案对授权协同人可见。</div>`,0,
+  `${btn('取 消','')}${btn('创建商机','primary','onclick="closeModal();toast(\'商机已创建，进入初步接触阶段\')"')}`)}
+function projectNew(op){
+ const won=OPPS.filter(x=>x[5]==='已赢单');
+ const cur=op&&OPPS.find(x=>x[0]===op&&x[5]==='已赢单');
+ modal('关联订单'+(cur?' · '+cur[1]:''),`
+  <b class="small">选择已生成的交易订单（门户下单 / 线下补录）</b>
+  ${tbl([{t:'选择',f:r=>`<input type="radio" name="ordSel" ${r[0]==='ORD20261105'?'checked':''} onchange="toast('已选中订单 '+this.closest('tr').children[1].textContent)">`},
+   {t:'订单编号',f:r=>`<b>${r[0]}</b>`},{t:'订单内容',k:1},{t:'客户',k:2},{t:'供方',k:3},
+   {t:'订单金额',k:4,cls:'right'},{t:'下单渠道',f:r=>tag(r[5],r[5]==='门户下单'?'primary':'info')},{t:'下单时间',k:6}],
+   [['ORD20261105','企业信用评分API 年订阅 × 1 + 联调支持','某城商行','山西金信征信','60 万元/年','门户下单','2026-11-05'],
+    ['ORD20261101','数据资产盘点服务（分期交付）','汾酒集团','山西某数据治理公司','120 万元','线下补录','2026-11-01'],
+    ['ORD20261030','游客画像数据产品 年订阅','某5A景区管委会','山西文旅大数据','36 万元/年','门户下单','2026-10-30']])}
+  <div class="fm mt">
+   ${fi('关联商机',sel(won.map(o=>o[0]+' '+o[1]+'（已赢单）'),cur?cur[0]+' '+cur[1]+'（已赢单）':''),1)}
+   ${fi('项目名称',ipt('默认带出订单 / 商机名称，可修改'),1)}
+   ${fi('项目负责人',sel(['李强','王芳','赵敏','孙悦'],cur?cur[4]:''),1)}
+  </div>
+  <div class="tip mt">订单数据来自一期交易域：客户在<b>门户下单</b>或订单<b>线下补录</b>后，商机侧只需关联订单即可生成项目，无需重复填写订单信息；关联关系双向可溯（项目详情 ↔ 商机详情）。</div>`,1,
+  `${btn('取 消','')}${btn('确认关联订单','primary','onclick="closeModal();toast(\'订单已关联，项目已生成并进入交易进展跟进\')"')}`)}
+const CLOSE_DTL={
+ 'PRJ2026005':{name:'小微信贷风控方案落地（PRJ2026005）',date:'2026-08-31',owner:'王芳',
+  brief:'完成 3 款信贷产品风控方案落地，客户自动审批率提升 52 个百分点',
+  cost:'38 万元',cycle:'2026-05-20 ~ 2026-08-31（3 个月）',comm:'4.2 万元',star:5,rate:'4.9',
+  tl:[['系统动作','解决方案 → <b>场景解决方案库</b>（SOL2026001 已发布）',''],['系统动作','产品引用 → <b>运营资源库</b>（关联企业信用评分API × 2）',''],['人工补充','案例复盘文档 → 行业案例库（已发布）','gray']]},
+ 'PRJ2026008':{name:'医保基金智能监管一期（PRJ2026008）',date:'2026-09-30',owner:'赵敏',
+  brief:'完成医保基金智能监管平台一期建设，试点统筹区违规线索识别效率提升 40%',
+  cost:'96 万元',cycle:'2026-07-01 ~ 2026-09-30（3 个月）',comm:'9.6 万元',star:5,rate:'4.7',
+  tl:[['系统动作','解决方案 → <b>场景解决方案库</b>（SOL2026002 已发布）',''],['系统动作','产品引用 → <b>运营资源库</b>（关联医保结算数据产品 × 1）',''],['人工补充','实施复盘文档 → 行业案例库（已发布）','gray']]}};
+/* ================= 4.2 商机管理 ================= */
+const OPPS=[
+ ['OP2026015','山西焦煤数据中台建设项目','工业能源','撮合项目','王芳','商务谈判','A','300万','70%','2026-10-25 签约谈判'],
+ ['OP2026012','某城商行风控数据产品采购','金融','平台项目','李强','已赢单','S','60万/年','95%','2026-10-19 赢单'],
+ ['OP2026014','气象指数保险数据服务','气象','线下服务','赵敏','方案编制','B','45万','40%','10-24 方案评审'],
+ ['OP2026011','医保基金智能监管二期','医疗健康','平台项目','赵敏','商务谈判','B','120万','60%','竞标中'],
+ ['OP2026009','景区智慧运营年度续约','文旅','平台项目','李强','已赢单','A','12万/年','95%','2026-09-28 赢单'],
+ ['OP2026008','某县政务数据开放咨询','政务','线下服务','孙悦','已搁置','C','15万','10%','客户预算未落实'],
+];
+const OPP_CUST={'OP2026015':'山西焦煤集团','OP2026012':'某城商行','OP2026014':'某保险公司','OP2026011':'山西省医保局','OP2026009':'某5A景区管委会','OP2026008':'某县政务客户'};
+PAGES['crm/opportunity']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">商机管理</div><div class="pd">线索负责人跟进中将有价值的线索转化为商机；按金额/赢单概率/行业综合评级；支持跟进计划、沟通记录、内部协同与成单管理。</div></div>
+ <div>${btn('+ 新建商机','primary','onclick="oppNew()"')}</div></div>
+ <div class="stats c5">
+  ${stat('商机总数','18','个','本月新增 4')}
+  ${stat('金额合计','1,462','万元','加权后 892 万')}
+  ${stat('本月赢单','2','单','赢单率 24.5%')}
+  ${stat('平均跟进周期','18','天','环比 -3 天')}
+  ${stat('超期未跟进','1','个','需催办')}
+ </div>
+ <div class="card">
+  <div class="filters"><input class="input" placeholder="搜索商机/客户" style="min-width:220px">${btn('搜 索','primary')}
+   <label style="margin-left:10px">阶段</label>${sel(['全部','初步接触','方案编制','商务谈判','已赢单','已搁置'])}
+   <label>评级</label>${sel(['全部','S','A','B','C'])}
+   <label>项目类型</label>${sel(['全部','撮合项目','平台项目','线下服务','引入项目'])}</div>
+  ${tbl([
+   {t:'商机编号',k:0},{t:'商机名称',f:r=>`<b>${r[1]}</b>`},
+   {t:'行业',f:r=>tag(r[2],'info')},{t:'项目类型',k:3},{t:'负责人',k:4},
+   {t:'阶段',f:r=>tag(r[5],r[5]==='已赢单'?'success':r[5]==='已搁置'?'info':r[5]==='商务谈判'?'warning':'primary')},
+   {t:'评级',f:r=>`<b style="color:${r[6]==='S'?'#F56C6C':r[6]==='A'?'#E6A23C':'#409EFF'}">${r[6]}</b>`},
+   {t:'预计金额',k:7},{t:'赢单概率',f:r=>prog(parseInt(r[8]),r[8]==='95%'?'s':'')},
+   {t:'下一步',k:9,cls:'small'},
+   {t:'操作',f:r=>r[5]==='已赢单'?`<span class="op" onclick="projectNew('${r[0]}')">关联订单</span><span class="op" onclick="oppModal('${r[0]}')">详情</span>`:`<span class="op" onclick="oppModal('${r[0]}')">跟进</span><span class="op" onclick="oppModal('${r[0]}')">详情</span>`}
+  ],OPPS)}
+  ${pageBar(18)}
+ </div>
+`};
+function oppModal(id){
+ const o=OPPS.find(x=>x[0]===id)||OPPS[0];
+ const isMain=o[0]==='OP2026015';
+ const cust=OPP_CUST[o[0]]||'—';
+ const stMap={'初步接触':0,'方案编制':1,'商务谈判':2,'已赢单':4,'已搁置':2};
+ modal('商机详情 · '+o[1],`
+  ${steps(['初步接触','方案编制','商务谈判','赢单签约','项目交付'],stMap[o[5]]??2)}
+  <div class="grid2">
+   <div>
+    ${desc([['商机名称',o[1]],['客户',cust],['行业',tag(o[2],'info')],
+     ['项目类型',o[3]],['评级',tag(o[6],o[6]==='S'?'danger':o[6]==='A'?'warning':'primary')],
+     ['预计金额',o[7]],['赢单概率',o[8]],['负责人',o[4]],
+     ['关联线索',isMain?'CL20261022001':'—'],['关联需求',isMain?'DM202610001':'—'],
+     ['当前阶段',tag(o[5],o[5]==='已赢单'?'success':o[5]==='已搁置'?'info':o[5]==='商务谈判'?'warning':'primary')]])}
+    ${isMain?`<b class="small mt" style="display:block;margin-top:14px">跟进计划</b>
+    <div class="minicard mt"><b>10-25 · 签约谈判</b><div class="m">携带最终方案与合同模板，与客户信息部完成商务条款谈判；协同：生态伙伴（数据治理公司）技术负责人参加</div></div>`:''}
+   </div>
+   <div>
+    <b class="small">沟通记录（沉淀在商机下，跨部门可见）</b>
+    <div class="tl mt">
+     ${isMain?`
+     <div class="ti"><div class="tt">10-21 15:00 · 王芳</div><div class="tc">现场汇报方案 V2，客户认可治理路线；<b>采购流程：需走集团党委会</b></div></div>
+     <div class="ti"><div class="tt">10-19 · 李强</div><div class="tc">协同提供同类国企案例与报价参考</div></div>
+     <div class="ti gray"><div class="tt">10-15 · 王芳</div><div class="tc">初步接触，确认需求范围</div></div>`:`
+     <div class="ti"><div class="tt">${o[9]}</div><div class="tc">阶段进展：${o[5]}（${o[8]} 概率）</div></div>
+     <div class="ti gray"><div class="tt">—</div><div class="tc">暂无更多沟通纪要，点击「+ 跟进记录」补充</div></div>`}
+    </div>
+    ${isMain?`<b class="small mt" style="display:block;margin-top:14px">方案与文件沉淀</b>
+    <div class="grid2 mt" style="gap:10px">
+     <div class="upl">数据中台方案V2.pdf</div><div class="upl">报价测算表.xlsx</div>
+    </div>`:''}
+   </div>
+  </div>
+  <div class="tip mt">内部协同：商机下所有沟通记录与方案对「本部门 + 授权协同人」可见，避免信息孤岛。</div>`,1,
+  o[5]==='已赢单'
+   ?`${btn('关 闭','')}${btn('关联订单 →','primary','onclick="closeModal();projectNew(\''+o[0]+'\')"')}`
+   :`${btn('关 闭','')}${o[5]!=='已搁置'?btn('标记赢单','success','onclick="closeModal();toast(\'已标记赢单，可关联订单生成项目\');go(\'crm/project\')"'):''}${btn('+ 跟进记录','primary','onclick="toast(\'跟进记录已保存（演示）\')"')}`)}
+/* ================= 4.3 业绩分析 ================= */
+let PERF_TAB=0;
+function perfTab(n){PERF_TAB=n;route()}
+PAGES['crm/performance']=()=>{
+ const tabs=['人员业绩','团队业绩','渠道分析'];
+ let main='';
+ if(PERF_TAB===0){
+  main=`${tbl([
+   {t:'业务人员',f:r=>`<span class="flex"><span class="avat" style="background:#409EFF;width:26px;height:26px;font-size:12px">${r[0][0]}</span><b>${r[0]}</b></span>`},
+   {t:'所属团队',k:1},{t:'线索数',k:2,cls:'right'},{t:'商机数',k:3,cls:'right'},
+   {t:'赢单数',k:4,cls:'right'},{t:'线索→商机转化率',f:r=>prog(r[5],'')},
+   {t:'成交金额（万元）',k:6,cls:'right'},{t:'平均周期（天）',k:7,cls:'right'},
+   {t:'绩效评级',f:r=>tag(...r[8])}
+  ],[
+   ['王芳','数据服务部',9,5,2,56,'372','16',['S','danger']],
+   ['李强','金融业务部',7,4,2,57,'72','12',['A','warning']],
+   ['赵敏','数据服务部',8,4,1,50,'165','21',['A','warning']],
+   ['孙悦','生态运营部',6,3,1,50,'15','28',['B','primary']],
+   ['王浩','技术部（支撑）',3,1,0,33,'0','—',['C','info']],
+  ])}
+  ${pageBar(5)}`;
+ }else if(PERF_TAB===1){
+  main=`${tbl([
+   {t:'团队',f:r=>`<span class="flex"><span class="dotc" style="background:${r[9]}"></span><b>${r[0]}</b></span>`},
+   {t:'团队人数',k:1,cls:'right'},{t:'线索数',k:2,cls:'right'},{t:'商机数',k:3,cls:'right'},
+   {t:'赢单数',k:4,cls:'right'},{t:'成交金额（万元）',k:5,cls:'right'},
+   {t:'环比上期',f:r=>r[6]>0?tag('+'+r[6]+'%','danger'):tag(r[6]+'%','success')},
+   {t:'人均产出（万元）',k:7,cls:'right'},
+   {t:'团队评级',f:r=>tag(...r[8])}
+  ],[
+   ['数据服务部',3,24,13,5,'537',12,'179',['S','danger'],'#409EFF'],
+   ['金融业务部',2,14,8,4,'172',8,'86',['A','warning'],'#67C23A'],
+   ['生态运营部',2,9,4,2,'15',0,'8',['B','primary'],'#E6A23C'],
+   ['方案部（支撑）',2,6,2,0,'0',-5,'0',['C','info'],'#909399'],
+  ])}
+  <div class="grid2 mt">
+   <div class="card" style="margin-bottom:0"><div class="chd"><b>团队业绩对比（本季成交额）</b></div>
+    ${hbar('数据服务部','537',537)}${hbar('金融业务部','72',537,'#67C23A')}${hbar('生态运营部','15',537,'#E6A23C')}
+   </div>
+   <div class="card" style="margin-bottom:0"><div class="chd"><b>团队商机转化率对比</b></div>
+    ${hbar('数据服务部','54%',100)}${hbar('金融业务部','57%',100,'#67C23A')}${hbar('生态运营部','44%',100,'#E6A23C')}
+   </div>
+  </div>`;
+ }else{
+  main=`${tbl([
+   {t:'线索来源渠道',f:r=>`<span class="flex"><span class="dotc" style="background:${r[9]}"></span><b>${r[0]}</b></span>`},
+   {t:'线索数',k:1,cls:'right'},{t:'商机数',k:2,cls:'right'},{t:'赢单数',k:3,cls:'right'},
+   {t:'线索→商机',f:r=>prog(r[4],'')},{t:'商机→赢单',f:r=>prog(r[5],'s')},
+   {t:'成交金额（万元）',k:6,cls:'right'},{t:'平均周期（天）',k:7,cls:'right'},
+   {t:'状态',f:r=>tag(...r[8])}
+  ],[
+   ['客户主动咨询',38,15,4,39,27,'455','18',['重点投入','danger'],'#409EFF'],
+   ['需求库转化',42,12,3,29,25,'155','24',['持续培育','success'],'#67C23A'],
+   ['官网表单',18,4,1,22,25,'38','30',['转化偏低','warning'],'#E6A23C'],
+   ['展会活动',24,9,3,38,33,'219','26',['旺季发力','primary'],'#722ed1'],
+   ['伙伴推荐',12,5,1,42,20,'60','22',['重点培育','primary'],'#909399'],
+  ])}
+  <div class="grid2 mt">
+   <div class="card" style="margin-bottom:0"><div class="chd"><b>线索渠道转化对比（线索→商机 / 商机→赢单）</b></div>
+    ${hbar('客户主动咨询','35% → 60%',100)}${hbar('需求库转化','28% → 55%',100,'#67C23A')}${hbar('官网表单','12% → 30%',100,'#E6A23C')}${hbar('展会活动','18% → 35%',100,'#E6A23C')}
+   </div>
+   <div class="card" style="margin-bottom:0"><div class="chd"><b>渠道线索量月度趋势</b></div>
+    ${barChart([['7月',22],['8月',26],['9月',30],['10月',34]])}
+    <div class="legend"><span><i style="background:#409EFF"></i>各渠道合计线索（示例）</span></div>
+   </div>
+  </div>`;
+ }
+ return `
+ <div class="pgt"><div><div class="pt">业绩分析</div><div class="pd">统计每位业务人员、每个团队、每个渠道的商机转化率、成交金额、平均周期等核心业绩指标，支撑绩效管理与策略调整。</div></div>
+ <div>${btn('导出绩效表','','onclick="toast(\'绩效表导出任务已加入队列\')"')}</div></div>
+ <div class="card">
+  <div class="filters"><label>统计周期</label>${sel(['本月','本季','本年','自定义'])}<label>部门</label>${sel(['全部','数据服务部','金融业务部','生态运营部','方案部'])}${btn('查 询','primary')}</div>
+  <div class="tabs">${tabs.map((t,i)=>`<div class="tab ${i===PERF_TAB?'on':''}" onclick="perfTab(${i})">${t}</div>`).join('')}</div>
+  ${main}
+ </div>
+`};
+/* ================= 4.4 多维分析看板 ================= */
+PAGES['crm/dashboard']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">多维分析看板</div><div class="pd">从时间、行业、项目类型等维度对商机总量、转化率、销售额进行交叉分析，洞察市场需求热点与趋势。</div></div>
+ <div class="filters"><label>时间</label>${sel(['近30天','本季','本年','自定义'])}<label>行业</label>${sel(['全部','金融','文旅','工业能源','气象','医疗健康'])}<label>项目类型</label>${sel(['全部','撮合项目','平台项目','线下服务'])}${btn('应用筛选','primary')}</div></div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>商机总量与赢单趋势（月）</b></div>
+   ${barChart([['5月',4],['6月',6],['7月',8],['8月',9],['9月',11],['10月',13]])}
+   <div class="legend"><span><i style="background:#409EFF"></i>新增商机</span><span><i style="background:#67C23A"></i>赢单（5/6/7/8/9/10 月：1/1/2/2/3/3）</span></div>
+  </div>
+  <div class="card"><div class="chd"><b>行业销售额分布（本年）</b></div>
+   ${hbar('工业能源','537 万',537)}${hbar('金融','172 万',537,'#67C23A')}${hbar('医疗健康','120 万',537,'#67C23A')}${hbar('文旅','38 万',537,'#E6A23C')}${hbar('气象','45 万',537,'#E6A23C')}${hbar('其他','15 万',537,'#F56C6C')}
+  </div>
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>转化漏斗（本年）</b></div>
+   <div style="display:flex;flex-direction:column;gap:8px;max-width:520px;margin:0 auto">
+    ${[['线索 134 条',100,'#409EFF'],['商机 45 个',34,'#66b1ff'],['方案报价 26 个',19,'#79bbff'],['商务谈判 17 个',13,'#a0cfff'],['赢单 12 单 · 927 万',9,'#c6e2ff']].map(s=>`<div class="flex"><span class="small muted" style="width:96px">${s[0].split(' ')[0]}</span><div style="flex:1;background:${s[2]};height:30px;border-radius:4px;line-height:30px;color:#fff;padding-left:12px;font-size:12.5px">${s[0].split(' ').slice(1).join(' ')}</div><span class="small muted" style="width:40px">${s[1]}%</span></div>`).join('')}
+   </div>
+  </div>
+  <div class="card"><div class="chd"><b>交叉分析：行业 × 项目类型（成交金额 万元）</b></div>
+   ${tbl([{t:'行业',k:0},{t:'撮合项目',k:1,cls:'right'},{t:'平台项目',k:2,cls:'right'},{t:'线下服务',k:3,cls:'right'},{t:'合计',k:4,cls:'right'}],
+    [['工业能源','300','120','117','537'],['金融','0','172','0','172'],['医疗健康','0','120','0','120'],['文旅','0','38','0','38'],['气象','0','0','45','45']])}
+   <div class="small muted mt">洞察：撮合类集中于工业能源大客户；金融以产品采购为主；可针对文旅/气象推广轻量线下服务。</div>
+  </div>
+ </div>
+`};
+/* ================= 4.5 项目管理（订单跟进） ================= */
+const PROJECTS=[
+ ['PRJ2026012','某城商行风控数据产品采购项目','平台项目','ORD20261019','某城商行','李强','山西金信征信','已支付','交付中','2026-10-19','2026-12-31'],
+ ['PRJ2026015','晋商银行供应链金融数据服务','撮合项目','ORD20261105','晋商银行','王芳','山西金信征信','待签约','未开始','2026-11-10','2027-11-09'],
+ ['PRJ2026008','医保基金智能监管一期','平台项目','ORD20260815','山西省医保局','赵敏','山西卫宁数据科技','已完结','已结项','2026-07-01','2026-09-30'],
+ ['PRJ2026009','景区智慧运营数据项目','撮合项目','ORD20261007','某5A景区管委会','李强','山西文旅大数据','履约中','交付中','2026-09-28','2026-11-15'],
+ ['PRJ2026005','小微信贷风控方案落地','撮合项目','ORD20260522','某城商行','王芳','山西金信征信','已完结','已结项','2026-05-20','2026-08-31'],
+ ['PRJ2026010','汾酒集团数据资产盘点','线下服务','ORD20260831','汾酒集团','王芳','山西某数据治理公司','已支付','已交付','2026-08-10','2026-10-20'],
+];
+PAGES['crm/project']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">项目管理</div><div class="pd">商机赢单后<b>关联已生成的交易订单</b>（门户下单 / 线下补录）生成项目，项目以订单为核心跟进：按<b>交易状态</b>（签约 → 支付 → 履约 → 完结）与<b>交付状态</b>（开通授权 → 交付完成 → 自动结项）双维度判定项目进展；项目类型涵盖撮合项目、交易平台/可信数据空间项目、线下服务、数据资源产品引入项目。</div></div>
+ <div>${btn('+ 关联订单生成项目','primary','onclick="projectNew()"')}</div></div>
+ <div class="stats c4">
+  ${stat('在途订单','4','笔','履约中 2 · 待签约 1 · 待交付 1')}
+  ${stat('待签约','1','笔','PRJ2026015 晋商银行 · 电子签约中')}
+  ${stat('交付中','2','笔','按订单交付计划推进')}
+  ${stat('本年交易完结','927','万元','撮合类约 300 万 · 占比 32%')}
+ </div>
+ <div class="card">
+  <div class="filters"><label>项目类型</label>${sel(['全部','撮合项目','平台项目','线下服务','引入项目'])}<label>交易状态</label>${sel(['全部','待签约','已签约','待支付','已支付','履约中','已完结'])}<label>交付状态</label>${sel(['全部','未开始','交付中','已交付','已结项'])}<input class="input" placeholder="搜索项目/订单号" style="min-width:170px">${btn('查 询','primary')}</div>
+  ${tbl([
+   {t:'项目编号',k:0},{t:'项目名称',f:r=>`<b class="op" onclick="projModal('${r[0]}')">${r[1]}</b>`},
+   {t:'类型',f:r=>tag(r[2],r[2]==='撮合项目'?'primary':r[2]==='平台项目'?'success':'warning')},
+   {t:'关联订单',f:r=>`<span class="op" onclick="projModal('${r[0]}',1)">${r[3]}</span>`},
+   {t:'客户',k:4},{t:'项目负责人',k:5},{t:'供方',k:6},
+   {t:'交易状态',f:r=>tag(r[7],r[7]==='已完结'?'success':r[7]==='待签约'?'warning':r[7]==='已支付'||r[7]==='已签约'?'primary':'info')},
+   {t:'交付状态',f:r=>tag(r[8],r[8]==='已结项'?'success':r[8]==='已交付'?'warning':r[8]==='交付中'?'primary':'info')},
+   {t:'周期',f:r=>`${r[9]} ~ ${r[10]}`,cls:'small'},
+   {t:'操作',f:r=>`<span class="op" onclick="projModal('${r[0]}')">详情</span>`}
+  ],PROJECTS)}
+  ${pageBar(13)}
+ </div>
+`};
+const PRJ_DTL={
+ 'PRJ2026012':{opp:'OP2026012（已赢单）',content:'企业信用评分API 年订阅 × 1 + 风控场景联调支持服务',amount:'60 万元/年',pay:'年度订阅 · 一次性支付',sign:'电子合同（双方电子签章，10-20 完成）',supplier:'山西金信征信（生态伙伴 EP-0007）'},
+ 'PRJ2026015':{opp:'—（无关联商机，订单直接生成项目）',content:'供应链金融数据服务包（企业信用数据 + 场景建模服务）',amount:'按订单约定',pay:'一次性支付',sign:'电子合同（签约中，一期电子签章）',supplier:'山西金信征信（生态伙伴 EP-0007）'},
+};
+function projModal(id,tab){
+ const p=PROJECTS.find(x=>x[0]===id)||PROJECTS[0];
+ tab=(typeof tab==='number')?tab:0;
+ const isMain=p[0]==='PRJ2026012';
+ const d=PRJ_DTL[p[0]]||{opp:'—',content:'按订单约定',amount:'见订单',pay:'按订单约定',sign:'电子合同',supplier:p[6]};
+ const tabs=['订单信息','交易进展','交付状态','沟通记录'];
+ const stMap={'待签约':2,'待支付':3,'已签约':3,'已支付':4,'履约中':4,'已完结':6};
+ let body='';
+ if(tab===0){
+  body=`${desc([['项目名称',p[1]],['项目类型',tag(p[2],p[2]==='平台项目'?'success':p[2]==='撮合项目'?'primary':'warning')+(isMain?'（可信数据空间上的订单）':'')],
+   ['关联商机',d.opp],['订单编号',p[3]],
+   ['订单内容',d.content],
+   ['订单金额',d.amount],['支付方式',d.pay],
+   ['签约方式',d.sign],
+   ['客户',p[4]],['供方',d.supplier],['项目负责人',p[5]],
+   ['交易状态',tag(p[7],p[7]==='已完结'?'success':p[7]==='待签约'?'warning':p[7]==='已支付'||p[7]==='已签约'?'primary':'info')],
+   ['交付状态',tag(p[8],p[8]==='已结项'?'success':p[8]==='已交付'?'warning':p[8]==='交付中'?'primary':'info')],
+   ['服务周期',`${p[9]} ~ ${p[10]}${isMain?'（联调支持期，订阅期 1 年）':''}`]])}
+  <div class="tip mt">订单生成后进入「交易进展」页签跟踪签约与支付；供方履约、产品开通与交付进度在「交付状态」页签维护。</div>`;
+ }else if(tab===1){
+  body=`${steps(['商机赢单','关联订单','合同签署','支付到账','开通履约','交易完结'],stMap[p[7]]??4)}
+   <b class="small" style="display:block;margin:14px 0 4px">订单流转记录</b>
+   <div class="tl">
+    ${isMain?`
+    <div class="ti"><div class="tt">10-25 · 系统</div><div class="tc">供方收到履约通知，订单进入<b>履约中</b>，交付计划自动下发至供方门户</div></div>
+    <div class="ti"><div class="tt">10-24 · 财务</div><div class="tc">客户支付到账 <b>60 万元</b>（对公转账），平台按清分规则生成供方结算单与撮合佣金账单（4.2 万元）</div></div>
+    <div class="ti"><div class="tt">10-20 · 双方</div><div class="tc">电子合同签署完成（一期电子签章服务，已存证上链）</div></div>
+    <div class="ti gray"><div class="tt">10-19 · 系统</div><div class="tc">商机 OP2026012 赢单，关联门户订单 ORD20261105，按订单内容生成交付计划</div></div>`:p[7]==='待签约'?`
+    <div class="ti"><div class="tt">11-08 · 系统</div><div class="tc">订单 ${p[3]} 已生成（直接创建），电子签约流程已推送双方</div></div>
+    <div class="ti gray"><div class="tt">11-10 起 · 计划</div><div class="tc">计划服务周期 ${p[9]} ~ ${p[10]}；签约完成后进入支付与履约环节</div></div>`:`
+    <div class="ti"><div class="tt">${p[9]} · 系统</div><div class="tc">订单 ${p[3]} 生成并进入履约流程，交付计划同步下发供方</div></div>
+    <div class="ti gray"><div class="tt">${p[10]} · 计划</div><div class="tc">服务周期 ${p[9]} ~ ${p[10]}，交付进度见「交付状态」页签</div></div>`}
+   </div>
+   ${isMain?`<b class="small" style="display:block;margin:14px 0 4px">回款 / 结算</b>
+   ${tbl([{t:'款项',k:0},{t:'金额',k:1,cls:'right'},{t:'状态',f:r=>tag(r[2],r[2]==='已到账'?'success':'warning')},{t:'时间',k:3}],
+    [['客户支付（对公转账）','60 万元','已到账','2026-10-24'],
+     ['供方结算（清分后）','55.8 万元','待结算（交付完成后 T+15）','—'],
+     ['平台撮合佣金','4.2 万元','已确认','2026-10-24']])}`:''}
+   <div class="tip mt">交易状态由订单动作自动驱动（签约/支付/履约/完结），无需人工填报；撮合类订单按费率自动生成佣金账单。</div>`;
+ }else if(tab===2){
+  body=`${desc([['总体交付状态',prog(p[8]==='已交付'||p[8]==='已结项'?100:p[8]==='交付中'?60:0)],['当前交付节点',isMain?'API 开通授权完成 · 场景联调支持交付中':p[7]==='待签约'?'订单待签约，交付未开始':(p[8]==='已交付'||p[8]==='已结项'?'全部交付节点已完成，交易完结':'按订单交付计划推进')],['交付判定方式','系统自动判定：数据产品（开通授权 + 使用计量）· 服务（交付物提交确认）']])}
+   <b class="small" style="display:block;margin:14px 0 4px">订单交付计划</b>
+   ${tbl([
+    {t:'交付节点',f:r=>`<b>${r[0]}</b>`},{t:'交付内容与标准',k:1},{t:'负责方',k:2},{t:'计划时间',k:3},
+    {t:'状态',f:r=>tag(r[4],r[4]==='已开通'||r[4]==='已完成'?'success':r[4]==='交付中'?'primary':'info')}
+   ],isMain?[
+    ['企业信用评分API 开通授权','按订单开通至客户空间账户，绑定计量与结算规则','供方 · 山西金信征信','10-25 ~ 11-10','已开通'],
+    ['风控场景联调支持','配合客户完成 3 款信贷产品场景联调','供方 · 山西金信征信','11-01 ~ 11-30','交付中'],
+    ['双周运营报告','调用量 / 成功率 / 异动分析','项目负责人 · 李强','11-15 起 · 双周','交付中'],
+    ['年费续订提醒','到期前 30 天提醒客户与供方','系统','2027-10-01','未开始'],
+   ]:[
+    ['首期交付','按订单约定的首个交付节点内容与标准','供方 · '+p[6],p[9]+' 起',p[8]==='未开始'?'未开始':(p[8]==='交付中'?'交付中':'已完成')],
+    ['尾期交付与结项','剩余交付内容、移交与成果沉淀','供方 · '+p[6],p[10]+' 前',p[8]==='已结项'||p[8]==='已交付'?'已完成':'未开始'],
+   ])}
+   <div class="tip mt">数据产品类交付以「开通授权 + 使用计量」自动判定；服务类交付由负责方提交确认；全部交付节点完成后订单交付状态<b>自动</b>置为「已交付」，交易完结并自动结项。</div>`;
+ }else{
+  body=`<b class="small" style="display:block;margin-bottom:4px">履约沟通记录</b>
+   <div class="tl">
+    ${isMain?`
+    <div class="ti"><div class="tt">10-28 14:00 · 履约沟通</div><div class="tc">API 已开通联调中，客户提出增加 2 个测试场景（已与供方确认，纳入联调支持范围）</div></div>
+    <div class="ti"><div class="tt">10-24 · 系统</div><div class="tc">支付到账通知双方，自动下发履约通知与交付计划</div></div>
+    <div class="ti gray"><div class="tt">10-20 10:00 · 订单启动</div><div class="tc">电子合同签署完成，确认双方对接人与履约沟通机制</div></div>`:`
+    <div class="ti"><div class="tt">${p[9]} · 订单启动</div><div class="tc">订单 ${p[3]} 启动，确认双方对接人与履约沟通机制</div></div>
+    <div class="ti gray"><div class="tt">—</div><div class="tc">暂无更多沟通纪要（演示数据）</div></div>`}
+   </div>`;
+ }
+ modal('项目详情 · '+p[1],`
+  <div class="tabs">${tabs.map((t,i)=>`<div class="tab ${i===tab?'on':''}" onclick="projModal('${p[0]}',${i})">${t}</div>`).join('')}</div>
+  ${body}`,1,
+  `${btn('关 闭','')}${btn('订单变更','primary','onclick="toast(\'已发起订单变更流程，待客户与供方确认（演示）\')"')}`)}
+function deliverConfirm(node,proj,owner,time){
+ node=node||'风控场景联调支持';proj=proj||'某城商行风控数据产品采购项目';owner=owner||'供方 · 山西金信征信';time=time||'11-01 ~ 11-30';
+ modal('交付节点确认 · '+node,`
+  ${desc([['所属项目',proj],['交付节点',node],['负责方',owner],['计划时间',time]])}
+  <div class="fm mt">
+   ${fi('确认结果',sel(['交付完成','部分交付（继续跟进）','交付异常（需协调）']),1)}
+   ${fi('交付说明',ta('交付内容、完成情况…'),1,1)}
+   ${fi('交付凭证','<div class="upl">点击上传（联调记录 / 确认单 / 计量报表）</div>',0,1)}
+  </div>
+  <div class="tip mt">交付节点确认后系统自动更新交付进度；全部交付节点完成后订单交付状态自动置为「已交付」，交易完结并自动结项。</div>`,0,
+  `${btn('取 消','')}${btn('确认交付','primary','onclick="closeModal();toast(\'交付节点已确认，交付进度已更新\')"')}`)}
+/* ================= 4.6 交付与结项 ================= */
+PAGES['crm/acceptance']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">交付与结项管理</div><div class="pd">交付结果由系统按判定规则自动判定（数据产品：开通授权 + 使用计量；服务：交付物提交确认），交付完成即交易完结并<b>自动结项</b>，不设验收单环节；本页按<b>关联订单</b>确认交付，成果自动沉淀至资源库。</div></div></div>
+ <div class="card">
+  <div class="chd"><b>待确认交付（按关联订单）</b><span class="sp"></span><span class="small muted">订单字段取自一期交易域（门户下单 / 线下补录）</span></div>
+  ${tbl([
+   {t:'项目',f:r=>`<b>${r[0]}</b>`},
+   {t:'关联订单',f:r=>`<b>${r[1]}</b>`},
+   {t:'订单内容',k:2},{t:'客户',k:3},{t:'订单金额',k:4,cls:'right'},{t:'负责人',k:5},
+   {t:'操作',f:r=>`<span class="op" onclick="deliverConfirm('${r[1]} · ${r[2]}','${r[0]}','项目负责人 · ${r[5]}','按订单交付计划')">确认交付</span>`}
+  ],[
+   ['汾酒集团数据资产盘点','ORD20261101','数据资产盘点服务（分期交付）','汾酒集团','120 万元','王芳'],
+   ['景区智慧运营数据项目','ORD20261030','游客画像数据产品 年订阅 + 看板配置','某5A景区管委会','36 万元/年','李强'],
+   ['某城商行风控数据产品采购项目','ORD20261105','企业信用评分API 年订阅 + 联调支持','某城商行','60 万元/年','李强'],
+  ])}
+ </div>
+`};
+/* ================= 4.7 项目统计 ================= */
+PAGES['crm/pstat']=()=>{
+ return `
+ <div class="pgt"><div><div class="pt">项目数据统计与分析</div><div class="pd">从全局视角统计项目健康度：按期交付率、利润率、双方满意度等指标，支撑管理决策与运营优化。</div></div>
+ <div>${btn('导出健康度月报','')}</div></div>
+ <div class="stats c4">
+  ${stat('按期交付率','92','%',`同比 +7%`,'','')}
+  ${stat('平均利润率','28.6','%','撮合类 34% · 平台类 22%')}
+  ${stat('客户满意度','4.6','/5','最近 12 个已结项目 · 交易评价')}
+  ${stat('健康项目占比','83','%','2 个风险项目待处置')}
+ </div>
+ <div class="grid2">
+  <div class="card"><div class="chd"><b>项目健康度看板</b></div>
+   ${tbl([
+    {t:'项目',f:r=>`<b>${r[0]}</b>`},{t:'交付进度',f:r=>prog(r[1],r[4]==='风险'?'d':r[4]==='关注'?'w':'s')},
+    {t:'交付偏差',k:2},{t:'利润率',k:3},{t:'健康度',f:r=>tag(r[4],r[4]==='健康'?'success':r[4]==='关注'?'warning':'danger')}
+   ],[
+    ['某城商行风控数据产品采购项目',60,'-0 天','预计 32%','健康'],
+    ['景区智慧运营数据项目',80,'+2 天','28%','关注'],
+    ['汾酒集团数据资产盘点',95,'按期','35%','健康'],
+    ['某县政务数据开放咨询',10,'搁置','—','风险'],
+   ])}
+  </div>
+  <div class="card"><div class="chd"><b>项目类型分布（本年）</b></div>
+   ${hbar('平台项目','5 个（44%）',5)}${hbar('撮合项目','4 个（36%）',5,'#67C23A')}${hbar('线下服务','3 个（27%）',5,'#E6A23C')}
+   <div class="chd mt"><b>交付按期完成率趋势</b></div>
+   ${barChart([['Q1','75'],['Q2','82'],['Q3','90'],['Q4','92']],'w')}
+  </div>
+ </div>
+`};
+/* ================= 全局交互补齐（无内联事件的 tab/chip/upl/btn 统一反馈） ================= */
+document.addEventListener('click',e=>{
+ const md=document.getElementById('msgDrop');
+ if(md&&md.classList.contains('show')&&!e.target.closest('.msgbox'))md.classList.remove('show');
+ const t=e.target.closest('.tab');
+ if(t&&t.parentElement&&t.parentElement.classList.contains('tabs')&&!t.getAttribute('onclick')){
+  t.parentElement.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');
+  toast('已切换到「'+t.textContent.trim()+'」（示例数据）');
+  return;
+ }
+ const c=e.target.closest('.chip');
+ if(c&&!c.getAttribute('onclick')&&c.parentElement&&c.parentElement.classList.contains('chips')){
+  const single=c.parentElement.dataset.multi!=='1';
+  if(single)c.parentElement.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on');
+  toast('已选择「'+c.textContent.trim()+'」');
+  return;
+ }
+ const u=e.target.closest('.upl');
+ if(u&&!u.getAttribute('onclick')){toast('演示原型：已模拟选择文件并上传至附件柜');return}
+ const b=e.target.closest('.btn');
+ if(b&&!b.getAttribute('onclick')&&!b.hasAttribute('disabled')){
+  const lb=b.textContent.trim();
+  if(lb==='关 闭'||lb==='取 消'){closeModal();return}
+  toast('「'+lb+'」已执行（演示）');return}
+});
+/* ================= 初始化 ================= */
+route();
+</script>
+</body>
+</html>

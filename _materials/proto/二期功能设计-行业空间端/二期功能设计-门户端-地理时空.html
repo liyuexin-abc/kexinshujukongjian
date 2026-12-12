@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地理时空可信数据空间 · 太原可信数据空间（二期设计原型）</title>
+<style>
+:root{--sc:#177FFF;--scd:#0060D7;--bg:#f5f7fa;--txt:#303133;--txt2:#606266;--txt3:#909399;--bd:#e4e7ed;--nav:#0b1f3a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:14px/1.7 "Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--txt);background:var(--bg)}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#c0c4cc;border-radius:4px}
+a{color:inherit;text-decoration:none}
+.w{width:1200px;max-width:94vw;margin:0 auto}
+/* 顶部政务条（对齐一期：左欢迎语 + 右侧公示入口/高质量数据集等） */
+.topbar{background:#f2f6fc;color:#5b6b84;font-size:12.5px;border-bottom:1px solid #e3ebf5}
+.topbar .w{display:flex;justify-content:space-between;height:34px;align-items:center}
+.topbar .tl{display:flex;gap:18px}
+.topbar span{cursor:pointer}
+/* 头部 */
+header{background:var(--nav);position:sticky;top:0;z-index:50}
+.hd{display:flex;align-items:center;height:66px;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo .lg{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,var(--sc),#7cfbff);display:flex;align-items:center;justify-content:center}
+.logo .lg svg{width:20px;height:20px;fill:#fff}
+.logo b{color:#fff;font-size:16px;display:block;line-height:1.3;white-space:nowrap}
+.logo small{color:#8fa3c2;font-size:11px;display:block;white-space:nowrap}
+nav.menu{display:flex;gap:0;flex:1;min-width:0}
+nav.menu a{padding:0 13px;line-height:66px;color:#c3d1e5;font-size:14px;cursor:pointer;position:relative;white-space:nowrap;flex-shrink:0}
+nav.menu a:hover{color:#fff}
+nav.menu a.on{color:#fff;font-weight:600}
+nav.menu a.on::after{content:'';position:absolute;left:13px;right:13px;bottom:0;height:3px;background:var(--sc);border-radius:2px}
+/* 顶部快捷区 */
+.login{background:var(--sc);color:#fff;padding:7px 18px;border-radius:6px;font-size:13px;cursor:pointer;white-space:nowrap}
+.workbench{border:1px solid rgba(255,255,255,.25);color:#dbe6f5;padding:7px 14px;border-radius:6px;font-size:13px;cursor:pointer;white-space:nowrap}
+/* 空间切换器 */
+.switch{position:relative}
+.switch .swbtn{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px}
+.switch .swbtn .dot{width:10px;height:10px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 3px rgba(255,255,255,.15)}
+.switch .swbtn .car{font-size:10px;opacity:.8}
+.swdrop{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:10px;box-shadow:0 12px 40px rgba(0,20,50,.25);width:330px;padding:8px;display:none}
+.switch.open .swdrop{display:block}
+.switem{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:8px;cursor:pointer}
+.switem:hover{background:#f5f7fa}
+.switem.on{background:#f0f7ff}
+.switem .ic{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700;flex-shrink:0}
+.switem .nm{font-size:13.5px;font-weight:600;color:#303133}
+.switem .ds{font-size:11.5px;color:var(--txt3)}
+.switem .tag{margin-left:auto;font-size:11px;color:var(--sc)}
+/* Banner（对齐一期文案与配色） */
+.banner{background:linear-gradient(115deg,#0060D7 0%,#177FFF 48%,#2f9bff 100%);color:#fff;position:relative;overflow:hidden}
+.banner::after{content:'';position:absolute;right:-100px;top:-120px;width:520px;height:520px;border-radius:50%;background:rgba(124,251,255,.08)}
+.banner::before{content:'';position:absolute;right:120px;bottom:-180px;width:360px;height:360px;border-radius:50%;background:rgba(155,200,255,.1)}
+.bnin{padding:58px 0 54px;position:relative;z-index:2}
+.bnin h1{font-size:36px;font-weight:700;letter-spacing:3px}
+.bnin .slog{font-size:15.5px;color:rgba(255,255,255,.88);margin-top:12px;letter-spacing:1px}
+.bnin .bbtns{margin-top:26px;display:flex;gap:14px}
+.bbtn{padding:11px 28px;border-radius:6px;font-size:14px;cursor:pointer;border:1px solid rgba(255,255,255,.45)}
+.bbtn.p{background:#fff;color:var(--scd);border-color:#fff;font-weight:600}
+.bbtn.p:hover{background:#eef6ff}
+.bbtn.g{color:#fff;background:rgba(255,255,255,.1)}
+.bstats{position:absolute;right:0;bottom:0;display:flex;gap:14px;z-index:2}
+.bstat{background:rgba(255,255,255,.14);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:13px 20px;min-width:122px}
+.bstat .v{font-size:22px;font-weight:700;font-family:DIN Alternate}
+.bstat .l{font-size:12px;color:rgba(255,255,255,.78);margin-top:2px}
+/* 区块（对齐一期 SectionTitle 风格） */
+section.blk{padding:48px 0 14px}
+.blk .bh{text-align:center;margin-bottom:26px}
+.blk .bh .bt{display:flex;align-items:center;justify-content:center;gap:14px}
+.blk .bh .bt::before,.blk .bh .bt::after{content:'';width:46px;height:2px;background:linear-gradient(90deg,transparent,#9bc8ff)}
+.blk .bh .bt::after{background:linear-gradient(90deg,#9bc8ff,transparent)}
+.blk .bh h2{font-size:23px;font-weight:700;color:#1a2233;letter-spacing:2px}
+.blk .bh .sub{color:var(--txt3);font-size:13px;margin-top:8px}
+/* 核心优势四卡片 */
+.advgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.adv{background:#fff;border-radius:12px;padding:26px 22px;box-shadow:0 1px 5px rgba(10,30,60,.06);text-align:center;transition:.2s}
+.adv:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(23,127,255,.14)}
+.adv .ai{width:56px;height:56px;border-radius:14px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff}
+.adv h4{font-size:16px;margin-bottom:8px;color:#1a2233}
+.adv p{font-size:12.5px;color:var(--txt3);line-height:1.8}
+/* 行业空间卡片 */
+.spgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.spcard{background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 5px rgba(10,30,60,.06);cursor:pointer;transition:.2s;border-top:3px solid transparent}
+.spcard:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(10,30,60,.12);border-top-color:var(--sc)}
+.spcard .si{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:19px;font-weight:700;margin-bottom:12px}
+.spcard h4{font-size:15.5px;color:#1a2233;margin-bottom:6px}
+.spcard .sd{font-size:12.5px;color:var(--txt3);line-height:1.7;min-height:40px}
+.spcard .sm{display:flex;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed #edf1f6;font-size:11.5px;color:var(--txt3)}
+.spcard .sm b{color:var(--sc)}
+/* 流程解析 */
+.flow{display:flex;justify-content:center;margin-top:8px}
+.fstep{flex:1;max-width:240px;text-align:center;position:relative;padding:0 10px}
+.fstep .fd{width:66px;height:66px;border-radius:50%;margin:0 auto;background:linear-gradient(135deg,#177FFF,#9bc8ff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;z-index:1}
+.fstep::after{content:'';position:absolute;top:33px;left:calc(50% + 36px);width:calc(100% - 72px);height:2px;background:#c9dcf7}
+.fstep:last-child::after{display:none}
+.fstep h5{font-size:15px;margin-top:12px;color:#1a2233}
+.fstep p{font-size:12px;color:var(--txt3);margin-top:5px;line-height:1.7}
+/* 核心产品 */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.pcard{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 5px rgba(10,30,60,.06);cursor:pointer;transition:.2s;border-top:3px solid transparent;position:relative}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(10,30,60,.12);border-top-color:var(--sc)}
+.pcard .ind{font-size:11.5px;color:var(--txt3)}
+.pcard h4{font-size:15px;margin:7px 0 8px;line-height:1.5;color:#1a2233}
+.pcard .desc{font-size:12.5px;color:var(--txt3);line-height:1.7;min-height:44px}
+.pcard .meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px dashed #edf1f6;font-size:12px;color:var(--txt3)}
+.pcard .price{color:var(--sc);font-weight:700;font-size:14px}
+.itag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:3px;background:#eef5ff;color:var(--sc);margin-right:6px}
+.itag.g{background:#eefaf1;color:#3d9e52}.itag.o{background:#fdf5ec;color:#c07c2a}
+/* 列表页 */
+.pagehead{background:linear-gradient(115deg,#0060D7,#177FFF);color:#fff;padding:40px 0}
+.pagehead h1{font-size:25px;letter-spacing:2px}
+.pagehead .sub{font-size:13px;color:rgba(255,255,255,.82);margin-top:8px}
+.filterbar{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(10,30,60,.07);padding:14px 18px;margin-top:-28px;position:relative;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fchip{padding:6px 16px;border-radius:16px;background:#f3f6fb;color:var(--txt2);font-size:13px;cursor:pointer}
+.fchip.on{background:var(--sc);color:#fff}
+.fsrch{margin-left:auto;display:flex;gap:8px}
+.fsrch input{height:34px;border:1px solid var(--bd);border-radius:6px;padding:0 12px;width:220px;font-size:13px;outline:none}
+.fsrch input:focus{border-color:var(--sc)}
+.fsrch .go{height:34px;padding:0 18px;background:var(--sc);color:#fff;border:none;border-radius:6px;cursor:pointer}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0 40px}
+.dline{background:#fff;border-radius:12px;padding:18px 22px;box-shadow:0 1px 5px rgba(10,30,60,.06);display:flex;align-items:center;gap:16px;margin-bottom:12px;cursor:pointer;transition:.15s}
+.dline:hover{box-shadow:0 6px 20px rgba(10,30,60,.1)}
+.dline .di{width:42px;height:42px;border-radius:9px;background:linear-gradient(135deg,var(--sc),#9bc8ff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+/* 需求/数商/新闻 */
+.dcard{background:#fff;border-radius:12px;padding:17px 18px;box-shadow:0 1px 5px rgba(10,30,60,.06);display:flex;gap:12px}
+.dcard .di{width:42px;height:42px;border-radius:9px;background:linear-gradient(135deg,var(--sc),#9bc8ff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.dcard h4{font-size:14px;line-height:1.5}
+.dcard .dm{font-size:12px;color:var(--txt3);margin-top:5px}
+.mcard{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 5px rgba(10,30,60,.06);text-align:center}
+.mcard .av{width:52px;height:52px;border-radius:12px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:700}
+.mcard h4{font-size:14.5px}
+.mcard .mm{font-size:12px;color:var(--txt3);margin-top:4px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.newsli{display:flex;align-items:center;padding:11px 2px;border-bottom:1px dashed #e8edf4;font-size:13.5px;cursor:pointer}
+.newsli:hover{color:var(--sc)}
+.newsli .nd{color:var(--txt3);font-size:12px;margin-left:auto;padding-left:16px;white-space:nowrap}
+/* 页脚（对齐一期：联系方式 + 快捷导航 + 公众号/小程序） */
+footer{background:#0b1f3a;color:#8fa3c2;margin-top:40px}
+.ft{display:flex;padding:40px 0 26px;gap:40px}
+.ft .fl{flex:1.3}
+.ft h5{color:#fff;font-size:15px;margin-bottom:14px}
+.ft p{font-size:12.5px;line-height:2.1}
+.ft .fnav{display:flex;gap:70px}
+.ft .fb{border-top:1px solid #1c3355;text-align:center;padding:16px;font-size:12px}
+.ft .hot{display:flex;align-items:center;gap:12px;font-size:13px;color:#c3d1e5;margin-bottom:8px}
+.ft .hot b{font-size:18px;color:#fff;font-family:DIN Alternate}
+.ft .qr{display:flex;gap:14px;margin-top:14px}
+.ft .qr .q{width:86px;text-align:center;font-size:11px;color:#8fa3c2}
+.ft .qr .qb{width:86px;height:86px;background:#12294a;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#3d5a85;font-size:11px;margin-bottom:6px}
+/* 悬浮按钮（对齐一期：客服/收藏/购物车/回顶部） */
+.floats{position:fixed;right:18px;bottom:90px;z-index:60;display:flex;flex-direction:column;gap:10px}
+.fbtn{position:relative;width:46px;height:46px;border-radius:10px;background:#fff;box-shadow:0 4px 16px rgba(10,30,60,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--txt2);font-size:10px;gap:1px;transition:.15s;border:1px solid #eef1f6}
+.fbtn:hover{color:var(--sc);border-color:var(--sc)}
+.fbtn .fi{font-size:17px;line-height:1}
+.fbtn .cartn{position:absolute;top:-5px;right:-5px;background:#F56C6C;color:#fff;font-size:10px;border-radius:8px;padding:0 5px;line-height:15px}
+/* Toast / 弹窗 */
+.toast{position:fixed;top:90px;right:24px;background:#fff;border-left:4px solid var(--sc);box-shadow:0 8px 30px rgba(0,20,50,.18);border-radius:8px;padding:13px 18px;font-size:13px;z-index:99;display:none}
+.pmask{position:fixed;inset:0;background:rgba(8,20,40,.5);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:70px 20px;overflow:auto}
+.pmask.show{display:flex}
+.pmodal{background:#fff;border-radius:12px;width:580px;max-width:94vw;box-shadow:0 16px 60px rgba(0,20,50,.3);animation:ppop .2s}
+.pmodal.wd2{width:680px}
+@keyframes ppop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+.pmodal .mh{padding:16px 22px;border-bottom:1px solid #eef1f6;font-size:16px;font-weight:600;display:flex;align-items:center}
+.pmodal .mh .x{margin-left:auto;cursor:pointer;color:#909399;font-size:20px;line-height:1}
+.pmodal .mb{padding:20px 26px;font-size:13.5px;line-height:2;color:#606266;max-height:64vh;overflow:auto}
+.pmodal .mb b{color:#303133}
+.pmodal .mf{padding:14px 26px;border-top:1px solid #eef1f6;display:flex;justify-content:flex-end;gap:10px}
+.pbtn{padding:9px 26px;border-radius:6px;border:1px solid #dcdfe6;background:var(--sc);color:#fff;font-size:13.5px;cursor:pointer}
+.pbtn.ghost{background:#fff;color:#606266}
+/* 下单弹窗 */
+.ordr{border:1px solid #e4e9f2;border-radius:8px;overflow:hidden;margin-bottom:14px}
+.ordr .orow{display:flex;align-items:center;padding:11px 16px;border-bottom:1px dashed #edf1f6;font-size:13.5px}
+.ordr .orow:last-child{border-bottom:none}
+.ordr .orow b{width:96px;color:#909399;font-weight:400;flex-shrink:0}
+.qtyc{display:flex;align-items:center;gap:0;border:1px solid #dcdfe6;border-radius:6px;overflow:hidden}
+.qtyc span{width:32px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#f5f7fa;color:#606266;user-select:none}
+.qtyc span:hover{color:var(--sc)}
+.qtyc input{width:64px;height:30px;border:none;outline:none;text-align:center;font-size:13px}
+.ordtotal{display:flex;justify-content:space-between;align-items:baseline;background:#f2f8ff;border:1px solid #d4e6ff;border-radius:8px;padding:13px 18px;margin-top:4px}
+.ordtotal .amt{font-size:24px;font-weight:700;color:#F56C6C;font-family:DIN Alternate}
+.paysucc{text-align:center;padding:14px 0 6px}
+.paysucc .ok{width:68px;height:68px;border-radius:50%;background:#eefaf1;color:#52c41a;font-size:32px;line-height:68px;margin:0 auto 16px}
+/* 入驻申请（多步表单） */
+.jstep{display:flex;margin:30px 0 34px}
+.jstep .js{flex:1;text-align:center;position:relative}
+.jstep .js::before{content:'';position:absolute;top:15px;left:-50%;width:100%;height:2px;background:#e4e9f2}
+.jstep .js:first-child::before{display:none}
+.jstep .js.done::before,.jstep .js.cur::before{background:var(--sc)}
+.jstep .jd{width:32px;height:32px;border-radius:50%;background:#e9edf4;color:#909399;display:inline-flex;align-items:center;justify-content:center;position:relative;z-index:1;font-size:14px}
+.jstep .js.done .jd{background:var(--sc);color:#fff}
+.jstep .js.cur .jd{background:#fff;color:var(--sc);border:2px solid var(--sc)}
+.jstep .jt{display:block;margin-top:6px;font-size:13px;color:#606266}
+.jstep .js.cur .jt{color:var(--sc);font-weight:600}
+.joinbox{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(10,30,60,.07);padding:16px 44px 44px;margin:26px 0 50px}
+.typecard{border:1.5px solid #e4e9f2;border-radius:10px;padding:18px;cursor:pointer;transition:.15s;flex:1}
+.typecard:hover{border-color:var(--sc)}
+.typecard.on{border-color:var(--sc);background:#f0f7ff;box-shadow:0 4px 14px rgba(23,127,255,.12)}
+.typecard h4{font-size:15px;display:flex;align-items:center;gap:8px}
+.typecard p{font-size:12.5px;color:#909399;margin-top:6px;line-height:1.7}
+.jform{display:grid;grid-template-columns:1fr 1fr;gap:16px 30px}
+.jform .jf{display:flex;flex-direction:column;gap:6px}
+.jform .jf.full{grid-column:1/-1}
+.jform label{font-size:13px;color:#606266}
+.jform label i{color:#e0455b;font-style:normal;margin-right:2px}
+.jform input,.jform select,.jform textarea{height:38px;border:1px solid #dcdfe6;border-radius:6px;padding:0 12px;font-size:13.5px;outline:none;background:#fff}
+.jform input:focus,.jform select:focus{border-color:var(--sc)}
+.jform textarea{height:84px;padding:10px 12px;line-height:1.7}
+.jupl{border:1.5px dashed #c9d4e4;border-radius:8px;padding:20px;text-align:center;color:#8fa3c2;cursor:pointer;font-size:13px;background:#fafcff}
+.jupl:hover{border-color:var(--sc);color:var(--sc)}
+.jupl.req::after{content:'*必传';display:block;color:#e0455b;font-size:11px;margin-top:4px}
+.agreebox{border:1px solid #e4e9f2;border-radius:8px;height:210px;overflow-y:auto;padding:16px 20px;font-size:12.5px;color:#606266;line-height:1.9;background:#fafcff}
+.agreechk{display:flex;gap:8px;align-items:flex-start;margin:16px 0;font-size:13px;cursor:pointer}
+.agreechk input{margin-top:3px}
+.jbtns{display:flex;justify-content:space-between;margin-top:28px}
+.jbtn{padding:11px 36px;border-radius:6px;font-size:14px;cursor:pointer;border:1px solid #dcdfe6;background:#fff;color:#606266}
+.jbtn:hover{border-color:var(--sc);color:var(--sc)}
+.jbtn.p{background:var(--sc);border-color:var(--sc);color:#fff}
+.jbtn.p:hover{opacity:.9;color:#fff}
+.empty{padding:60px;text-align:center;color:var(--txt3)}
+/* 详情页组件 */
+.panel{background:#fff;border-radius:12px;padding:22px 26px;box-shadow:0 1px 5px rgba(10,30,60,.06);margin-bottom:16px}
+.dtabs{display:flex;flex-wrap:wrap;border-bottom:2px solid #e4e9f2;margin-bottom:16px;gap:4px}
+.dtabs .dtab{padding:9px 16px;cursor:pointer;color:#606266;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-2px}
+.dtabs .dtab.on{color:var(--sc);font-weight:600;border-bottom-color:var(--sc)}
+.kv2{display:flex;font-size:13px;padding:7px 0;border-bottom:1px dashed #edf1f6;color:#606266}
+.kv2 b{width:110px;color:#909399;font-weight:400;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="w"><span id="topbarWelcome">欢迎来到太原可信数据空间 · 数据交易门户</span>
+ <div class="tl"><span onclick="toast('二期原型：高质量数据集（复用一期列表页）')">高质量数据集</span><span onclick="toast('二期原型：公示入口（复用一期公示公告页）')">公示入口</span><span onclick="go('join')" style="color:var(--sc)">机构入驻</span></div></div></div>
+<header><div class="w hd">
+ <div class="logo"><div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9L2 6v6c0 1.7 4.5 4 10 4s10-2.3 10-4V6l-10 5z"/></svg></div><div><b id="logoTitle">数据交易门户</b><small id="logoSub">太原可信数据空间</small></div></div>
+ <nav class="menu" id="menu"></nav>
+ <div style="display:flex;align-items:center;gap:12px;flex-shrink:0"><span class="workbench" onclick="toast('二期原型：工作台（登录后进入数商/用户中心，复用一期）')">工作台</span><span class="login" onclick="toast('二期原型：登录/注册（复用一期登录页）')">登录</span></div>
+</div></header>
+<main id="main"></main>
+<footer><div class="w">
+ <div class="ft">
+  <div class="fl"><h5>联系方式</h5>
+   <div class="hot">📞 <b>0351-8687082</b><span>8:30-18:00</span></div>
+   <p>电子邮箱：service@sxdataex.com<br>地址：山西省太原市杏花岭区三桥街道山西国际贸易中心B座26层</p>
+   <div class="qr"><div class="q"><div class="qb">二维码</div>扫一扫关注公众号</div><div class="q"><div class="qb">二维码</div>扫一扫进入小程序</div></div>
+  </div>
+  <div class="fnav">
+   <div><h5>快捷导航</h5><p style="cursor:pointer" onclick="go('home')">首页</p><p style="cursor:pointer" onclick="go('products')">交易大厅</p><p style="cursor:pointer" onclick="go('demands')">需求大厅</p><p style="cursor:pointer" onclick="go('merchants')">数商大厅</p><p id="ftZone" style="cursor:pointer" onclick="go('zone')">特色专区</p></div>
+   <div><h5>核心优势</h5><p>数据交易</p><p>合规服务</p><p>数据资产</p><p>AI赋能</p></div>
+   <div><h5>帮助支持</h5><p style="cursor:pointer" onclick="toast('二期原型：帮助中心')">帮助中心</p><p style="cursor:pointer" onclick="toast('二期原型：公示入口（复用一期）')">公示入口</p><p style="cursor:pointer" onclick="go('join')">机构入驻</p><p style="cursor:pointer" onclick="toast('二期原型：问题咨询（在线客服）')">问题咨询</p></div>
+  </div>
+ </div>
+ <div class="fb">二期设计原型 · 示例数据 · 太原可信数据空间项目组 ｜ 视觉与命名对齐一期数据交易门户（30086）</div>
+</div></footer>
+<div class="floats">
+ <div class="fbtn" onclick="toast('二期原型：问题咨询（一期在线客服）')"><span class="fi">💬</span>咨询</div>
+ <div class="fbtn" onclick="toast('二期原型：我的收藏（复用一期 favorite）')"><span class="fi">☆</span>收藏</div>
+ <div class="fbtn" onclick="toast('二期原型：购物车（复用一期 trade_cart）')"><span class="fi">🛒</span>购物车<span class="cartn">2</span></div>
+ <div class="fbtn" onclick="window.scrollTo(0,0)"><span class="fi">↑</span>顶部</div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="pmask" id="pmask" onclick="if(event.target===this)pClose()"><div id="pmBox"></div></div>
+<script>
+/* 产品分类（仅 API 类 / 数据集）与筛选 */
+const PCAT={'企业信用评分API':'API类','企业信用报告（PDF）':'数据集','消费行为画像数据集':'数据集','平遥古城游客画像数据产品':'数据集','景区实时客流监测服务':'API类','医保基金反欺诈分析产品':'API类','三甲医院挂号就诊数据资源（脱敏）':'数据集','电力负荷预测数据集':'数据集','煤炭产业链景气指数产品':'API类','遥感影像预处理服务':'API类','全省耕地保护监测数据包':'数据集','精细化气象预报API':'API类','气象指数保险数据服务':'API类','物流轨迹查询产品':'API类','中欧班列运单数据资源':'数据集','煤炭产量运销存数据资源':'数据集','企业信用基础数据资源':'API类'};
+let PFILTER='全部';
+function pfSet(f){PFILTER=f;render()}
+/* ============ 空间配置（一套模板动态渲染；主空间文案对齐一期门户） ============ */
+const SPACES={
+ main:{id:'main',name:'数据交易门户',short:'主空间',color:'#177FFF',dark:'#0060D7',slogan:'释放数据价值 驱动数字经济',
+  desc:'国家级数据要素流通基础设施 · 山西枢纽构建安全、高效、可信的数据交易生态',
+  stats:[['入驻主体','46 家'],['在架产品','82 款'],['数据资源','122 项'],['累计交易','3,286 万元']]},
+ fin:{id:'fin',name:'金融可信数据空间',short:'金融',color:'#2f54eb',dark:'#1d39c4',slogan:'数据要素赋能金融风控与普惠信贷',
+  desc:'汇聚征信、工商、司法等金融相关数据资源，面向银行、保险、担保、小贷等机构提供合规风控数据服务。',
+  stats:[['入驻机构','9 家'],['在架产品','18 款'],['数据资源','23 项'],['空间成交','682 万元']]},
+ tour:{id:'tour',name:'文旅可信数据空间',short:'文旅',color:'#13a7a7',dark:'#0d7d7d',slogan:'以文塑旅 · 以旅彰文 · 激活文旅数据价值',
+  desc:'面向景区、文博单位、OTA 平台与文旅集团，提供客流分析、游客画像、精准营销等数据服务。',
+  stats:[['入驻主体','6 家'],['在架产品','12 款'],['数据资源','16 项'],['空间成交','218 万元']]},
+ med:{id:'med',name:'医疗健康可信数据空间',short:'医疗健康',color:'#3fa63f',dark:'#2b7c2b',slogan:'可信流通的健康医疗数据协同网络',
+  desc:'在隐私保护与合规前提下，促进医疗、医保、医药数据要素的安全流通与科研应用。',
+  stats:[['入驻机构','5 家'],['在架产品','11 款'],['数据资源','19 项'],['空间成交','196 万元']]},
+ ind:{id:'ind',name:'工业能源可信数据空间',short:'工业能源',color:'#e07b1c',dark:'#b25e0d',slogan:'工业数据驱动智能制造与能源转型',
+  desc:'服务能源集团、装备制造与工业园区，贯通产运销存数据，支撑能碳管理、设备预测性维护等场景。',
+  stats:[['入驻企业','7 家'],['在架产品','15 款'],['数据资源','27 项'],['空间成交','874 万元']]},
+ geo:{id:'geo',name:'地理时空可信数据空间',short:'地理时空',color:'#722ed1',dark:'#531dab',slogan:'时空信息可信共享 · 服务数字孪生',
+  desc:'汇聚遥感影像、测绘地理、自然资源时空数据，服务国土监测、城市规划、应急管理等场景。',
+  stats:[['入驻单位','4 家'],['在架产品','9 款'],['数据资源','12 项'],['空间成交','128 万元']]},
+ wx:{id:'wx',name:'气象可信数据空间',short:'气象',color:'#1890ff',dark:'#0e6fd0',slogan:'气象数据服务农业保险与双碳经济',
+  desc:'面向农业、保险、新能源、交通等行业提供精细化气象数据与指数服务。',
+  stats:[['入驻单位','3 家'],['在架产品','6 款'],['数据资源','8 项'],['空间成交','96 万元']]},
+ log:{id:'log',name:'物流运输可信数据空间',short:'物流运输',color:'#eb2f96',dark:'#b81d75',slogan:'可信物流数据贯通供应链上下游',
+  desc:'面向物流企业、口岸、商贸流通企业提供运单、轨迹、仓储等数据服务与供应链协同。',
+  stats:[['入驻企业','5 家'],['在架产品','10 款'],['数据资源','14 项'],['空间成交','156 万元']]}
+};
+const SPACELIST=[SPACES.main,SPACES.fin,SPACES.tour,SPACES.med,SPACES.ind,SPACES.geo,SPACES.wx,SPACES.log];
+let CUR='geo';
+const SPACE=()=>SPACES[CUR];
+/* ============ 示例数据 ============ */
+const PRODUCTS=[
+ ['fin','企业信用评分API','山西金信征信','API 计费 · 0.2元/次','金融风控','基于全省 480 万市场主体公开数据的企业综合信用评分，支撑信贷准入、反欺诈等 20+ 场景','高频'],
+ ['fin','企业信用报告（PDF）','山西金信征信','50 元/份','金融尽调','涵盖工商、司法、经营、关联关系等维度的企业信用报告',''],
+ ['fin','消费行为画像数据集','晋商消费金融','年订阅 · 12万/年','精准营销','合规脱敏后的消费行为标签数据集，适用金融营销与风控建模',''],
+ ['tour','平遥古城游客画像数据产品','山西文旅大数据','年订阅 · 12万/年','客流分析','游客来源、停留时长、消费偏好的脱敏画像产品','高频'],
+ ['tour','景区实时客流监测服务','山西文旅大数据','API 计费','智慧景区','全省重点景区实时客流监测与拥挤度预警',''],
+ ['med','医保基金反欺诈分析产品','山西卫宁数据','项目制','基金监管','基于医保结算数据的欺诈行为识别与风险评分产品',''],
+ ['med','三甲医院挂号就诊数据资源（脱敏）','省卫健委统计信息中心','授权共享','科研应用','按课题授权的就诊数据脱敏共享资源',''],
+ ['ind','电力负荷预测数据集','山西电力交易中心','年订阅','能碳管理','全省分行业电力负荷预测数据，支撑用能调度与节能','高频'],
+ ['ind','煤炭产业链景气指数产品','山西焦煤集团','年订阅 · 8万/年','产业分析','基于产运销存数据加工的产业链景气指数',''],
+ ['geo','遥感影像预处理服务','山西省测绘院','300 元/景','自然资源','卫星遥感影像正射校正、云检测等预处理服务',''],
+ ['geo','全省耕地保护监测数据包','山西省测绘院','项目制','国土监测','季度更新的耕地变化监测数据',''],
+ ['wx','精细化气象预报API','省气象服务中心','API · 0.05元/次','气象服务','公里级、逐小时精细化气象预报接口','高频'],
+ ['wx','气象指数保险数据服务','省气象服务中心','项目制','农业保险','面向保险公司的气象指数计算与推送服务',''],
+ ['log','物流轨迹查询产品','华远陆港集团','API · 0.1元/次','供应链','中欧班列及全省干线物流轨迹查询服务',''],
+ ['log','中欧班列运单数据资源','华远陆港集团','年订阅','贸易流通','班列运单结构化数据，服务贸易分析与金融场景',''],
+ ['main','煤炭产量运销存数据资源','省能源局信息中心','授权共享','产业监测','全省煤炭产运销存月度数据资源',''],
+ ['main','企业信用基础数据资源','省市场监督管理局','API 查询','信用服务','全省市场主体登记与监管公开数据，按字段脱敏查询',''],
+];
+const DEMANDS=[
+ ['fin','供应链金融数据服务需求','晋商银行','希望获取核心企业确权数据支撑供应链金融业务','2026-10-19'],
+ ['med','医疗影像脱敏数据科研合作需求','某三甲医院','拟开展医学影像 AI 科研，寻求合规脱敏数据合作','2026-10-15'],
+ ['tour','游客轨迹分析数据采购需求','某5A景区管委会','用于景区动线优化与二次消费提升','2026-10-21'],
+ ['ind','园区能碳监测数据需求','某工业园区','园区级能耗监测与碳排核算数据服务','2026-10-18'],
+ ['geo','耕地保护遥感监测需求','省自然资源厅信息中心','高频遥感影像用于耕地"非农化"监测','2026-10-12'],
+ ['wx','光伏功率预测气象数据需求','某新能源集团','开展光伏电站功率预测需要精细化气象数据','2026-10-10'],
+ ['log','物流园区能耗监测需求','华远陆港集团','物流园区能耗数据监测与分析','2026-10-18'],
+ ['main','中小企业征信数据合作需求','太原市金融办','面向全市中小企业融资信用服务平台','2026-10-16'],
+];
+const NEWS=[
+ ['fin','金融空间首批 6 家机构完成数据产品上架','2026-10-20'],
+ ['fin','「企业信用评分API」接入某城商行风控系统','2026-10-12'],
+ ['tour','平遥古城游客画像产品年度续约','2026-09-28'],
+ ['med','医保基金反欺诈项目通过验收','2026-09-30'],
+ ['ind','山西焦煤集团数据中台项目启动','2026-10-21'],
+ ['geo','耕地保护监测数据包季度更新发布','2026-10-15'],
+ ['wx','气象指数保险服务落地首单','2026-10-11'],
+ ['log','中欧班列运单数据上线供应链金融场景','2026-10-12'],
+ ['main','山西省数据要素市场化配置改革方案出台','2026-10-15'],
+ ['main','交易所与山西焦煤集团签署数据合作协议','2026-10-20'],
+];
+const MERCHANTS=[
+ ['fin','山西金信征信','#2f54eb','征信 · 4 项资源'],
+ ['fin','晋商消费金融','#2f54eb','消费金融 · 1 项资源'],
+ ['tour','山西文旅大数据','#13a7a7','文旅数据 · 6 项资源'],
+ ['med','山西卫宁数据','#3fa63f','医疗数据服务'],
+ ['ind','山西焦煤集团','#e07b1c','能源数据 · 2 项资源'],
+ ['ind','山西电力交易中心','#e07b1c','电力数据 · 3 项资源'],
+ ['geo','山西省测绘院','#722ed1','时空数据 · 2 项资源'],
+ ['wx','省气象服务中心','#1890ff','气象数据 · 3 项资源'],
+ ['log','华远陆港集团','#eb2f96','物流数据 · 3 项资源'],
+];
+/* 一期核心优势四卡片（文案对齐一期门户原文） */
+const ADVS=[
+ ['📊','数据交易','#177FFF','数据产品挂牌、供需智能匹配、实时撮合交易，提供安全便捷的线上交易服务'],
+ ['🛡️','合规服务','#13a7a7','DEXC+智能合规审查、数据确权登记、合规评估报告，保障数据流通合法合规'],
+ ['💰','数据资产','#e0a23c','数据资产评估、入表服务、数据信托管理，实现数据资产价值最大化'],
+ ['🤖','AI赋能','#722ed1','高质量训练数据集、模型服务、算力调度，全方位支持AI研发与应用'],
+];
+/* 流程解析（对齐一期"流程解析"区块定位） */
+const FLOW=[
+ ['登记','主体入驻与实名认证','在线提交资质材料，平台审核通过后开通账号'],
+ ['挂牌','数据登记与产品上架','数据资源确权登记、数据产品上架审核与公示'],
+ ['交易','供需匹配与撮合成交','需求大厅/交易大厅撮合，在线签约与结算'],
+ ['交付','可信交付全程存证','订单履约交付，关键环节区块链存证可溯'],
+];
+/* 特色专区（对齐一期"特色专区"导航；专区=空间内运营主题位） */
+const ZONES=[
+ ['普惠金融主题周','金融','汇集信贷风控类产品，限时服务费 8 折','#2f54eb'],
+ ['文旅消费复苏专题','文旅','景区数据产品打包，助力黄金周营销','#13a7a7'],
+ ['能碳管理专题','工业能源','能碳监测数据产品与解决方案联合推广','#e07b1c'],
+ ['数据要素×AI 专题','综合','高质量训练数据集专区，服务大模型研发','#177FFF'],
+];
+/* ============ 渲染 ============ */
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function tag(t,c){const cls={primary:'',success:'g',warning:'o'}[c]||'';return `<span class="itag ${cls}">${t}</span>`}
+function refModal(title,reuse,add){
+ document.getElementById('pmBox').innerHTML=`<div class="pmodal"><div class="mh">${title}<span class="x" onclick="pClose()">×</span></div>
+ <div class="mb"><b>复用一期页面：</b>${reuse}<br><br><b>二期新增 / 调整：</b>${add||'无（零改造）'}</div>
+ <div class="mf"><button class="pbtn" onclick="pClose()">知道了</button></div></div>`;
+ document.getElementById('pmask').classList.add('show')}
+function pClose(){document.getElementById('pmask').classList.remove('show')}
+const PORTAL_FILE={main:'主空间',fin:'金融',tour:'文旅',med:'医疗健康',ind:'工业能源',geo:'地理时空',wx:'气象',log:'物流运输'};
+function sw(id){document.getElementById('switch').classList.remove('open');if(id===CUR)return;location.href='二期功能设计-门户端-'+PORTAL_FILE[id]+'.html'}
+function swNav(id){if(id===CUR){go('home')}else{location.href='二期功能设计-门户端-'+PORTAL_FILE[id]+'.html'}}
+function go(r){location.hash='#/'+r}
+function parseRoute(){
+ const h=(location.hash||'#/home').replace('#/','');
+ const rt=h.split('?')[0];
+ return rt||'home'}
+function renderShell(){
+ const s=SPACE();
+ document.documentElement.style.setProperty('--sc',s.color);
+ document.documentElement.style.setProperty('--scd',s.dark);
+ document.getElementById('logoTitle').textContent=s.id==='main'?'数据交易门户':s.name;
+ document.getElementById('logoSub').textContent=s.id==='main'?'太原可信数据空间':`行业子空间 · ${s.slogan}`;
+ document.getElementById('topbarWelcome').textContent=s.id==='main'?'欢迎来到太原可信数据空间 · 数据交易门户':'欢迎来到'+s.name;
+ const route=parseRoute();
+ /* 导航命名对齐一期：首页/交易大厅/需求大厅/数商大厅/特色专区/新闻中心；子空间不提供特色专区与新闻中心 */
+ const navItems=CUR==='main'
+  ?[['home','首页'],['products','交易大厅'],['demands','需求大厅'],['merchants','数商大厅'],['zone','特色专区'],['news','新闻中心']]
+  :[['home','首页'],['products','交易大厅'],['demands','需求大厅'],['merchants','数商大厅'],['about','空间介绍'],['join','入驻申请']];
+ document.getElementById('menu').innerHTML=navItems
+  .map(m=>`<a class="${route===m[0]?'on':''}" onclick="go('${m[0]}')">${m[1]}</a>`).join('');
+ const fz=document.getElementById('ftZone');if(fz)fz.style.display=CUR==='main'?'':'none';
+}
+function prods(space){return PRODUCTS.filter(p=>(space==='main'||p[0]===space)&&(PFILTER==='全部'||PCAT[p[1]]===PFILTER))}
+function dems(space){return DEMANDS.filter(d=>space==='main'?true:d[0]===space)}
+function news(space){return NEWS.filter(n=>space==='main'?true:n[0]===space).slice(0,6)}
+function merch(space){return MERCHANTS.filter(m=>space==='main'?true:m[0]===space)}
+function pcard(p){return `<div class="pcard" onclick="pd('${p[1]}')">
+ <div><span class="itag">${PCAT[p[1]]||'数据产品'}</span><span class="itag" style="background:#f0f2f5;color:#909399">${p[4]}</span>${p[6]?`<span class="itag g">${p[6]}</span>`:''}</div>
+ <h4>${p[1]}</h4><div class="desc">${p[5]}</div>
+ <div class="meta"><span>${p[2]}</span><span class="price">${p[3]}</span></div></div>`}
+/* ============ 首页（区块命名对齐一期：核心优势/行业空间/流程解析/核心产品） ============ */
+function pageHome(){
+ const s=SPACE(),ps=prods(CUR);
+ const spaceBlk=CUR==='main'
+  ?`<section class="blk"><div class="w">
+    <div class="bh"><div class="bt"><h2>行业空间</h2></div><div class="sub">特色赋能空间，共建共享生态群 —— 预置 7 类行业可信数据空间</div></div>
+    <div class="spgrid">${SPACELIST.filter(x=>x.id!=='main').map(x=>`<div class="spcard" onclick="swNav('${x.id}')">
+      <div class="si" style="background:linear-gradient(135deg,${x.color},${x.dark})">${x.short[0]}</div>
+      <h4>${x.name}</h4><div class="sd">${x.slogan}</div>
+      <div class="sm"><span>产品 <b>${x.stats[1][1]}</b></span><span>资源 <b>${x.stats[2][1]}</b></span><span style="color:${x.color};font-weight:600">进入空间 →</span></div>
+     </div>`).join('')}</div>
+   </div></section>`
+  :`<section class="blk"><div class="w">
+    <div class="bh"><div class="bt"><h2>${s.short}空间数据</h2></div><div class="sub">${s.desc}</div></div>
+    <div class="grid3">${s.stats.map(x=>`<div class="adv" style="padding:20px"><div class="ai" style="width:auto;background:none;color:${s.color};font-size:24px;font-family:DIN Alternate;font-weight:700">${x[1]}</div><h4 style="margin-top:4px">${x[0]}</h4></div>`).join('')}
+     <div class="adv" style="padding:20px;cursor:pointer" onclick="go('join')"><div class="ai" style="width:44px;height:44px;background:${s.color};font-size:20px">+</div><h4>申请加入本空间</h4><p>入驻即可上架数据、响应需求</p></div>
+    </div>
+   </div></section>`;
+ return `<div class="banner"><div class="w bnin">
+  <h1>${s.slogan}</h1><div class="slog">${s.desc}</div>
+  <div class="bbtns"><div class="bbtn p" onclick="go('products')">进入交易大厅</div><div class="bbtn g" onclick="go('demands')">发布数据需求</div><div class="bbtn g" onclick="go('join')">${s.id==='main'?'机构入驻申请':'申请加入本空间'}</div></div>
+  <div class="bstats">${s.stats.map(x=>`<div class="bstat"><div class="v">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('')}</div>
+ </div></div>
+ <section class="blk"><div class="w">
+  <div class="bh"><div class="bt"><h2>核心优势</h2></div><div class="sub">全方位的数据要素流通服务，助力企业数字化转型</div></div>
+  <div class="advgrid">${ADVS.map(a=>`<div class="adv"><div class="ai" style="background:linear-gradient(135deg,${a[2]},${a[2]}cc)">${a[0]}</div><h4>${a[1]}</h4><p>${a[3]}</p></div>`).join('')}</div>
+ </div></section>
+ ${spaceBlk}
+ <section class="blk"><div class="w">
+  <div class="bh"><div class="bt"><h2>流程解析</h2></div><div class="sub">提供一站式合规服务，助力企业深挖数据价值</div></div>
+  <div class="flow">${FLOW.map((f,i)=>`<div class="fstep"><div class="fd">${i+1}</div><h5>${f[0]} · ${f[1]}</h5><p>${f[2]}</p></div>`).join('')}</div>
+ </div></section>
+ <section class="blk"><div class="w">
+  <div class="bh"><div class="bt"><h2>核心产品</h2></div><div class="sub">精选高质量数据产品，覆盖多个行业领域${CUR==='main'?'':' · 归属'+SPACE().short+'空间'}</div></div>
+  <div class="grid">${ps.slice(0,4).map(pcard).join('')||'<div class="empty">暂无产品</div>'}</div>
+  <div style="text-align:center;margin-top:22px"><span class="fchip" style="cursor:pointer" onclick="go('products')">查看更多产品 →</span></div>
+ </div></section>`}
+/* 交易大厅 */
+function pageProducts(){
+ const ps=prods(CUR);
+ return `<div class="pagehead"><div class="w"><h1>交易大厅</h1><div class="sub">当前空间：${SPACE().id==='main'?'主空间':SPACE().name} ｜ 共 ${ps.length} 款在架数据产品（切换空间查看各行业空间产品）</div></div></div>
+ <div class="w"><div class="filterbar">
+  <span class="fchip ${PFILTER==='全部'?'on':''}" onclick="pfSet('全部')">全部</span><span class="fchip ${PFILTER==='API类'?'on':''}" onclick="pfSet('API类')">API 类</span><span class="fchip ${PFILTER==='数据集'?'on':''}" onclick="pfSet('数据集')">数据集</span>
+  <div class="fsrch"><input placeholder="搜索产品名称 / 场景关键词"><button class="go">搜 索</button></div>
+ </div>
+ <div class="pgrid">${ps.map(pcard).join('')}</div></div>`}
+/* 需求大厅 */
+function pageDemands(){
+ const ds=dems(CUR);
+ return `<div class="pagehead"><div class="w"><h1>需求大厅</h1><div class="sub">当前空间：${SPACE().id==='main'?'主空间':SPACE().name} ｜ 已上架需求 ${ds.length} 条，登录后可响应需求</div></div></div>
+ <div class="w"><div class="filterbar">
+  <span class="fchip on">全部</span><span class="fchip">数据采购</span><span class="fchip">数据服务</span><span class="fchip">数据合作</span>
+  <div class="fsrch"><input placeholder="搜索需求关键词"><button class="go">搜 索</button></div>
+ </div>
+ <div style="margin:24px 0 40px">${ds.map(d=>`<div class="dline" onclick="dd('${d[1]}')">
+  <div class="di">需</div>
+  <div style="flex:1"><h4 style="font-size:14.5px">${d[1]}</h4><div class="dm" style="font-size:12.5px;color:var(--txt3);margin-top:3px">${d[3]}</div></div>
+  <div style="text-align:right;font-size:12px;color:var(--txt3);white-space:nowrap">${d[2]}<br>${d[4]}</div>
+ </div>`).join('')}</div></div>`}
+/* 数商大厅 */
+function pageMerchants(){
+ return `<div class="pagehead"><div class="w"><h1>数商大厅</h1><div class="sub">当前空间：${SPACE().id==='main'?'主空间':SPACE().name} ｜ 入驻数据提供方与生态服务商</div></div></div>
+ <div class="w"><div class="pgrid" style="grid-template-columns:repeat(3,1fr)">${merch(CUR).map(m=>`<div class="mcard" style="padding:26px" onclick="md('${m[1]}')"><div class="av" style="width:60px;height:60px;font-size:22px;border-radius:14px">${m[1][2]}</div><h4 style="margin-top:12px;font-size:16px">${m[1]}</h4><div class="mm">${m[3]}</div></div>`).join('')}</div></div>`}
+/* 特色专区（对齐一期导航命名；专区=空间内运营主题位） */
+function pageZone(){
+ const zs=CUR==='main'?ZONES:ZONES.filter(z=>z[1]===SPACE().short||z[1]==='综合');
+ return `<div class="pagehead"><div class="w"><h1>特色专区</h1><div class="sub">特色赋能空间，共建共享生态群 ｜ 专区为${SPACE().id==='main'?'平台':'空间'}内的运营主题位，由运营方配置产品组合与活动</div></div></div>
+ <div class="w"><div class="pgrid" style="grid-template-columns:repeat(4,1fr);margin-top:26px">
+  ${(zs.length?zs:ZONES).map(z=>`<div class="pcard" style="border-top-color:${z[3]}" onclick="zd('${z[0]}')">
+   <div><span class="itag" style="background:${z[3]}1a;color:${z[3]}">${z[1]}</span></div>
+   <h4 style="margin-top:10px">${z[0]}</h4><div class="desc">${z[2]}</div>
+   <div class="meta"><span>主题产品 6 款</span><span style="color:${z[3]};font-weight:600">进入专区 →</span></div>
+  </div>`).join('')}
+ </div></div>`}
+/* 新闻中心 */
+function pageNews(){
+ return `<div class="pagehead"><div class="w"><h1>新闻中心</h1><div class="sub">当前空间：${SPACE().id==='main'?'主空间':SPACE().name} ｜ 资讯 / 公示 / 公告</div></div></div>
+ <div class="w" style="margin:24px auto 40px"><div style="background:#fff;border-radius:12px;padding:8px 20px;box-shadow:0 1px 5px rgba(10,30,60,.06)">
+ ${NEWS.filter(n=>CUR==='main'||n[0]===CUR).map(n=>`<div class="newsli" onclick="nd('${n[1]}')"><span>【${SPACES[n[0]].short}】${n[1]}</span><span class="nd">${n[2]}</span></div>`).join('')}
+ </div></div>`}
+/* 空间介绍 */
+function pageAbout(){
+ const s=SPACE();
+ return `<div class="pagehead"><div class="w"><h1>空间介绍</h1><div class="sub">${s.id==='main'?'太原可信数据空间 · 数据交易门户':s.name}</div></div></div>
+ <div class="w" style="margin:26px auto 40px"><div class="w" style="background:#fff;border-radius:12px;padding:30px 36px;box-shadow:0 1px 5px rgba(10,30,60,.06);max-width:100%">
+  <h3 style="font-size:18px;margin-bottom:14px">${s.slogan}</h3>
+  <p style="line-height:2;color:var(--txt2)">${s.desc}</p>
+  <p style="line-height:2;color:var(--txt2);margin-top:10px">${s.id==='main'
+   ?'太原可信数据空间是国家级数据要素流通基础设施 · 山西枢纽，遵循国家可信数据空间发展政策与山西省数据要素市场化配置改革要求，提供数据交易、合规服务、数据资产、AI赋能四类核心服务，平台内所有数据产品均经过登记、审核与公示程序，交易全程区块链存证、可信可溯。'
+   :'本空间由太原可信数据空间主空间开设，空间内所有数据产品均经过登记、审核与公示程序，交易全程区块链存证、可信可溯。'}</p>
+  <div style="display:flex;gap:14px;margin-top:22px">${s.stats.map(x=>`<div style="flex:1;background:#f2f8ff;border-radius:10px;padding:16px;text-align:center"><div style="font-size:22px;font-weight:700;color:${s.color}">${x[1]}</div><div style="font-size:12.5px;color:var(--txt3)">${x[0]}</div></div>`).join('')}</div>
+  <div style="margin-top:24px"><button style="background:${s.color};color:#fff;border:none;padding:11px 26px;border-radius:6px;font-size:14px;cursor:pointer" onclick="go('join')">${s.id==='main'?'机构入驻申请':'申请加入本空间'}</button><span class="mm" style="margin-left:12px">加入后可上架数据资源/产品、响应需求、参与本空间运营活动</span></div>
+ </div></div>`}
+/* 入驻申请（多步表单：类型 → 主体信息 → 资质材料） */
+let JTYPE='PROVIDER',JCUR=1;
+const JTYPES={PROVIDER:['数据提供方','拥有数据资源/产品，希望在空间内上架与运营','#177FFF'],DEMANDER:['需求方','希望采购数据产品或获取数据服务','#67C23A'],SERVER:['服务商','提供数据治理、建模、合规、集成等专业服务','#E6A23C']};
+function jStep(n){
+ JCUR=n;
+ for(let i=1;i<=4;i++){const el=document.getElementById('js'+i);if(el)el.style.display=(i===n?'block':'none')}
+ const st=document.getElementById('jsteps');if(st)st.style.display=(n===4?'none':'flex');
+ const jb=document.getElementById('jbtns');if(jb)jb.style.display=(n===4?'none':'flex');
+ for(let i=1;i<=3;i++){const d=document.getElementById('jsd'+i);if(d){d.className='js '+(i<n?'done':i===n?'cur':'');d.querySelector('.jd').innerHTML=i<n?'✓':i}}
+ for(let i=2;i<=3;i++){const b=document.getElementById('jb-'+i);if(b)b.style.display=(i===n+1?'inline-block':'none')}
+ const sub=document.getElementById('jb-sub');if(sub)sub.style.display=(n===3?'inline-block':'none');
+ const prev=document.getElementById('jb-prev');if(prev)prev.style.display=(n>1?'inline-block':'none');
+}
+function jPrev(){if(JCUR>1)jStep(JCUR-1)}
+function jType(t){JTYPE=t;document.querySelectorAll('.typecard').forEach(c=>c.classList.remove('on'));const el=document.getElementById('tc-'+t);if(el)el.classList.add('on')}
+function jSubmit(){jStep(4);toast('入驻申请已提交，编号 EA-20261022-0'+(Math.floor(Math.random()*900)+100))}
+function pageJoin(){
+ const s=SPACE();
+ const typeCards=Object.entries(JTYPES).map(([k,v])=>`<div class="typecard ${JTYPE===k?'on':''}" id="tc-${k}" onclick="jType('${k}')">
+   <h4><span style="width:10px;height:10px;border-radius:50%;background:${v[2]};display:inline-block"></span>${v[0]}${JTYPE===k?' ✓':''}</h4><p>${v[1]}</p></div>`).join('');
+ const jf=(l,ph,req,val,full)=>`<div class="jf ${full?'full':''}"><label>${req?'<i>*</i>':''}${l}</label><input placeholder="${ph||''}" value="${val||''}"></div>`;
+ return `<div class="pagehead"><div class="w"><h1>${s.id==='main'?'机构入驻申请':'申请加入 '+s.name}</h1><div class="sub">在线填写信息 → 提交资质证明，平台 1-3 个工作日内完成审核（表单字段参考一期企业实名认证，二期扩展服务商类型）</div></div></div>
+ <div class="w"><div class="joinbox">
+  <div class="jstep" id="jsteps">
+   ${['选择类型与空间','填写主体信息','上传资质材料'].map((t,i)=>`<div class="js ${i===0?'cur':''}" id="jsd${i+1}"><span class="jd">${i+1}</span><span class="jt">${t}</span></div>`).join('')}
+  </div>
+  <div id="js1">
+   <div style="display:flex;gap:14px;margin-bottom:24px">${typeCards}</div>
+   <div class="jform">
+    <div class="jf"><label><i>*</i>申请加入的空间</label><select>
+     <option selected>${s.id==='main'?'主空间（太原可信数据空间）':s.name}</option>
+     ${SPACELIST.filter(x=>x.id!==CUR).map(x=>`<option>${x.id==='main'?'主空间（太原可信数据空间）':x.name}</option>`).join('')}</select></div>
+    <div class="jf"><label>申请来源渠道</label><select><option>门户自主申请</option><option>招商活动</option><option>伙伴推荐</option></select></div>
+   </div>
+   <div style="background:#f2f8ff;border:1px solid #d4e6ff;border-radius:6px;padding:10px 14px;font-size:12.5px;color:#3a6db0;margin-top:18px">
+    ${JTYPE==='SERVER'?'服务商入驻需通过能力认证（能力名称/资质/成功案例），入驻后能力将进入生态能力目录。':'审核通过后将自动开通平台账号，并可在「工作台 → 我的认证」中完成经办人与实名信息维护（沿用一期流程）。'}</div>
+  </div>
+  <div id="js2" style="display:none">
+   <div class="jform">
+    ${jf('企业名称','请输入与营业执照一致的企业全称',1,'')}
+    ${jf('统一社会信用代码','18 位社会信用代码',1)}
+    ${jf('所属行业','如：金融 / 工业能源 / 信息技术',1)}
+    ${jf('注册资本','如：5000 万元')}
+    ${jf('联系人姓名','',1)}
+    ${jf('联系人职务','')}
+    ${jf('手机号码','',1)}
+    ${jf('电子邮箱','')}
+    <div class="jf full"><label><i>*</i>注册地址</label><input placeholder="省 / 市 / 区详细地址"></div>
+    <div class="jf full"><label>主营业务简介</label><textarea placeholder="简要说明主营业务、数据相关业务情况（服务商请说明核心服务能力）"></textarea></div>
+   </div>
+  </div>
+  <div id="js3" style="display:none">
+   <p style="font-size:13px;color:#606266;margin-bottom:16px">按入驻类型上传资质材料（支持 PDF / JPG / PNG，单个文件 ≤ 20MB）：</p>
+   <div class="jform" style="grid-template-columns:repeat(3,1fr);gap:16px">
+    <div class="jupl req" onclick="toast(\'演示原型：已模拟选择文件并上传\')">点击上传<br><b>营业执照</b><br><span style="font-size:11px">所有类型必传</span></div>
+    <div class="jupl" onclick="toast(\'演示原型：已模拟选择文件并上传\')">点击上传<br><b>行业资质证明</b><br><span style="font-size:11px">${JTYPE==='PROVIDER'?'如：数据资源权属/来源证明':JTYPE==='SERVER'?'如：ISO27001、CMMI 等认证':'非必传'}</span></div>
+    <div class="jupl req" onclick="toast(\'演示原型：已模拟选择文件并上传\')">点击上传<br><b>数据安全承诺书</b><br><span style="font-size:11px">平台模板下载后签署</span></div>
+    <div class="jupl" onclick="toast(\'演示原型：已模拟选择文件并上传\')">点击上传<br><b>补充材料（选传）</b><br><span style="font-size:11px">代理授权书等</span></div>
+   </div>
+   <p style="font-size:12.5px;color:#909399;margin-top:16px">材料清单按入驻类型配置化维护（管理端「生态管理 → 入驻与资质审核」中可配置），证照临期系统将自动提醒补传。</p>
+  </div>
+  <div id="js4" style="display:none;text-align:center;padding:30px 0 10px">
+   <div style="width:64px;height:64px;border-radius:50%;background:#eefaf1;color:#52c41a;font-size:30px;line-height:64px;margin:0 auto 16px">✓</div>
+   <h3 style="font-size:19px">入驻申请提交成功</h3>
+   <p style="font-size:13px;color:#606266;margin-top:10px">申请编号：<b>EA-20261022-0836</b> ｜ 申请空间：<b>${s.id==='main'?'主空间':s.name}</b> ｜ 类型：<b>${JTYPES[JTYPE][0]}</b></p>
+   <p style="font-size:12.5px;color:#909399;margin-top:8px">平台将在 1-3 个工作日内完成资质审核，审核结果将通过短信与站内消息通知；登录后可在「工作台 → 我的认证」查看进度。审核通过后自动开通账号并建立电子档案。</p>
+   <div style="margin-top:24px;display:flex;justify-content:center;gap:14px"><button class="jbtn" onclick="go('home')">返回首页</button><button class="jbtn p" onclick="refModal('申请进度查看','一期《用户中心 → 我的认证 → 审核状态》页沿用（accountVerification 模块）。','新增服务商类型进度展示')">查看申请进度说明</button></div>
+  </div>
+  <div class="jbtns" id="jbtns">
+   <button class="jbtn" id="jb-prev" onclick="jPrev()" style="display:none">上一步</button>
+   <div style="display:flex;gap:12px">
+    <button class="jbtn p" id="jb-2" onclick="jStep(2)">下一步：填写主体信息</button>
+    <button class="jbtn p" id="jb-3" onclick="jStep(3)" style="display:none">下一步：上传资质材料</button>
+    <button class="jbtn p" id="jb-sub" onclick="jSubmit()" style="display:none">提交入驻申请</button>
+   </div>
+  </div>
+ </div></div>`}
+/* ============ 详情下钻页 ============ */
+let SELP=null,SELD=null,SELM=null,SELN=null,SELZ=null;
+let PD_TAB=0;function pdTab(n){PD_TAB=n;render()}
+function pd(name){SELP=PRODUCTS.find(p=>p[1]===name)||PRODUCTS[0];PD_TAB=0;location.hash='#/pdetail'}
+function dd(name){SELD=DEMANDS.find(d=>d[1]===name)||DEMANDS[0];location.hash='#/ddetail'}
+function md(name){SELM=MERCHANTS.find(m=>m[1]===name)||MERCHANTS[0];location.hash='#/mdetail'}
+function nd(title){SELN=NEWS.find(n=>n[1]===title)||NEWS[0];location.hash='#/ndetail'}
+function zd(title){SELZ=ZONES.find(z=>z[0]===title)||ZONES[0];location.hash='#/zdetail'}
+const ZMAP={'金融':'fin','文旅':'tour','工业能源':'ind','综合':null};
+function ptbl(cols,rows){let h='<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr>'+cols.map(c=>`<th style="text-align:left;background:#f5f8fc;padding:8px 12px;border:1px solid #e4e9f2;color:#606266">${c}</th>`).join('')+'</tr>';rows.forEach(r=>{h+='<tr>'+r.map(v=>`<td style="padding:8px 12px;border:1px solid #e4e9f2;color:#606266">${v}</td>`).join('')+'</tr>'});return h+'</table>'}
+
+/* ===== 产品详情三页签内容动态化（按产品/空间） ===== */
+const SPEC_BY_PRODUCT={
+ '企业信用评分API':{f:[['entity_name','STRING','企业名称（统一社会信用代码）'],['score','INT','信用评分（300-900）'],['risk_level','STRING','风险等级（低/中/高）'],['update_time','DATETIME','数据更新时间']],v:'2.4 亿条',d:'API 授权查询'},
+ '企业信用报告（PDF）':{f:[['report_no','STRING','报告编号'],['subject_name','STRING','报告主体名称'],['credit_level','STRING','信用等级（AAA-C）'],['penalty_count','INT','近三年行政处罚条数'],['update_date','DATE','报告生成日期']],v:'按查询实时生成',d:'PDF 受控下载'},
+ '消费行为画像数据集':{f:[['user_id','STRING','用户唯一标识（脱敏）'],['age_band','STRING','年龄段'],['consume_category','STRING','消费品类'],['consume_freq','INT','月均消费次数'],['avg_amount','DECIMAL','客单价（元）']],v:'6,800 万条',d:'受控下载 / API 授权查询'},
+ '平遥古城游客画像数据产品':{f:[['tourist_id','STRING','游客唯一标识（脱敏）'],['age_band','STRING','年龄段（18-25/26-35/36-45/46+）'],['home_region','STRING','客源地（省 / 市）'],['visit_freq','INT','年内到访次数'],['stay_duration','DECIMAL','平均停留时长（小时）'],['consumption_level','STRING','消费等级（低 / 中 / 高）']],v:'8,600 万条（近三年）',d:'受控下载 / API 授权查询'},
+ '景区实时客流监测服务':{f:[['zone_id','STRING','监测区域编码'],['realtime_flow','INT','实时在园人数'],['crowd_density','DECIMAL','拥挤度指数（0-1）'],['forecast_1h','INT','未来 1 小时预测人数']],v:'实时流数据（5 分钟刷新）',d:'API 授权查询'},
+ '医保基金反欺诈分析产品':{f:[['claim_id','STRING','结算单号（脱敏）'],['hospital_id','STRING','医疗机构编码'],['fraud_score','DECIMAL','欺诈嫌疑评分（0-100）'],['risk_flag','STRING','预警等级（低/中/高）'],['rule_hit','STRING','命中监管规则']],v:'9,400 万条',d:'API 授权查询'},
+ '三甲医院挂号就诊数据资源（脱敏）':{f:[['visit_id','STRING','就诊流水号（脱敏）'],['dept_name','STRING','就诊科室'],['reg_channel','STRING','挂号渠道'],['wait_minutes','INT','平均候诊时长（分钟）'],['diag_code','STRING','ICD-10 诊断编码（脱敏）']],v:'1.2 亿条',d:'隐私计算环境受控下载 / 授权查询'},
+ '电力负荷预测数据集':{f:[['region_code','STRING','区域编码'],['forecast_time','DATETIME','预测时点'],['load_forecast','DECIMAL','负荷预测（MW）'],['confidence','DECIMAL','预测置信度（%）'],['time_granularity','STRING','颗粒度（15min/1h/日）']],v:'4,800 万条',d:'数据包下载 / API 授权查询'},
+ '煤炭产业链景气指数产品':{f:[['index_code','STRING','指数编码'],['stat_period','STRING','统计期（月）'],['index_value','DECIMAL','指数值'],['yoy_change','DECIMAL','同比变化（%）']],v:'按月更新（2019 年起）',d:'API 授权查询'},
+ '煤炭产量运销存数据资源':{f:[['mine_id','STRING','生产单位编码'],['output_qty','DECIMAL','当期产量（万吨）'],['rail_out_qty','DECIMAL','铁路外运量（万吨）'],['stock_qty','DECIMAL','期末库存（万吨）'],['stat_period','STRING','统计周期']],v:'3,600 万条',d:'数据包下载 / API 授权查询'},
+ '遥感影像预处理服务':{f:[['scene_id','STRING','影像场景号'],['sensor','STRING','传感器'],['resolution','STRING','分辨率（米）'],['cloud_cover','DECIMAL','云量（%）'],['process_level','STRING','处理级别（L1/L2/L4）']],v:'42 TB 影像成果',d:'受控下载（涉密数据走审批通道）'},
+ '全省耕地保护监测数据包':{f:[['patch_id','STRING','图斑编号'],['land_type','STRING','地类'],['area_mu','DECIMAL','面积（亩）'],['change_type','STRING','变化类型（新增 / 减少）'],['period','STRING','监测期']],v:'156 万个图斑',d:'受控下载'},
+ '精细化气象预报API':{f:[['grid_id','STRING','网格编号'],['forecast_time','DATETIME','预报时次'],['temperature','DECIMAL','气温（℃）'],['precipitation','DECIMAL','降水量（毫米）'],['wind_speed','DECIMAL','风速（米/秒）']],v:'5.2 亿条',d:'API 授权查询'},
+ '气象指数保险数据服务':{f:[['index_type','STRING','指数类型（降水 / 气温 / 台风）'],['period','STRING','保险期间'],['trigger_value','DECIMAL','触发阈值'],['payout_basis','STRING','赔付基准']],v:'按保单期间生成',d:'API 授权查询'},
+ '物流轨迹查询产品':{f:[['waybill_id','STRING','运单号（脱敏）'],['node_name','STRING','作业节点'],['node_time','DATETIME','节点时间'],['status','STRING','物流状态'],['delay_minutes','INT','节点滞留时长（分钟）']],v:'9,800 万条',d:'API 授权查询'},
+ '中欧班列运单数据资源':{f:[['waybill_no','STRING','运单号'],['depart_station','STRING','发站'],['arrive_station','STRING','到站'],['cargo_type','STRING','货类'],['cargo_weight','DECIMAL','货重（吨）']],v:'320 万条',d:'数据包订阅'},
+ '企业信用基础数据资源':{f:[['entity_name','STRING','企业名称'],['reg_status','STRING','登记状态'],['reg_capital','DECIMAL','注册资本（万元）'],['industry','STRING','行业分类'],['update_time','DATETIME','更新时间']],v:'5,800 万条',d:'API 授权查询'}
+};
+const SPEC_BY_SPACE={
+ fin:SPEC_BY_PRODUCT['企业信用评分API'],
+ tour:SPEC_BY_PRODUCT['平遥古城游客画像数据产品'],
+ med:SPEC_BY_PRODUCT['三甲医院挂号就诊数据资源（脱敏）'],
+ ind:SPEC_BY_PRODUCT['煤炭产量运销存数据资源'],
+ geo:SPEC_BY_PRODUCT['遥感影像预处理服务'],
+ wx:SPEC_BY_PRODUCT['精细化气象预报API'],
+ log:SPEC_BY_PRODUCT['物流轨迹查询产品'],
+ main:SPEC_BY_PRODUCT['企业信用基础数据资源']
+};
+function specTable(p){
+ const sp=SPEC_BY_PRODUCT[p[1]]||SPEC_BY_SPACE[p[0]]||SPEC_BY_SPACE.main;
+ return `
+    <b style="font-size:15px">数据规格（字段节选）</b>
+    <div style="margin-top:12px">${ptbl(['字段名','类型','说明'],sp.f)}</div>
+    <div class="kv2" style="margin-top:12px"><b>数据量级</b>${sp.v}</div>
+    <div class="kv2"><b>交付形式</b>${sp.d}</div>`}
+const REVIEWS={
+ fin:[['某城商行 · 普惠金融部',5,'接入一周即上线，接口稳定，与行内数据互补性好。'],['某省属国企采购中心',4,'数据全面，希望增加处罚明细字段。']],
+ tour:[['某5A景区运营公司',5,'客流预测准确，节假日调度提前量从半天提到两天。'],['某OTA平台数据部',4,'画像维度全，建议增加消费渠道偏好字段。']],
+ med:[['某三甲医院医保办',5,'反欺诈模型辅助核查效率明显提升。'],['某医学院研究团队',4,'脱敏规范，科研数据申请流程顺畅。']],
+ ind:[['某能源集团调度中心',5,'产运销存数据贯通后，日报报表自动生成。'],['某装备制造企业',4,'负荷预测精度满足调度需求。']],
+ geo:[['某省测绘院',5,'预处理服务省去大量自建算力投入。'],['某城市规划院',4,'耕地监测图斑与规划底图叠加方便。']],
+ wx:[['某农业保险公司',5,'指数保险触发判定全程有据可查。'],['某新能源公司功率预测团队',4,'预测误差降低，两个弃风考核周期达标。']],
+ log:[['某物流企业运营部',5,'轨迹查询响应快，异常件追溯效率翻倍。'],['某口岸管理单位',4,'班列运单数据对账省了大量人工。']],
+ main:[['某数据服务商',5,'产品化程度高，接入文档完善。'],['某集团公司数据部',4,'数据质量稳定，客服响应及时。']]};
+function reviews(p){
+ const list=REVIEWS[p[0]]||REVIEWS.main;
+ return list.map(x=>`<div style="margin-top:10px"><div style="color:#e6a23c">${'★'.repeat(x[1])}${'☆'.repeat(5-x[1])} <span style="color:#909399;font-size:12px">${x[0]}</span></div><p style="font-size:13px;color:#606266;margin:4px 0 12px">${x[2]}</p></div>`).join('')}
+const DEALS={
+ fin:{rows:[['2026-10-18','某城商行','年订阅','60 万元','API 开通'],['2026-09-02','某省属国企采购中心','年订阅','50 万元','API 开通'],['2026-07-15','某保险公司','按份 × 200','10 万元','受控下载'],['2026-05-30','某小贷公司','季度订阅','18 万元','API 开通'],['2026-03-12','某担保集团','年订阅','96 万元','授权查询']],stat:'234 笔 ｜ 复购率 31% ｜ 近 12 个月成交额 326 万元'},
+ tour:{rows:[['2026-10-21','某5A景区管委会','年订阅','36 万元','API 开通'],['2026-09-28','某文旅大数据集团','季度订阅','12 万元','API 开通'],['2026-08-15','某OTA平台','年订阅','60 万元','API 开通'],['2026-06-30','某研学教育机构','按份 × 300','9 万元','受控下载'],['2026-04-12','某演艺集团','年订阅','28 万元','API 开通']],stat:'87 笔 ｜ 复购率 26% ｜ 近 12 个月成交额 145 万元'},
+ med:{rows:[['2026-10-12','省医保局基金监管处','年订阅','80 万元','API 开通'],['2026-08-20','某医学院研究团队','按课题 × 6','6 万元','隐私计算环境'],['2026-07-05','某健康险公司','年订阅','35 万元','API 开通'],['2026-05-18','某互联网医院','季度订阅','8 万元','API 开通'],['2026-03-02','某药企市场部','按份 × 120','12 万元','受控下载']],stat:'63 笔 ｜ 复购率 22% ｜ 近 12 个月成交额 118 万元'},
+ ind:{rows:[['2026-10-25','某能源集团','年订阅','150 万元','API 开通'],['2026-09-10','某电力交易中心','年订阅','120 万元','API 开通'],['2026-07-22','某化工集团','季度订阅','45 万元','数据包订阅'],['2026-05-30','某工业园区管委会','年订阅','60 万元','API 开通'],['2026-02-14','某装备制造企业','按次 × 5000','18 万元','API 开通']],stat:'152 笔 ｜ 复购率 38% ｜ 近 12 个月成交额 726 万元'},
+ geo:{rows:[['2026-09-26','某省测绘院','项目制','56 万元','受控下载'],['2026-08-08','某城市规划院','年订阅','24 万元','受控下载'],['2026-06-19','某自然资源技术中心','项目制','38 万元','受控下载'],['2026-04-03','某农业遥感企业','按景 × 40','16 万元','受控下载'],['2026-01-15','某应急管理部门','年订阅','30 万元','受控下载']],stat:'45 笔 ｜ 复购率 19% ｜ 近 12 个月成交额 96 万元'},
+ wx:{rows:[['2026-10-09','某农业保险公司','年订阅','42 万元','API 开通'],['2026-08-17','某新能源公司','年订阅','50 万元','API 开通'],['2026-06-25','某农业大数据企业','季度订阅','10 万元','API 开通'],['2026-04-28','某交通集团','年订阅','22 万元','API 开通'],['2026-02-06','某保险经纪公司','按次 × 20000','8 万元','API 开通']],stat:'68 笔 ｜ 复购率 41% ｜ 近 12 个月成交额 89 万元'},
+ log:{rows:[['2026-10-16','某物流企业','年订阅','55 万元','API 开通'],['2026-09-02','某口岸管理单位','项目制','36 万元','数据包订阅'],['2026-07-11','某商贸流通集团','年订阅','48 万元','API 开通'],['2026-05-06','某供应链金融公司','季度订阅','15 万元','API 开通'],['2026-03-20','某跨境电商企业','按次 × 10 万','12 万元','API 开通']],stat:'74 笔 ｜ 复购率 28% ｜ 近 12 个月成交额 132 万元'},
+ main:{rows:[['2026-10-20','某数据服务商','年订阅','30 万元','API 开通'],['2026-08-30','某集团公司数据部','年订阅','45 万元','受控下载'],['2026-07-14','某咨询公司','按份 × 60','6 万元','受控下载'],['2026-05-22','某城投公司','项目制','28 万元','数据包订阅'],['2026-03-08','某高校研究所','按课题 × 4','3 万元','授权查询']],stat:'128 笔 ｜ 复购率 24% ｜ 近 12 个月成交额 213 万元'}};
+function dealTable(p){
+ const d=DEALS[p[0]]||DEALS.main;
+ return `   <div class="panel"><b style="font-size:15px">成交记录（近 12 个月 · 示例）</b>
+    ${ptbl(['成交时间','客户类型','规格','金额','交付方式'],d.rows)}
+    <div class="kv2" style="margin-top:12px"><b>累计成交</b>${d.stat}</div>
+    <div class="kv2"><b>展示说明</b>客户类型脱敏展示，明细仅交易双方与管理端可见（复用一期 trader_order 聚合）</div>
+   </div>`}
+
+/* 购买 / 购物车交互（对应一期下单流程：确认订单 → 协议 → 提交 → 我的订单） */
+let CART_N=2,BUYQTY=1;
+function parsePrice(p){ /* 从计费文案解析单价与单位 */
+ const m=p[3].match(/([\d.]+)\s*元/);const unit=p[3].includes('/次')?'次':(p[3].includes('/份')?'份':'年');
+ if(p[3].includes('项目制'))return null; /* 面议 */
+ if(m)return {price:parseFloat(m[1]),unit:p[3].includes('万')?'万元':unit,label:p[3]};
+ return null}
+function cartAdd(name){
+ CART_N++;
+ const c=document.querySelector('.cartn');if(c)c.textContent=CART_N;
+ toast('已加入购物车：「'+(name||'')+'」，可点击右下角购物车查看')}
+function qtyChange(d){
+ BUYQTY=Math.max(1,BUYQTY+d);
+ const i=document.getElementById('buyqty');if(i)i.value=BUYQTY;
+ amtRender()}
+function amtRender(){
+ const p=SELP||PRODUCTS[0];const pr=parsePrice(p);
+ const el=document.getElementById('buyamt');const el2=document.getElementById('buyamt2');
+ if(!el)return;
+ if(!pr){el.textContent='面议';if(el2)el2.textContent='面议';return}
+ const amt=(pr.price*BUYQTY);
+ el.textContent=(pr.unit==='万元'?amt*10000:amt).toLocaleString()+' 元';
+ if(el2)el2.textContent=(pr.unit==='万元'?amt*10000:amt).toLocaleString()+' 元'}
+function buyNow(){
+ const p=SELP||PRODUCTS[0];const pr=parsePrice(p);const sp=SPACES[p[0]];BUYQTY=1;
+ document.getElementById('pmBox').innerHTML=`<div class="pmodal wd2"><div class="mh">确认订单<span class="x" onclick="pClose()">×</span></div>
+ <div class="mb">
+  <div class="ordr">
+   <div class="orow"><b>产品名称</b><span>${p[1]}</span></div>
+   <div class="orow"><b>数据提供方</b><span>${p[2]}</span></div>
+   <div class="orow"><b>归属空间</b><span>${sp.name}</span></div>
+   <div class="orow"><b>计费方式</b><span>${p[3]}</span></div>
+   ${pr?`<div class="orow"><b>购买数量</b>
+    <span style="display:flex;align-items:center;gap:12px"><span class="qtyc"><span onclick="qtyChange(-1)">−</span><input id="buyqty" value="1" onchange="BUYQTY=parseInt(this.value)||1;amtRender()"><span onclick="qtyChange(1)">＋</span></span>
+    <span class="small" style="color:#909399">单位：${pr.unit==='万元'?'年（订阅）':pr.unit}</span></span></div>`:''}
+   <div class="orow"><b>交付方式</b><span>${PCAT[p[1]]==='API类'?'API 开通（沙箱联调 → 正式密钥）':'受控下载 / 授权查询'}</span></div>
+  </div>
+  <div class="ordtotal"><span>订单金额合计</span><span class="amt" id="buyamt">${pr?'':'面议'}</span></div>
+  <label style="display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;font-size:12.5px;cursor:pointer"><input type="checkbox" id="buychk" style="margin-top:4px"><span>我已阅读并同意《数据产品购买协议》《数据安全使用承诺》，知悉数据使用范围与保密义务</span></label>
+ </div>
+ <div class="mf">
+  <button class="pbtn ghost" onclick="pClose()">取 消</button>
+  <button class="pbtn" onclick="buySubmit()">提交订单</button>
+ </div></div>`;
+ document.getElementById('pmask').classList.add('show');
+ amtRender()}
+function buySubmit(){
+ const c=document.getElementById('buychk');
+ if(!c||!c.checked){toast('请先阅读并勾选购买协议');return}
+ const p=SELP||PRODUCTS[0];
+ const amtEl=document.getElementById('buyamt');
+ const no='DT'+Date.now().toString().slice(-10);
+ document.getElementById('pmBox').innerHTML=`<div class="pmodal"><div class="mh">订单提交结果<span class="x" onclick="pClose()">×</span></div>
+ <div class="mb"><div class="paysucc">
+   <div class="ok">✓</div>
+   <h3 style="font-size:18px;color:#303133">订单提交成功</h3>
+   <p style="font-size:13px;color:#606266;margin-top:10px">订单编号：<b>${no}</b></p>
+   <p style="font-size:13px;color:#606266">订单金额：<b style="color:#F56C6C">${amtEl?amtEl.textContent:''}</b></p>
+   <p style="font-size:12.5px;color:#909399;margin-top:8px;line-height:1.9">订单已进入卖方审核流程，卖方确认后签署数据产品交易合同（在线电子签约）；<br>签约完成即开通交付。可在「工作台 → 我的订单」查看进度（对应一期 trader_order 流程）。</p>
+   <div style="margin-top:18px;display:flex;justify-content:center;gap:12px">
+    <button class="jbtn" onclick="pClose()">继续逛逛</button>
+    <button class="jbtn p" onclick="pClose();toast('二期原型：工作台 → 我的订单（复用一期用户中心）')">查看我的订单</button>
+   </div>
+  </div></div></div>`}
+/* 产品详情（对应一期《交易大厅 → 产品详情》） */
+function pagePDetail(){
+ const p=SELP||PRODUCTS[0];const cat=PCAT[p[1]]||'数据产品';const sp=SPACES[p[0]];
+ const related=PRODUCTS.filter(x=>x[1]!==p[1]&&x[0]===p[0]).slice(0,3);
+ const isApi=cat==='API类';
+ return `<div class="pagehead"><div class="w">
+  <div style="font-size:12.5px;opacity:.85;margin-bottom:8px"><span style="cursor:pointer" onclick="go('products')">交易大厅</span> / <span style="cursor:pointer" onclick="swNav('${p[0]}')">${sp.short}空间</span> / 产品详情</div>
+  <h1>${p[1]}</h1>
+  <div class="sub" style="margin-top:10px"><span style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 10px;font-size:12px;margin-right:8px">${cat}</span><span style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 10px;font-size:12px;margin-right:8px">${p[4]}</span>${p[6]?'<span style="background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:3px;padding:2px 10px;font-size:12px">'+p[6]+'</span>':''}</div>
+ </div></div>
+ <div class="w" style="margin:24px auto 40px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+  <div style="flex:1;min-width:0">
+   <div class="panel"><div class="dtabs">${['产品介绍',isApi?'接口说明':'数据规格','客户评价','成交记录'].map((t,i)=>`<div class="dtab ${i===PD_TAB?'on':''}" onclick="pdTab(${i})">${t}</div>`).join('')}</div>
+${PD_TAB===0?`<p style="line-height:2;color:#606266">${p[5]}${isApi?'本产品以标准 RESTful API 形式对外提供服务，支持 HTTPS 加密传输，按调用量阶梯计费；提供沙箱环境供接入联调，接入周期通常为 1-3 个工作日。':'本数据集已经过清洗治理与安全合规评估，按字段级脱敏策略交付；支持按月/季度订阅更新，交付形式为受控下载或授权查询。'}</p>
+    <div style="margin-top:14px">
+    <div class="kv2"><b>数据提供方</b>${p[2]}</div>
+    <div class="kv2"><b>计费方式</b>${p[3]}</div>
+    <div class="kv2"><b>应用场景</b>${p[4]}</div>
+    <div class="kv2"><b>归属空间</b>${sp.name}</div>
+    <div class="kv2"><b>登记状态</b>已登记（凭证 ZY1412026090001，登记信息可查）</div>
+    <div class="kv2"><b>更新频率</b>${isApi?'实时 / 随源更新':'月更'}</div></div>
+   </div>
+   `:''}
+${PD_TAB===1?`<div class="panel">${isApi?`
+    <b style="font-size:15px">接口说明（API 文档节选）</b>
+    <div style="background:#0b1f3a;color:#9fd0ff;border-radius:8px;padding:14px 18px;font-family:Consolas,monospace;font-size:12px;line-height:1.9;margin:12px 0">GET /api/v1/data/query<br>Authorization: Bearer {accessToken}<br>?keyword={查询关键词}&pageNo=1&pageSize=20</div>
+    <div class="kv2"><b>请求方式</b>HTTPS GET / POST</div>
+    <div class="kv2"><b>频率限制</b>默认 10 QPS，可按需扩容</div>
+    <div class="kv2"><b>返回格式</b>JSON（UTF-8）</div>`:`
+    ${specTable(p)}`}
+   </div>
+   `:''}
+${PD_TAB===2?`<div class="panel"><b style="font-size:15px">客户评价</b>
+    ${reviews(p)}
+   
+   </div>`:''}
+${PD_TAB===3?dealTable(p):''}
+  </div>
+  <div style="width:300px;flex-shrink:0">
+   <div class="panel" style="text-align:center">
+    <div style="width:56px;height:56px;border-radius:14px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:700;background:${sp.color}">${p[2][2]}</div>
+    <b style="font-size:15px">${p[2]}</b>
+    <div style="font-size:12px;color:#909399;margin:4px 0 10px">${sp.name} · 数据提供方</div>
+    <button class="jbtn p" style="width:100%;padding:9px 0" onclick="md('${p[2]}')">进入数商主页</button>
+   </div>
+   <div class="panel"><b style="font-size:14px">交易服务</b>
+    <div style="display:flex;flex-direction:column;gap:9px;margin-top:12px">
+     <button class="jbtn p" style="padding:10px 0" onclick="cartAdd('${p[1]}')">加入购物车</button>
+     <button class="jbtn" style="padding:10px 0" onclick="buyNow()">立即购买</button>
+     <button class="jbtn" style="padding:10px 0" onclick="toast('二期原型：在线咨询（复用一期咨询服务）')">咨询</button>
+    </div>
+   </div>
+   <div class="panel"><b style="font-size:14px">相关推荐</b>
+    <div style="margin-top:10px">${related.map(r=>`<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed #edf1f6;cursor:pointer" onclick="pd('${r[1]}')"><div style="width:38px;height:38px;border-radius:8px;background:${SPACES[r[0]].color}1a;color:${SPACES[r[0]].color};display:flex;align-items:center;justify-content:center;font-size:15px">数</div><div style="min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r[1]}</div><div style="font-size:11.5px;color:#909399">${r[3]}</div></div></div>`).join('')||'<div class="small" style="color:#909399;font-size:12px">暂无相关产品</div>'}</div>
+   </div>
+  </div>
+ </div>
+ <div class="w"><div style="background:#f2f8ff;border:1px solid #d4e6ff;border-radius:8px;padding:12px 18px;font-size:12.5px;color:#3a6db0;margin-bottom:40px">本页对应一期《交易大厅 → 产品详情》页（商品介绍 / 数据规格 / 计费 / API 文档 / 评价 / 购物车 / 下单全流程沿用），二期新增：归属空间标识、空间内相关推荐（运营资源库产品组合建议）。</div></div>`}
+/* 需求详情（对应一期《需求大厅 → 需求详情》） */
+function pageDDetail(){
+ const d=SELD||DEMANDS[0];const sp=SPACES[d[0]]||SPACES.main;
+ return `<div class="pagehead"><div class="w">
+  <div style="font-size:12.5px;opacity:.85;margin-bottom:8px"><span style="cursor:pointer" onclick="go('demands')">需求大厅</span> / 需求详情</div>
+  <h1>${d[1]}</h1><div class="sub" style="margin-top:10px">发布方：${d[2]} ｜ 发布时间：${d[4]} ｜ ${sp.short}空间</div></div></div>
+ <div class="w" style="margin:24px auto 40px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+  <div style="flex:1;min-width:0">
+   <div class="panel"><b style="font-size:15px">需求描述</b>
+    <p style="line-height:2;color:#606266;margin-top:8px">${d[3]}。需求方希望与具备相关数据服务能力与合规资质的机构合作，欢迎数据提供方与服务商提交响应方案。</p>
+    <div style="margin-top:10px">
+    <div class="kv2"><b>需求类型</b>数据采购 / 数据服务</div>
+    <div class="kv2"><b>期望交付</b>方案 + 报价（可含实施服务）</div>
+    <div class="kv2"><b>响应截止</b>发布后 30 天内</div></div>
+   </div>
+   <div class="panel"><b style="font-size:15px">响应流程</b>
+    <div class="flow" style="margin-top:16px">
+     ${[['登录','注册并完成实名认证'],['响应','提交响应方案与报价'],['评审','需求方评审方案'],['签约','线上签约并交付']].map((f,i)=>`<div class="fstep"><div class="fd">${i+1}</div><h5>${f[0]}</h5><p>${f[1]}</p></div>`).join('')}
+    </div>
+   </div>
+  </div>
+  <div style="width:300px;flex-shrink:0">
+   <div class="panel"><b style="font-size:14px">需求方信息</b>
+    <div style="margin-top:8px">
+    <div class="kv2"><b>发布方</b>${d[2]}</div>
+    <div class="kv2"><b>所属空间</b>${sp.name}</div>
+    <div class="kv2"><b>联系方式</b>响应后可见（登录后）</div></div>
+   </div>
+   <div class="panel"><button class="jbtn p" style="width:100%;padding:10px 0" onclick="toast('二期原型：提交响应（复用一期需求响应流程）')">我要响应</button>
+    <p style="font-size:11.5px;color:#909399;margin-top:8px">登录并完成实名认证后可提交响应方案</p></div>
+  </div>
+ </div>
+ <div class="w"><div style="background:#f2f8ff;border:1px solid #d4e6ff;border-radius:8px;padding:12px 18px;font-size:12.5px;color:#3a6db0;margin-bottom:40px">本页对应一期《需求大厅 → 需求详情》页（需求说明 / 响应流程 / 方案提交沿用），二期新增：space_id 归属过滤（本空间需求仅本空间可见可响应）。</div></div>`}
+/* 数商主页（对应一期《数商大厅 → 数商主页》） */
+function pageMDetail(){
+ const m=SELM||MERCHANTS[0];const sp=SPACES[m[0]];
+ const ps=PRODUCTS.filter(p=>p[2]===m[1]);
+ return `<div class="pagehead"><div class="w">
+  <div style="font-size:12.5px;opacity:.85;margin-bottom:8px"><span style="cursor:pointer" onclick="go('merchants')">数商大厅</span> / 数商主页</div>
+  <div style="display:flex;align-items:center;gap:16px"><div style="width:58px;height:58px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:700;background:${m[2]}">${m[1][2]}</div>
+  <div><h1 style="font-size:22px">${m[1]}</h1><div class="sub" style="margin-top:4px">${sp.name} · 数据提供方 ｜ ${m[3]}</div></div></div>
+ </div></div>
+ <div class="w" style="margin:24px auto 40px">
+  <div class="panel"><b style="font-size:15px">企业简介</b>
+   <p style="line-height:2;color:#606266;margin-top:8px">${m[1]}是${sp.name}入驻数据提供方，依托合规数据资源面向市场提供数据产品与服务；已完成平台入驻资质审核并建立电子档案，数据贡献值与评级见平台「生态管理」。</p>
+   <div style="margin-top:10px">
+   <div class="kv2"><b>入驻时间</b>2026-03-08</div>
+   <div class="kv2"><b>数据贡献评级</b><span style="color:#F56C6C;font-weight:600">S 级</span>（贡献值 96）</div>
+   <div class="kv2"><b>资质荣誉</b>营业执照 · 行业资质证 · ISO27001（电子档案柜可查）</div></div>
+  </div>
+  <div class="panel"><b style="font-size:15px">在架数据产品（${ps.length}）</b>
+   <div class="pgrid" style="margin-top:14px">${ps.map(pcard).join('')||'<div class="empty">暂无在架产品</div>'}</div>
+  </div>
+ </div>
+ <div class="w"><div style="background:#f2f8ff;border:1px solid #d4e6ff;border-radius:8px;padding:12px 18px;font-size:12.5px;color:#3a6db0;margin-bottom:40px">本页对应一期《数商大厅 → 数商主页》页（企业简介 / 上架产品 / 资质沿用），二期新增：按 space_id 过滤展示 + 空间内数据贡献值展示（生态管理-伙伴管理）。</div></div>`}
+/* 新闻详情（对应一期《新闻中心 → 详情》） */
+function pageNDetail(){
+ const n=SELN||NEWS[0];const sp=SPACES[n[0]];
+ const rel=NEWS.filter(x=>x[1]!==n[1]).slice(0,5);
+ return `<div class="w" style="margin:34px auto 40px;max-width:900px">
+  <div style="font-size:12.5px;color:#909399;margin-bottom:10px"><span style="cursor:pointer" onclick="go('news')">新闻中心</span> / 详情</div>
+  <h1 style="font-size:24px;line-height:1.5">${n[1]}</h1>
+  <div style="font-size:12.5px;color:#909399;margin:12px 0 20px;padding-bottom:14px;border-bottom:1px solid #e4e9f2">发布时间：${n[2]} ｜ 来源：${sp.name} ｜ 浏览 1,286 次</div>
+  <div style="background:#fff;border-radius:12px;padding:30px 36px;box-shadow:0 1px 5px rgba(10,30,60,.06)">
+   <p style="line-height:2.1;color:#40424a;text-indent:2em">近日，${sp.name}传来最新进展。${n[1]}，标志着${sp.short}行业数据要素流通体系建设再进一步。</p>
+   <p style="line-height:2.1;color:#40424a;text-indent:2em;margin-top:14px">依托太原可信数据空间的登记、审核、公示与区块链存证机制，空间内数据产品实现"来源可确认、使用可界定、流通可追溯"，为供需双方提供了安全合规的交易环境。</p>
+   <p style="line-height:2.1;color:#40424a;text-indent:2em;margin-top:14px">下一步，平台将持续完善行业子空间运营体系，深化与行业主管部门、重点企业的合作，推动更多高质量数据资源上架流通，释放数据要素价值。</p>
+   <div class="jupl" onclick="toast(\'演示原型：已模拟选择文件并上传\')" style="margin-top:18px">新闻配图（示意图）</div>
+  </div>
+  <div class="panel" style="margin-top:16px"><b style="font-size:14px">相关新闻</b>
+   ${rel.map(x=>`<div class="newsli" onclick="nd('${x[1]}')"><span>【${SPACES[x[0]].short}】${x[1]}</span><span class="nd">${x[2]}</span></div>`).join('')}
+  </div>
+ </div>`}
+/* 专区详情（对应一期《特色专区 → 专区详情》） */
+function pageZDetail(){
+ const z=SELZ||ZONES[0];const zsp=ZMAP[z[1]];
+ const ps=zsp?PRODUCTS.filter(p=>p[0]===zsp):PRODUCTS.filter(p=>['fin','wx','main'].includes(p[0]));
+ return `<div class="pagehead" style="background:linear-gradient(115deg,${z[3]},${z[3]}cc)"><div class="w">
+  <div style="font-size:12.5px;opacity:.85;margin-bottom:8px"><span style="cursor:pointer" onclick="go('zone')">特色专区</span> / 专区详情</div>
+  <h1>${z[0]}</h1><div class="sub" style="margin-top:10px">${z[2]}</div></div></div>
+ <div class="w" style="margin:24px auto 40px">
+  <div class="panel"><b style="font-size:15px">专区介绍</b>
+   <p style="line-height:2;color:#606266;margin-top:8px">${z[0]}是平台运营主题专区，由运营方策划产品组合与营销活动。活动时间：2026-10-20 ~ 2026-11-20；参与方式：专区产品下单自动享受活动权益。</p>
+  </div>
+  <div class="panel"><b style="font-size:15px">主题产品（${ps.length}）</b>
+   <div class="pgrid" style="margin-top:14px">${ps.map(pcard).join('')}</div>
+  </div>
+ </div>
+ <div class="w"><div style="background:#f2f8ff;border:1px solid #d4e6ff;border-radius:8px;padding:12px 18px;font-size:12.5px;color:#3a6db0;margin-bottom:40px">本页对应一期《特色专区 → 专区详情》页（专区介绍 / 主题产品 / 活动信息沿用，DtSpecialZone + DtSpecialZoneProduct），二期新增：专区关联子空间（space_id），空间内专区仅展示本空间产品。</div></div>`}
+/* ============ 路由 ============ */
+const PAGES={home:pageHome,products:pageProducts,demands:pageDemands,merchants:pageMerchants,zone:pageZone,news:pageNews,about:pageAbout,join:pageJoin,pdetail:pagePDetail,ddetail:pageDDetail,mdetail:pageMDetail,ndetail:pageNDetail,zdetail:pageZDetail};
+function render(){const rt=parseRoute();renderShell();document.getElementById('main').innerHTML=(PAGES[rt]||pageHome)();window.scrollTo(0,0)}
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>
