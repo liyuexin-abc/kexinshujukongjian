@@ -20,6 +20,7 @@ import org.dromara.trustspace.partner.domain.TsPartnerLevelLog;
 import org.dromara.trustspace.partner.domain.TsPartnerQualification;
 import org.dromara.trustspace.partner.domain.bo.*;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerContactVo;
+import org.dromara.trustspace.partner.domain.vo.TsPartnerContributionVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerCoopLogVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerLevelLogVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerVo;
@@ -32,6 +33,10 @@ import org.dromara.trustspace.partner.mapper.TsPartnerMapper;
 import org.dromara.trustspace.partner.mapper.TsPartnerQualificationMapper;
 import org.dromara.trustspace.partner.service.ITsPartnerService;
 import org.dromara.trustspace.partner.service.support.PartnerSupport;
+import org.dromara.trustspace.phase1.dto.P1OrderDTO;
+import org.dromara.trustspace.phase1.dto.P1Page;
+import org.dromara.trustspace.phase1.dto.P1PageQuery;
+import org.dromara.trustspace.phase1.gateway.Phase1OrderGateway;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +69,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     private final PartnerSupport support;
     private final SensitiveLogService sensitiveLogService;
     private final UserService userService;
+    private final Phase1OrderGateway orderGateway;
 
     @Override
     public TableDataInfo<TsPartnerVo> page(TsPartnerQueryBo bo, PageQuery pageQuery) {
@@ -195,6 +201,46 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
             .eq(TsPartnerCoopLog::getPartnerId, partnerId)
             .eq(StringUtils.isNotBlank(logType), TsPartnerCoopLog::getLogType, logType)
             .orderByDesc(TsPartnerCoopLog::getLogTime).last("limit 200"));
+    }
+
+    @Override
+    public TsPartnerContributionVo contribution(Long partnerId) {
+        TsPartner e = getEntity(partnerId);
+        TsPartnerContributionVo vo = new TsPartnerContributionVo();
+        vo.setPartnerId(partnerId);
+        vo.setSubjectId(e.getSubjectId());
+        vo.setOrderCount(0L);
+        vo.setOrderAmount(BigDecimal.ZERO);
+        vo.setRecentOrderCount(0L);
+        vo.setRecentOrderAmount(BigDecimal.ZERO);
+        vo.setRecentOrders(List.of());
+        if (e.getSubjectId() != null) {
+            // 一期订单只经 Gateway；按卖方主体取全部（上限 500）后在内存聚合，剔除 CLOSED
+            P1PageQuery q = new P1PageQuery();
+            q.setSubjectId(e.getSubjectId());
+            q.setPageNum(1);
+            q.setPageSize(500);
+            P1Page<P1OrderDTO> page = orderGateway.page(q);
+            List<P1OrderDTO> orders = page.getRows().stream().filter(o -> !"CLOSED".equals(o.getOrderStatus())).toList();
+            Date since = new Date(System.currentTimeMillis() - 90L * 24 * 3600 * 1000);
+            vo.setOrderCount((long) orders.size());
+            vo.setOrderAmount(orders.stream().map(o -> o.getAmount() == null ? BigDecimal.ZERO : o.getAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+            List<P1OrderDTO> recent = orders.stream().filter(o -> o.getOrderTime() != null && o.getOrderTime().after(since)).toList();
+            vo.setRecentOrderCount((long) recent.size());
+            vo.setRecentOrderAmount(recent.stream().map(o -> o.getAmount() == null ? BigDecimal.ZERO : o.getAmount()).reduce(BigDecimal.ZERO, BigDecimal::add));
+            vo.setRecentOrders(orders.stream().limit(10).toList());
+        }
+        List<TsPartnerCoopLog> logs = coopLogMapper.selectList(Wrappers.<TsPartnerCoopLog>lambdaQuery()
+            .select(TsPartnerCoopLog::getLogType, TsPartnerCoopLog::getAmount, TsPartnerCoopLog::getScore).eq(TsPartnerCoopLog::getPartnerId, partnerId));
+        vo.setManualContribution(logs.stream().filter(l -> "CONTRIBUTION".equals(l.getLogType()) && l.getAmount() != null)
+            .map(TsPartnerCoopLog::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        List<BigDecimal> scores = logs.stream().filter(l -> "RATING".equals(l.getLogType()) && l.getScore() != null).map(TsPartnerCoopLog::getScore).toList();
+        vo.setRatingCount((long) scores.size());
+        vo.setRatingScore(scores.isEmpty() ? e.getRatingScore()
+            : scores.stream().reduce(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal.valueOf(scores.size()), 1, RoundingMode.HALF_UP));
+        vo.setTaskTotal(logs.stream().filter(l -> "TASK".equals(l.getLogType())).count());
+        vo.setTaskAccepted(logs.stream().filter(l -> "ACCEPT".equals(l.getLogType())).count());
+        return vo;
     }
 
     @Override

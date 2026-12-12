@@ -16,6 +16,7 @@ import org.dromara.common.web.core.BaseController;
 import org.dromara.trustspace.partner.domain.TsPartner;
 import org.dromara.trustspace.partner.domain.bo.*;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerContactVo;
+import org.dromara.trustspace.partner.domain.vo.TsPartnerContributionVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerCoopLogVo;
 import org.dromara.trustspace.partner.domain.vo.TsPartnerVo;
 import org.dromara.trustspace.partner.service.ITsPartnerService;
@@ -115,6 +116,13 @@ public class TsPartnerController extends BaseController {
     @GetMapping("/{partnerId}/coop")
     public R<List<TsPartnerCoopLogVo>> coop(@PathVariable Long partnerId, @RequestParam(required = false) String logType) {
         return R.ok(partnerService.coopLogs(partnerId, logType));
+    }
+
+    /** 贡献明细（P18）：订单经 Phase1OrderGateway 聚合 + 贡献 / 评级 / 任务汇总 */
+    @SaCheckPermission(value = {"ts:partner:detail", "ts:partnerManage:record"}, mode = cn.dev33.satoken.annotation.SaMode.OR)
+    @GetMapping("/{partnerId}/contribution")
+    public R<TsPartnerContributionVo> contribution(@PathVariable Long partnerId) {
+        return R.ok(partnerService.contribution(partnerId));
     }
 
     /** 录入评级 / 贡献（P18） */

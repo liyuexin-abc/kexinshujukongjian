@@ -5,7 +5,9 @@
 
 用途：
   在真实浏览器中跑通：ts_manager1 登录 → P02 需求库录入客户需求（进入待认领）→ 列表认领 → 详情抽屉添加跟进
-  → 需求匹配（分数 + 理由）→ 转为线索（线索编号回填）→ 发布到需求超市（审核中）。
+  → 需求匹配（分数 + 理由）→ 转为线索（线索编号回填）→ 发布到需求超市（审核中）
+  → P03 需求超市：ts_manager1 只见一部待认领 → ts_manager2 认领 → ts_manager1 不可再认领 / 释放他人被拒 → ts_manager2 释放自己成功
+  → P07 知识体系：发布知识 → 置顶 → 详情页路由 /eco-admin/support/knowledge/:id → P06 能力库联系留痕。
   每步截图到 shots/w4/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 用法：python3 e2e_w4_demand.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
@@ -14,16 +16,28 @@
 
 版本：v2.0.0-m1   创建：AI研发（W4）   日期：2026-12-11
 """
-import argparse, os, sys, time
+import argparse, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e2e_golden_sample import login, logout  # noqa: E402
+from e2e_golden_sample import login as _login, logout  # noqa: E402
 
 SHOTS = os.path.join(os.path.dirname(__file__), 'shots', 'w4')
 ERRORS = []
 STEP = 0
 PHASE = ['init']
+
+
+def login(page, base, redis_pwd, user, pwd):
+    """黄金样板 login 的退避重试版：/auth/code 带 @RateLimiter，多账号连续登录会触发「Visit too frequently」"""
+    last = None
+    for i in range(6):
+        try:
+            return _login(page, base, redis_pwd, user, pwd)
+        except AssertionError as e:
+            last = e
+            time.sleep(6)
+    raise last
 
 
 def shot(page, name):
@@ -169,9 +183,171 @@ def main():
         assert row.count() and '审核中' in row.inner_text(), '管理员列表未看到审核中的需求'
         shot(page, 'admin_list')
         print('   管理员可见审核中需求')
+
+        PHASE[0] = 'market-m1'
+        print('== 8. P03 需求超市：一部只见一部待认领，录入第二条供 m2 认领')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+        name2 = f'E2E超市{suffix}'
+        page.goto(a.base + '/eco-admin/demand/library?action=create')
+        page.wait_for_selector('.el-dialog', timeout=20000)
+        page.wait_for_timeout(600)
+        dlg = page.locator('.el-dialog').last
+        dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(name2)
+        dlg.locator('.el-form-item', has_text='提出方名称').locator('input').fill('E2E 超市客户')
+        dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='文旅').first.click()
+        dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='方案咨询').first.click()
+        dlg.locator('.el-form-item', has_text='需求描述').locator('textarea').fill('E2E 超市认领链路用需求。')
+        dlg.locator('button', has_text='录入并进入待认领').click()
+        page.wait_for_timeout(1200)
+        page.goto(a.base + '/eco-admin/demand/market')
+        page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
+        page.wait_for_timeout(800)
+        shot(page, 'market_m1_unclaimed')
+        cards = page.locator('.obj-card')
+        texts = [cards.nth(i).inner_text() for i in range(cards.count())]
+        assert any(name2 in t for t in texts), '超市待认领未出现新需求'
+        assert all('客户经理一部' in t for t in texts), '一部客户经理看到了非一部的待认领需求'
+        print('   一部待认领全部归属客户经理一部，共', len(texts), '条')
+
+        PHASE[0] = 'market-m2'
+        print('== 9. ts_manager2 认领 → 跳转需求库详情')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/market')
+        page.wait_for_selector('.obj-card', timeout=20000)
+        page.wait_for_timeout(600)
+        card = page.locator('.obj-card', has_text=name2).first
+        card.locator('button', has_text='认领').click()
+        page.wait_for_timeout(300)
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_url(lambda u: '/eco-admin/demand/library' in u and 'demandId=' in u, timeout=15000)
+        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_timeout(800)
+        shot(page, 'market_m2_claimed_detail')
+        assert '孙丽' in page.locator('.el-drawer.open').last.inner_text(), '认领后详情未显示认领人孙丽'
+        demand_id2 = re.search(r'demandId=(\d+)', page.url).group(1)
+        print('   孙丽认领成功并跳转需求库详情')
+
+        PHASE[0] = 'market-m1-denied'
+        print('== 10. ts_manager1 不可再认领、释放他人被拒')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/market?tab=CLAIMED')
+        page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
+        page.wait_for_timeout(600)
+        card = page.locator('.obj-card', has_text=name2).first
+        assert card.count(), '已认领页签未看到 m2 认领的需求'
+        assert card.locator('button', has_text='认领').count() == 0, '已认领需求仍显示认领按钮'
+        assert card.locator('button', has_text='释放').count() == 0, '非认领人仍显示释放按钮'
+        shot(page, 'market_m1_claimed_tab')
+        # 页面已按 canRelease 隐藏按钮；再从浏览器会话直接调接口验证后端拒绝
+        js = ("(id) => fetch('/dev-api/trustspace/demand/release',{method:'POST',headers:{'Content-Type':'application/json',"
+              "clientid:'e5cd7e4891bf95d1d19206ce24a7b32e',Authorization:'Bearer '+(t=>{try{return JSON.parse(t)}catch(e){return t}})(localStorage.getItem('Admin-Token')||'')},"
+              "body:JSON.stringify({demandId:id,reason:'E2E 越权释放'})}).then(r=>r.json())")
+        res = page.evaluate(js, demand_id2)
+        assert res.get('code') != 200, f'ts_manager1 释放他人认领应被拒: {res}'
+        print('   ts_manager1 释放他人认领被拒:', res.get('msg'))
+
+        PHASE[0] = 'market-m2-release'
+        print('== 11. ts_manager2 释放自己认领成功')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/market?tab=MINE')
+        page.wait_for_selector('.obj-card', timeout=20000)
+        page.wait_for_timeout(600)
+        card = page.locator('.obj-card', has_text=name2).first
+        card.locator('button', has_text='释放').click()
+        page.wait_for_selector('.el-message-box textarea', timeout=5000)
+        page.locator('.el-message-box textarea').fill('E2E 本人释放')
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_timeout(1500)
+        shot(page, 'market_m2_released')
+        page.goto(a.base + '/eco-admin/demand/market?tab=UNCLAIMED')
+        page.wait_for_selector('.obj-card', timeout=20000)
+        page.wait_for_timeout(600)
+        assert page.locator('.obj-card', has_text=name2).count(), '释放后未回到待认领'
+        print('   释放成功，回到待认领队列')
+
+        PHASE[0] = 'knowledge'
+        print('== 12. P07 知识体系：发布 → 置顶 → 详情路由页')
+        ktitle = f'E2E政策解读{suffix}'
+        page.goto(a.base + '/eco-admin/support/knowledge?action=create')
+        page.wait_for_selector('.el-dialog', timeout=20000)
+        page.wait_for_timeout(1200)
+        kd = page.locator('.el-dialog').last
+        kd.locator('.el-form-item', has_text='所属栏目').locator('.el-select').click()
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='政策法规').first.click()
+        kd.locator('.el-form-item', has_text='标题').locator('input').first.fill(ktitle)
+        kd.locator('.el-form-item', has_text='来源').locator('input').fill('E2E 来源')
+        kd.locator('.ql-editor').click()
+        page.keyboard.type('E2E 政策正文第一段。')
+        shot(page, 'knowledge_form')
+        kd.locator('.el-dialog__footer button', has_text='发布').click()
+        page.wait_for_timeout(1500)
+        page.locator('.col-tree__item', has_text='政策法规').click()
+        page.wait_for_timeout(800)
+        row = page.locator('.el-table__row', has_text=ktitle).first
+        assert row.count() and '已发布' in row.inner_text(), '知识列表未出现新发布条目'
+        shot(page, 'knowledge_list')
+        m = re.search(r'置顶 (\d)/3', page.locator('.table-toolbar').last.inner_text())
+        top_cnt = int(m.group(1)) if m else 0
+        top_btn = row.locator('button', has_text='置顶')
+        if top_btn.count() == 0:
+            # 置顶按钮 ts:knowledge:top 仅管理员 / 部门负责人可见（权限矩阵），客户经理无按钮即正确
+            shot(page, 'knowledge_top_hidden')
+            print('   客户经理无置顶权限，按钮隐藏（符合权限矩阵）')
+        else:
+            top_btn.first.click()
+            page.wait_for_timeout(1200)
+            shot(page, 'knowledge_top')
+            if top_cnt >= 3:
+                assert page.locator('.el-message', has_text='上限').count(), '置顶超 3 条未被拦截'
+                print('   置顶已满 3 条，拦截提示正确')
+            else:
+                row = page.locator('.el-table__row', has_text=ktitle).first
+                assert '置顶' in row.inner_text(), '置顶后未显示置顶标记'
+                row.locator('button', has_text='取消置顶').click()
+                page.wait_for_timeout(800)
+                print('   置顶 / 取消置顶成功')
+        row = page.locator('.el-table__row', has_text=ktitle).first
+        row.locator('b.link').click()
+        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_timeout(600)
+        drawer = page.locator('.el-drawer.open').last
+        assert 'E2E 政策正文' in drawer.inner_text(), '详情未显示正文'
+        drawer.locator('button', has_text='独立页面').click()
+        page.wait_for_url(lambda u: '/eco-admin/support/knowledge/' in u, timeout=10000)
+        page.wait_for_timeout(1000)
+        shot(page, 'knowledge_detail_page')
+        body = page.inner_text('body')
+        assert ktitle in body and '阅读' in body, '知识详情路由页渲染异常'
+        print('   知识详情路由页 OK:', page.url.split('/eco-admin')[1])
+
+        PHASE[0] = 'capability'
+        print('== 13. P06 能力资源库：来源页签 + 联系留痕')
+        page.goto(a.base + '/eco-admin/support/capability')
+        page.wait_for_selector('.obj-card', timeout=20000)
+        page.wait_for_timeout(800)
+        n_all = page.locator('.obj-card').count()
+        page.locator('.src-tabs .el-tabs__item', has_text='生态伙伴能力').click()
+        page.wait_for_timeout(1000)
+        n = page.locator('.obj-card').count()
+        assert n and all('伙伴' in page.locator('.obj-card').nth(i).inner_text() for i in range(n)), '伙伴页签出现内部能力'
+        page.locator('.obj-card').first.locator('button', has_text='联系').click()
+        page.wait_for_selector('.el-message-box', timeout=5000)
+        page.wait_for_timeout(400)
+        shot(page, 'capability_contact')
+        box = page.locator('.el-message-box').inner_text()
+        assert re.search(r'1\d{10}', box) and '留痕' in box, '联系弹窗未显示明文手机号 / 留痕提示'
+        page.locator('.el-message-box button', has_text='知道了').click()
+        print('   能力库卡片', n_all, '张，伙伴页签', n, '张，联系明文 + 留痕提示 OK')
         browser.close()
 
-    noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')
+    # 「访问过于频繁」= /auth/code @RateLimiter 被本脚本 6 次连续登录触发（login 已退避重试成功），属测试脚手架噪音
+    noise = ('favicon', 'sse', '/resource/sse', 'unreadCount', '访问过于频繁')
     real = [e for e in ERRORS if not any(n in e for n in noise)]
     print('\n== 控制台/请求异常：', len(real))
     for e in real[:30]:

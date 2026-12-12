@@ -46,6 +46,36 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '入驻与资质审核', activeMenu: '/space-admin/eco/entry' }
       },
       {
+        path: 'eco/partner',
+        name: 'EcoPartner',
+        component: () => import('@/views/spaceAdmin/eco/partner/index.vue'),
+        meta: { title: '伙伴档案', activeMenu: '/space-admin/eco/partner' }
+      },
+      {
+        path: 'eco/message',
+        name: 'EcoMessage',
+        component: () => import('@/views/spaceAdmin/eco/message/index.vue'),
+        meta: { title: '消息中心', activeMenu: '/space-admin/eco/message' }
+      },
+      {
+        path: 'eco/capability',
+        name: 'EcoCapability',
+        component: () => import('@/views/spaceAdmin/eco/capability/index.vue'),
+        meta: { title: '生态能力目录', activeMenu: '/space-admin/eco/capability' }
+      },
+      {
+        path: 'eco/partner-manage',
+        name: 'EcoPartnerManage',
+        component: () => import('@/views/spaceAdmin/eco/partnerManage/index.vue'),
+        meta: { title: '伙伴管理', activeMenu: '/space-admin/eco/partner-manage' }
+      },
+      {
+        path: 'eco/task',
+        name: 'EcoTask',
+        component: () => import('@/views/spaceAdmin/eco/task/index.vue'),
+        meta: { title: '任务协同', activeMenu: '/space-admin/eco/task' }
+      },
+      {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
         component: () => import('@/views/spaceAdmin/space/apply/detail.vue'),

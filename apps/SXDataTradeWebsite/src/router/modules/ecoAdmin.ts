@@ -22,6 +22,23 @@ const routes: RouteRecordRaw[] = [
         name: 'EcoWorkbench',
         component: () => import('@/views/ecoAdmin/workbench/index.vue'),
         meta: { title: '工作台', icon: 'dashboard', noCache: true }
+      },
+      {
+        // W3：伙伴侧「我的任务」（角色 15/16；ts_todo / ts_message 的 route_path 指向此处）
+        // 架构师 R3 决策：作为跳转目标页保留静态 hidden 路由，不走菜单下发（无需侧栏入口、无按钮权限）
+        path: 'task/my',
+        name: 'EcoMyTask',
+        component: () => import('@/views/ecoAdmin/task/my/index.vue'),
+        hidden: true,
+        meta: { title: '我的任务', icon: 'job', noCache: true }
+      },
+      // ---- W4 需求域 / 支撑：hidden 详情页 ----
+      {
+        path: 'support/knowledge/:id',
+        name: 'KnowledgeDetail',
+        component: () => import('@/views/ecoAdmin/support/knowledge/detail.vue'),
+        hidden: true,
+        meta: { title: '知识详情', activeMenu: '/eco-admin/support/knowledge', noCache: true }
       }
     ]
   }
