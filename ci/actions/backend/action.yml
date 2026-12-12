@@ -63,3 +63,4 @@ runs:
         python3 script/smoke/smoke_space_flow.py || { tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_reslib_workbench.py || { tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_w1_shelf.py || { tail -80 boot.log; exit 1; }
+        python3 script/smoke/smoke_w2_portal.py || { tail -80 boot.log; exit 1; }
