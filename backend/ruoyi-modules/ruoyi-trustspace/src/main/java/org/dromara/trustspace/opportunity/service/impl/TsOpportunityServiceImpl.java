@@ -291,7 +291,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
         log(e, from, OppStage.WON.getCode(), before, signAmount,
             StringUtils.blankToDefault(bo.getDescription(), "赢单，关联订单 " + order.getOrderNo() + "，签约金额 " + signAmount + " 元"));
         TsProject p = projectService.createFromOpportunity(e, bo.getPlanStartDate(), bo.getPlanEndDate(), bo.getDeliveryContent());
-        todoService.done("OPPORTUNITY", e.getOpportunityId());
+        todoService.done(TsConstants.TodoBiz.OPPORTUNITY, e.getOpportunityId());
         return p.getProjectId();
     }
 
@@ -316,7 +316,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
         oppMapper.updateById(e);
         log(e, from, OppStage.LOST.getCode(), e.getExpectedAmount(), e.getExpectedAmount(),
             "输单（" + bo.getLoseReason() + "）" + StringUtils.blankToDefault(bo.getLoseDesc(), ""));
-        todoService.cancel("OPPORTUNITY", e.getOpportunityId());
+        todoService.cancel(TsConstants.TodoBiz.OPPORTUNITY, e.getOpportunityId());
     }
 
     @Override
@@ -346,7 +346,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
         replaceMembers(e, bo.getMemberUserIds());
         log(e, null, e.getStage(), null, e.getExpectedAmount(), "由线索 " + clue.getClueNo() + " 转化");
         todoService.createForUser(TsConstants.EndType.ECO, null, "OPPORTUNITY_FOLLOW",
-            "商机「" + e.getOpportunityName() + "」待推进", "OPPORTUNITY", e.getOpportunityId(), e.getOpportunityNo(),
+            "商机「" + e.getOpportunityName() + "」待推进", TsConstants.TodoBiz.OPPORTUNITY, e.getOpportunityId(), e.getOpportunityNo(),
             ROUTE_OPP, "ts:opportunity:push", e.getOwnerUserId(), LoginHelper.getUserId());
         return e;
     }
@@ -422,6 +422,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
             }
             pageQuery.setOrderByColumn(null);
         } else {
+            pageQuery.setOrderByColumn(null);
             lqw.orderByDesc(TsOpportunity::getCreateTime);
         }
     }

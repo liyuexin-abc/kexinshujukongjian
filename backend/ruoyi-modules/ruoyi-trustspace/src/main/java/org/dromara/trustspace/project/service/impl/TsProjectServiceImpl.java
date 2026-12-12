@@ -79,7 +79,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
         memberMapper.insert(m);
 
         todoService.createForUser(TsConstants.EndType.ECO, null, "PROJECT_START",
-            "项目「" + p.getProjectName() + "」已自动生成，请制定交付计划", "PROJECT", p.getProjectId(), p.getProjectNo(),
+            "项目「" + p.getProjectName() + "」已自动生成，请制定交付计划", TsConstants.TodoBiz.PROJECT, p.getProjectId(), p.getProjectNo(),
             ROUTE_PROJECT, "ts:project:plan", opp.getOwnerUserId(), LoginHelper.getUserId());
         return p;
     }
