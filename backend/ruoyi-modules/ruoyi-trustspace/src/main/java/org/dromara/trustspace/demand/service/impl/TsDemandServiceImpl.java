@@ -229,7 +229,12 @@ public class TsDemandServiceImpl implements ITsDemandService {
         String keepStatus = e.getDemandStatus();
         String keepSource = e.getDemandSource();
         Long keepSpace = e.getSpaceId();
+        String keepPhone = e.getContactPhone();
         MapstructUtils.convert(bo, e);
+        // 列表 / 详情返回脱敏手机号，前端编辑未改动时传空 → 保留原值
+        if (StringUtils.isBlank(bo.getContactPhone())) {
+            e.setContactPhone(keepPhone);
+        }
         e.setDemandNo(keepNo);
         e.setDemandSource(keepSource);
         e.setSpaceId(bo.getSpaceId() != null ? bo.getSpaceId() : keepSpace);
