@@ -17,6 +17,7 @@ import org.dromara.trustspace.common.service.SensitiveLogService;
 import org.dromara.trustspace.knowledge.domain.TsKnowledge;
 import org.dromara.trustspace.knowledge.domain.bo.TsKnowledgeBo;
 import org.dromara.trustspace.knowledge.domain.bo.TsKnowledgeQueryBo;
+import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgePublicVo;
 import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgeTreeVo;
 import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgeVo;
 import org.dromara.trustspace.knowledge.mapper.TsKnowledgeMapper;
@@ -248,6 +249,65 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
         checkOwner(e);
         mapper.deleteById(knowledgeId);
         attachmentService.removeByBiz(TsConstants.AttachBiz.KNOWLEDGE, knowledgeId);
+    }
+
+    // ------------------------------------------------------------------ 门户匿名只读
+
+    /** 门户公开列表上限（契约：limit ≤20） */
+    public static final int PUBLIC_MAX_LIMIT = 20;
+
+    @Override
+    public List<TsKnowledgePublicVo> publicList(Long spaceId, String category, Integer limit) {
+        int n = limit == null || limit < 1 ? 10 : Math.min(limit, PUBLIC_MAX_LIMIT);
+        if (StringUtils.isNotBlank(category) && !COLUMNS.containsKey(category)) {
+            throw new ServiceException("知识栏目不合法");
+        }
+        // ts_knowledge 为全局表（无 space_id 列，列语义冻结）；spaceId 仅用于访问留痕与未来按空间过滤的契约占位
+        List<TsKnowledge> list = mapper.selectList(Wrappers.<TsKnowledge>lambdaQuery()
+            .select(TsKnowledge.class, c -> !"content".equals(c.getProperty()))
+            .eq(TsKnowledge::getPublishStatus, STATUS_PUBLISHED)
+            .eq(StringUtils.isNotBlank(category), TsKnowledge::getColumnCode, category)
+            .orderByDesc(TsKnowledge::getTopFlag).orderByDesc(TsKnowledge::getEffectiveDate).orderByDesc(TsKnowledge::getUpdateTime)
+            .last("limit " + n));
+        List<TsKnowledgePublicVo> out = new ArrayList<>(list.size());
+        for (TsKnowledge e : list) {
+            out.add(toPublic(e, false));
+        }
+        return out;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TsKnowledgePublicVo publicGet(Long knowledgeId, Long spaceId) {
+        TsKnowledge e = knowledgeId == null ? null : mapper.selectById(knowledgeId);
+        if (e == null || !STATUS_PUBLISHED.equals(e.getPublishStatus())) {
+            throw new ServiceException("知识不存在或未发布");
+        }
+        mapper.update(null, Wrappers.<TsKnowledge>lambdaUpdate().eq(TsKnowledge::getKnowledgeId, knowledgeId).setSql("read_count = read_count + 1"));
+        sensitiveLogService.visit("KNOWLEDGE", knowledgeId, spaceId);
+        e.setReadCount((e.getReadCount() == null ? 0 : e.getReadCount()) + 1);
+        TsKnowledgePublicVo vo = toPublic(e, true);
+        vo.setAttachments(attachmentService.list(TsConstants.AttachBiz.KNOWLEDGE, knowledgeId, ATTACH_FIELD));
+        return vo;
+    }
+
+    private TsKnowledgePublicVo toPublic(TsKnowledge e, boolean withContent) {
+        TsKnowledgePublicVo vo = new TsKnowledgePublicVo();
+        vo.setId(e.getKnowledgeId());
+        vo.setCategory(e.getColumnCode());
+        vo.setCategoryName(COLUMNS.getOrDefault(e.getColumnCode(), e.getColumnCode()));
+        vo.setTitle(e.getTitle());
+        vo.setSummary(e.getSummary());
+        vo.setSource(e.getSource());
+        vo.setEffectiveDate(e.getEffectiveDate());
+        vo.setTags(e.getTags());
+        vo.setTopFlag(e.getTopFlag());
+        vo.setReadCount(e.getReadCount());
+        vo.setPublishTime(e.getUpdateTime() != null ? e.getUpdateTime() : e.getCreateTime());
+        if (withContent) {
+            vo.setContent(e.getContent());
+        }
+        return vo;
     }
 
     // ------------------------------------------------------------------ private

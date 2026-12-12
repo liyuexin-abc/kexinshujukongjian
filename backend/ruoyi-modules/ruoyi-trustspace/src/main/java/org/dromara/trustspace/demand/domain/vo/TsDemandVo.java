@@ -87,6 +87,8 @@ public class TsDemandVo implements Serializable {
     /** 详情附加 */
     private List<TsDemandFollowVo> follows;
     private List<TsDemandClaimVo> claims;
+    /** 关联方案（W3 方案库「引用方案到需求」写入 ts_solution_ref，按引用时间倒序；仅详情返回） */
+    private List<TsDemandRefSolutionVo> refSolutions;
     private TsMatchLogVo lastMatch;
     private List<AttachmentVo> attachments;
 }

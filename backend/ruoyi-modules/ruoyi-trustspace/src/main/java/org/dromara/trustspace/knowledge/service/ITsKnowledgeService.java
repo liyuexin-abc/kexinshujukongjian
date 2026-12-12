@@ -4,6 +4,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.trustspace.knowledge.domain.bo.TsKnowledgeBo;
 import org.dromara.trustspace.knowledge.domain.bo.TsKnowledgeQueryBo;
+import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgePublicVo;
 import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgeTreeVo;
 import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgeVo;
 
@@ -43,4 +44,12 @@ public interface ITsKnowledgeService {
     void top(Long knowledgeId, boolean top);
 
     void remove(Long knowledgeId);
+
+    // ------------------------------------------------------------------ 门户匿名只读（契约冻结）
+
+    /** 门户公开列表：仅 PUBLISHED，置顶优先 → 生效日期 / 更新时间倒序；category 为空取全部；limit 1–20 */
+    List<TsKnowledgePublicVo> publicList(Long spaceId, String category, Integer limit);
+
+    /** 门户公开详情：仅 PUBLISHED，阅读量 +1 并写 ts_visit_log(KNOWLEDGE, spaceId) */
+    TsKnowledgePublicVo publicGet(Long knowledgeId, Long spaceId);
 }
