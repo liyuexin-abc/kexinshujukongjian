@@ -51,6 +51,8 @@ export interface TsCustomerProfileQuery extends PageQuery {
   activityLevels?: string[];
   budgetRange?: string;
   companyScale?: string;
+  minDemandCount?: number;
+  minDealCount?: number;
 }
 
 export interface TsCustomerProfileRefreshVo {

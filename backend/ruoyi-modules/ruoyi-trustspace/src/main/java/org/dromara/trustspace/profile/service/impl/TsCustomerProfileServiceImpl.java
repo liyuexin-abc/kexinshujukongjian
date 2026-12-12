@@ -85,6 +85,8 @@ public class TsCustomerProfileServiceImpl implements ITsCustomerProfileService {
         lqw.in(bo.getActivityLevels() != null && !bo.getActivityLevels().isEmpty(), TsCustomerProfile::getActivityLevel, bo.getActivityLevels());
         lqw.eq(StringUtils.isNotBlank(bo.getBudgetRange()), TsCustomerProfile::getBudgetRange, bo.getBudgetRange());
         lqw.eq(StringUtils.isNotBlank(bo.getCompanyScale()), TsCustomerProfile::getCompanyScale, bo.getCompanyScale());
+        lqw.ge(bo.getMinDemandCount() != null && bo.getMinDemandCount() > 0, TsCustomerProfile::getDemandCount, bo.getMinDemandCount());
+        lqw.ge(bo.getMinDealCount() != null && bo.getMinDealCount() > 0, TsCustomerProfile::getDealCount, bo.getMinDealCount());
         String col = pageQuery.getOrderByColumn();
         boolean asc = "asc".equalsIgnoreCase(pageQuery.getIsAsc()) || "ascending".equalsIgnoreCase(pageQuery.getIsAsc());
         if (StringUtils.isNotBlank(col)) {

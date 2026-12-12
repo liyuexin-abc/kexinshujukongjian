@@ -49,6 +49,13 @@ const routes: RouteRecordRaw[] = [
         name: 'DemandInsight',
         component: () => import('@/views/ecoAdmin/demand/insight/index.vue'),
         meta: { title: '需求洞察', activeMenu: '/eco-admin/demand/insight' }
+      },
+      // ---- W7 R3 追加（白名单例外：仅追加以下 4 条，不改既有项）----
+      {
+        path: 'demand/customer',
+        name: 'DemandCustomer',
+        component: () => import('@/views/ecoAdmin/demand/customer/index.vue'),
+        meta: { title: '客户需求画像', activeMenu: '/eco-admin/demand/customer' }
       }
     ]
   }
