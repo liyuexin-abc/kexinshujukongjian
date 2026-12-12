@@ -42,8 +42,10 @@ def sql(q):
                           capture_output=True, text=True, env=env).stdout.strip()
 
 
-def cleanup():
-    ids = sql(f"select string_agg(task_id::text, ',') from ts_report_task where report_title like '{TAG}%'")
+def cleanup(prefix=None):
+    """清理本次（缺省 TAG）或全部历史 E2EW7-* 残留任务（上次被中断时未清理的脏数据）"""
+    like = (prefix or TAG) + '%'
+    ids = sql(f"select string_agg(task_id::text, ',') from ts_report_task where report_title like '{like}'")
     if ids:
         rids = sql(f"select string_agg(report_id::text, ',') from ts_report where task_id in ({ids})")
         if rids:
@@ -108,6 +110,7 @@ def main():
     ap.add_argument('--base', default='http://localhost:5177')
     ap.add_argument('--redis-pwd', default='trustspace123')
     a = ap.parse_args()
+    cleanup('E2EW7-')  # 自愈：清理上次中断遗留
     period = free_month()
     title = f'{TAG} 全部空间运营月报 {period}'
     sections = ['经营概览', '交易分析', '需求分析', '运营建议']
