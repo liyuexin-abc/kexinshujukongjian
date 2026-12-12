@@ -244,6 +244,40 @@ def main():
     ok('需求关键字检索', r.get('code') == 200)
     sql("delete from ts_demand_shelf where shelf_id=209001")
 
+    # ---- 4.5 与 W4 联调：ts_manager1 走 W4 /demand/publish 真实发布 → ts_admin 在 P06 驳回 → W4 详情回显驳回意见
+    print('== 4.5 W4 发布 → W1 驳回 → W4 需求详情可见驳回意见（联调）')
+    sfx = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
+    body = {'demandName': f'冒烟W1驳回联调{sfx}', 'proposerType': 'CUSTOMER', 'proposerName': '冒烟提出方', 'industryCode': 'FIN',
+            'demandType': 'PURCHASE', 'urgency': 'MEDIUM', 'description': '用于 W1 驳回意见回显联调，可随时删除。', 'spaceId': FIN,
+            'contactName': '冒烟联系人', 'contactPhone': '13900000002'}
+    r = mgr.post('/trustspace/demand/add', body)
+    jd_id = r.get('data')
+    ok('W4 录入联调需求', r.get('code') == 200 and jd_id, str(r)[:200])
+    if jd_id:
+        r = mgr.post('/trustspace/demand/publish', {'demandId': jd_id, 'shelfDesc': '联调发布', 'spaceId': FIN})
+        jd_shelf = r.get('data')
+        ok('W4 发布到需求超市（AUDITING/PENDING）', r.get('code') == 200 and jd_shelf
+           and sql(f"select audit_status||'/'||shelf_status from ts_demand_shelf where shelf_id={jd_shelf}") == 'PENDING/AUDITING', str(r)[:200])
+        r = admin.get('/trustspace/shelf/demand/list', pageNum=1, pageSize=50, auditStatusList='PENDING')
+        ok('P06 需求页签可见 W4 发布的待审记录', any(str(x.get('shelfId')) == str(jd_shelf) for x in r.get('rows') or []), str(r)[:200])
+        reject_remark = f'联调驳回：描述不完整{sfx}'
+        r = admin.post('/trustspace/shelf/demand/reject', {'shelfId': jd_shelf, 'remark': reject_remark})
+        ok('P06 驳回（带意见）', r.get('code') == 200, str(r)[:200])
+        d = mgr.get(f'/trustspace/demand/{jd_id}').get('data') or {}
+        ok('W4 需求详情回显 shelfAuditStatus=REJECTED', d.get('shelfAuditStatus') == 'REJECTED' and d.get('shelfStatus') == 'OFF',
+           f"{d.get('shelfAuditStatus')}/{d.get('shelfStatus')}")
+        ok('W4 需求详情回显驳回意见 shelfAuditRemark', d.get('shelfAuditRemark') == reject_remark, str(d.get('shelfAuditRemark')))
+        r = mgr.post('/trustspace/demand/publish', {'demandId': jd_id, 'shelfDesc': '修订后重新发布', 'spaceId': FIN})
+        # 注：W4 publish 对已存在 shelf 置 auditRemark=null 后 updateById 不会写 null（MP 默认 NOT_NULL 策略），旧意见会残留在 PENDING 记录上，已报架构师；此处只断言状态回到 PENDING/AUDITING
+        ok('驳回后 W4 可重新发布（复用同一 shelf，回到 PENDING/AUDITING）', r.get('code') == 200 and str(r.get('data')) == str(jd_shelf)
+           and sql(f"select audit_status||'/'||shelf_status from ts_demand_shelf where shelf_id={jd_shelf}") == 'PENDING/AUDITING', str(r)[:200])
+        # 自清理（含 W4 待办 / 审批日志 / 跟进）
+        sql(f"delete from ts_todo where biz_type='DEMAND_SHELF' and biz_id={jd_shelf}")
+        sql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id={jd_shelf}")
+        sql(f"delete from ts_demand_shelf where shelf_id={jd_shelf}")
+        sql(f"delete from ts_demand_follow where demand_id={jd_id}")
+        sql(f"delete from ts_demand where demand_id={jd_id}")
+
     # ------------------------------------------------------------------ P04 门户配置
     print('== 5. P04 门户配置')
     r = admin.get(f'/trustspace/space/portal/{FIN}')
