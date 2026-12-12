@@ -46,6 +46,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '入驻与资质审核', activeMenu: '/space-admin/eco/entry' }
       },
       {
+        path: 'eco/partner',
+        name: 'EcoPartner',
+        component: () => import('@/views/spaceAdmin/eco/partner/index.vue'),
+        meta: { title: '伙伴档案', activeMenu: '/space-admin/eco/partner' }
+      },
+      {
         path: 'space/apply/detail/:applyId',
         name: 'SpaceApplyDetail',
         component: () => import('@/views/spaceAdmin/space/apply/detail.vue'),
