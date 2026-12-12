@@ -1,7 +1,7 @@
 /**
  * 标题：      tsMessage.ts
  * 功能：      二期消息中心轻量 store：未读数（顶栏角标）
- * 说明：      未读数接口 GET /trustspace/message/unreadCount 由 W4（消息/任务）实现；接口未就绪时静默失败、角标为 0。
+ * 说明：      未读数接口 GET /trustspace/message/unreadCount 由 W3（生态伙伴 / 消息中心）实现，已在 main；接口异常时静默失败、角标为 0。
  * 当前版本：   2.0
  * 创建信息：   AI研发 2026-12-11
  */

@@ -13,6 +13,14 @@ import argparse, os, random, string, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from smoke_space_flow import Client, ok  # noqa
 import smoke_space_flow as S
+import subprocess
+
+
+def sql(q):
+    """直查 PG，用于与门户接口返回值对账（避免写死种子计数）"""
+    r = subprocess.run(['psql', '-h', 'localhost', '-U', 'trustspace', '-d', 'trustspace', '-tAc', q],
+                       env=dict(os.environ, PGPASSWORD='trustspace123'), capture_output=True, text=True)
+    return r.stdout.strip()
 
 SLUGS = ['fin', 'cul', 'med', 'ind', 'geo', 'met', 'log']
 
@@ -52,7 +60,8 @@ def main():
     prod = anon.get('/trustspace/portal/fin/trade', objType='PRODUCT')
     res = anon.get('/trustspace/portal/fin/trade', objType='RESOURCE')
     ok('全部 = 产品 + 资源', allr['total'] == prod['total'] + res['total'] and prod['total'] > 0 and res['total'] > 0)
-    ok('在架对象均为 ON（无 OFF/AUDITING 泄露）', prod['total'] == 4, f"product total={prod['total']}")
+    on_prod = int(sql("select count(1) from ts_shelf_item where space_id=1001 and obj_type='PRODUCT' and shelf_status='ON'"))
+    ok('在架对象均为 ON（无 OFF/AUDITING 泄露）', prod['total'] == on_prod, f"product total={prod['total']} db ON={on_prod}")
     fixed = anon.get('/trustspace/portal/fin/trade', objType='PRODUCT', priceType='FIXED', orderBy='priceAsc')
     prices = [x['price'] for x in fixed['rows']]
     ok('固定价升序', prices == sorted(prices) and all(p is not None for p in prices), str(prices))
@@ -84,11 +93,13 @@ def main():
     mer = anon.get('/trustspace/portal/fin/merchant')
     ok('数商手机号/信用代码脱敏', all('****' in (m['contactPhone'] or '****') and '****' in (m['creditCode'] or '****') for m in mer['rows']))
     ok('数商等级优先排序', mer['rows'][0]['partnerLevel'] == 'STRATEGIC')
-    ok('暂停合作伙伴不出现', all(m['coopStatus'] == 'ACTIVE' for m in mer['rows']) and mer['total'] == 4)
+    active_cnt = int(sql("select count(1) from ts_partner where space_id=1001 and coop_status='ACTIVE' and del_flag='0'"))
+    ok('暂停合作伙伴不出现', all(m['coopStatus'] == 'ACTIVE' for m in mer['rows']) and mer['total'] == active_cnt, f"total={mer['total']} db ACTIVE={active_cnt}")
     md = anon.get(f"/trustspace/portal/fin/merchant/{mer['rows'][0]['partnerId']}")
     ok('数商主页含在架产品', md['code'] == 200 and isinstance(md['data']['products'], list))
     lvl = anon.get('/trustspace/portal/fin/merchant', partnerLevel='CORE')
-    ok('数商等级筛选', all(m['partnerLevel'] == 'CORE' for m in lvl['rows']) and lvl['total'] == 2)
+    core_cnt = int(sql("select count(1) from ts_partner where space_id=1001 and coop_status='ACTIVE' and partner_level='CORE' and del_flag='0'"))
+    ok('数商等级筛选', all(m['partnerLevel'] == 'CORE' for m in lvl['rows']) and lvl['total'] == core_cnt, f"total={lvl['total']} db CORE={core_cnt}")
 
     print('== 5. 咨询 / 埋点')
     bad = anon.post('/trustspace/portal/fin/consult', {'objType': 'PRODUCT', 'objId': pid, 'content': '匿名咨询缺留资'})

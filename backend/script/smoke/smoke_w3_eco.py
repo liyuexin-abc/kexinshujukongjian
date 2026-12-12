@@ -72,9 +72,9 @@ def main():
     r = admin.get('/trustspace/partner/apply/list', pageNum=1, pageSize=10, spaceId=0) if False else None
     all_ = Client(a.base, a.redis_pwd); all_.login('ts_admin', 'admin123')  # 无 X-Space-Id → 全空间
     r = all_.get('/trustspace/partner/apply/list', pageNum=1, pageSize=10)
-    ok('全空间申请 45 条（种子）', r.get('code') == 200 and r.get('total') == 45, str(r)[:200])
+    ok('全空间申请 ≥45 条（种子 45 + 冒烟遗留）', r.get('code') == 200 and r.get('total', 0) >= 45, str(r)[:200])
     r = all_.get('/trustspace/partner/apply/list', pageNum=1, pageSize=10, auditStatusList='PENDING')
-    ok('待审核 8 条', r.get('total') == 8, str(r)[:200])
+    ok('待审核 ≥8 条', r.get('total', 0) >= 8, str(r)[:200])
     ok('默认排序待审核优先', all(x['auditStatus'] == 'PENDING' for x in (r.get('rows') or [])[:8]))
     r = admin.get('/trustspace/partner/apply/list', pageNum=1, pageSize=10)
     ok('X-Space-Id=1001 仅 FIN 空间', r.get('code') == 200 and all(x['spaceId'] == 1001 for x in r.get('rows') or []), str(r)[:200])
@@ -163,7 +163,9 @@ def main():
     ok('REJECTED + rejectReason + canEdit', d['data']['auditStatus'] == 'REJECTED' and d['data']['rejectReason'] == '材料不全' and d['data'].get('canEdit') is True, str(d)[:200])
     r = mgr.post('/trustspace/partner/apply/submit', dict(body2, applyId=aid2))
     ok('驳回后可重新提交', r.get('code') == 200, str(r)[:160])
-    # 绑定 ts_portal(1008) 授 SELLER 角色 15
+    # 绑定 ts_portal(1008) 授 SELLER 角色 15 —— 先解绑上一次冒烟遗留，保证脚本可重复运行
+    psql("update ts_partner set account_user_id=null where account_user_id=1008 and partner_name like '冒烟绑定公司%'")
+    psql("delete from sys_user_role where user_id=1008 and role_id=15")
     body3 = dict(body, subjectName=f'冒烟绑定公司{suffix}', creditCode=rand_credit(), applyRole='SELLER', contactEmail=f'bd{suffix.lower()}@test.cn')
     aid3 = mgr.post('/trustspace/partner/apply/submit', body3).get('data')
     r = admin.post('/trustspace/partner/apply/approve', {'applyId': aid3, 'accountUserId': 1006})
