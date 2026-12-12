@@ -28,6 +28,8 @@
 - 只能改「目录白名单」内的文件。需要改公共件（trustspace/common、enums/trustspace、hooks/trustspace、layout、request.ts、gen_seed.py、01–03 DDL、06_seed.sql）→ 停下来，在回复中用【需架构师】标题写清原因和建议改法，等用户转达架构师决定；不得自行修改。
 - 新表只能新增 backend/script/sql/trustspace/modules/{{wn}}_schema.sql（drop table if exists + 完整 comment on，遵守 docs/08-金仓兼容清单），测试数据 modules/{{wn}}_seed.sql（delete-then-insert），ID 段 {{ID_RANGE}}。
 - 按钮权限只能在 gen_menu_dict.py 中你负责页面的 buttons 末尾追加，然后 cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py 并把生成物一起提交。
+- **每次 git push 之前必须重跑生成器**：cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py && git status --short —— 只要新增/修改了 Controller 端点或 gen_menu_dict.py，docs/04、05、06 就会变化，必须随同提交；CI 会对比生成物，不一致在 main/PR 上直接失败（feat 分支仅警告，但 PR 前必须清零）。
+- 重跑 04_menu_role.sql 之后必须紧接着重跑 06_seed.sql 并清 Redis（redis-cli -a trustspace123 --scan --pattern 'Authorization:login:*' | xargs -r redis-cli -a trustspace123 del），否则测试账号会丢角色。
 
 【环境启动】
 sudo service postgresql start && sudo service redis-server start
@@ -85,6 +87,8 @@ PR 链接：<无 / URL>（PR 状态：草稿/待评审）
 ---
 
 ## 包专属段
+
+> 波次 2（W6/W7）成品见 `rounds/R1/W6.md`、`rounds/R1/W7.md`，包专属段直接写在成品文件里。
 
 ### W1
 ```
