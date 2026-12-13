@@ -4,8 +4,10 @@
 山西（太原）可信数据空间 · 二期 — W4 需求域浏览器级联调（Playwright / Chromium headless）
 
 用途：
-  在真实浏览器中跑通：ts_manager1 登录 → P02 需求库录入客户需求（进入待认领）→ 列表认领 → 详情抽屉添加跟进
-  → 需求匹配（分数 + 理由）→ 转为线索（线索编号回填）→ 发布到需求超市（审核中）
+  在真实浏览器中跑通（R7 F-12 顺序：认领前必须发布 + ts_admin 审核通过）：ts_manager1 登录 → P02 录入客户需求（未发布：无认领按钮）
+  → 详情发布到需求超市（审核中，F-13 按钮消失）→ ts_admin W1 P06 驳回 → ts_manager1 P03 看到驳回原因重新发布 + 录入第二条并发布
+  → ts_admin 审核通过两条 → ts_manager1 列表认领 → 详情添加跟进（ts-timeline）→ 需求匹配（分数 + 理由）→ 引用方案
+  → 转为线索（F-17：默认列表排除、「已转化」页签可见、超市排除）
   → P03 需求超市：ts_manager1 只见一部待认领 → ts_manager2 认领 → ts_manager1 不可再认领 / 释放他人被拒 → ts_manager2 释放自己成功
   → P07 知识体系：发布知识 → 置顶 → 详情页路由 /eco-admin/support/knowledge/:id → P06 能力库联系留痕。
   每步截图到 shots/w4/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
@@ -63,46 +65,159 @@ def main():
         page.on('pageerror', lambda e: ERRORS.append(f'[{PHASE[0]}][pageerror] {e} | {getattr(e, "stack", "")}'[:600]))
         page.on('response', lambda r: ERRORS.append(f'[{PHASE[0]}][http {r.status}] {r.url}') if r.status >= 400 and '/dev-api/' in r.url else None)
 
+        def create_demand(dname, industry, dtype, desc, with_contact=False):
+            """P02 录入客户需求弹窗 → 录入并进入待认领（F-12：此时未发布，仅录入人可见、不可认领）"""
+            page.goto(a.base + '/eco-admin/demand/library?action=create')
+            page.wait_for_selector('.el-dialog', timeout=20000)
+            page.wait_for_timeout(800)
+            dlg = page.locator('.el-dialog').last
+            dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(dname)
+            dlg.locator('.el-form-item', has_text='提出方').locator('input').last.fill('E2E 测试客户有限公司')
+            dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
+            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=industry).first.click()
+            dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
+            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=dtype).first.click()
+            if with_contact:
+                dlg.locator('.el-form-item', has_text='联系人').locator('input').first.fill('E2E 联系人')
+                dlg.locator('.el-form-item', has_text='联系电话').locator('input').fill('13900000002')
+                tag_input = dlg.locator('.el-form-item', has_text='标签').locator('input').first
+                for t in ('小微企业', '征信'):
+                    tag_input.fill(t)
+                    page.wait_for_timeout(300)
+                    tag_input.press('Enter')
+                    page.wait_for_timeout(200)
+                page.keyboard.press('Escape')
+            dlg.locator('.el-form-item', has_text='需求描述').locator('textarea').fill(desc)
+            return dlg
+
+        def find_row(dname):
+            page.locator('.query-card input').first.fill(dname)
+            page.locator('.query-card button', has_text='查询').click()
+            page.wait_for_timeout(1000)
+            return page.locator('.el-table__row', has_text=dname).first
+
+        def publish_from_detail(dname, tag):
+            """需求库行 → 详情弹窗 → 发布到需求超市（.demand-publish-dialog）→ 审核中 → 关闭详情"""
+            row = find_row(dname)
+            assert row.count(), f'列表中未出现 {dname}'
+            row.locator('b.link').click()
+            page.wait_for_selector('.demand-detail-dialog', timeout=10000)
+            page.wait_for_timeout(600)
+            dd = page.locator('.demand-detail-dialog').last
+            dd.locator('.el-dialog__footer button', has_text='发布到需求超市').first.click()
+            page.wait_for_selector('.demand-publish-dialog', timeout=10000)
+            page.wait_for_timeout(400)
+            pdlg = page.locator('.demand-publish-dialog')
+            pdlg.locator('textarea').fill(f'E2E 发布到需求超市 {dname}')
+            pdlg.locator('.el-dialog__footer button', has_text='确认发布').click()
+            page.wait_for_timeout(1800)
+            shot(page, tag)
+            dd = page.locator('.demand-detail-dialog').last
+            assert '审核中' in dd.inner_text(), f'{dname} 发布后未显示审核中'
+            # F-13：已发布（AUDITING）后「发布到需求超市」按钮必须消失
+            assert dd.locator('.el-dialog__footer button', has_text='发布到需求超市').count() == 0, 'F-13：审核中仍显示「发布到需求超市」'
+            dd.locator('.el-dialog__footer button', has_text='关闭').first.click()
+            page.wait_for_timeout(500)
+
+        def admin_audit_demand(dname, action, remark=None):
+            """ts_admin 在 W1 P06 上下架审批「数据需求」页签 通过 / 驳回"""
+            page.goto(a.base + '/space-admin/shelf/audit?tab=DEMAND')
+            page.wait_for_selector('.el-tabs__item', timeout=20000)
+            page.locator('.el-tabs__item', has_text='数据需求').first.click()
+            page.wait_for_timeout(1200)
+            drow = page.locator('.el-table__row', has_text=dname).first
+            assert drow.count(), f'W1 需求审核页签未看到 {dname}'
+            drow.locator('button', has_text=action).click()
+            page.wait_for_timeout(500)
+            box = page.locator('.el-message-box')
+            if remark:
+                box.locator('textarea').fill(remark)
+                box.locator('button', has_text='确定').click()
+            else:
+                box.locator('button', has_text='通过').click()
+            page.wait_for_timeout(1500)
+
         PHASE[0] = 'login'
-        print('== 1. 客户经理 ts_manager1 登录 → 需求库录入')
+        print('== 1. 客户经理 ts_manager1 登录 → 需求库录入（F-12：未发布 → 列表无「认领」按钮）')
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
         PHASE[0] = 'create'
-        page.goto(a.base + '/eco-admin/demand/library?action=create')
-        page.wait_for_selector('.el-dialog', timeout=20000)
-        page.wait_for_timeout(800)
-        shot(page, 'create_dialog')
-        dlg = page.locator('.el-dialog').last
-        dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(name)
-        dlg.locator('.el-form-item', has_text='提出方').locator('input').last.fill('E2E 测试客户有限公司')
-        dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
-        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='金融').first.click()
-        dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
-        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='数据采购').first.click()
-        dlg.locator('.el-form-item', has_text='联系人').locator('input').first.fill('E2E 联系人')
-        dlg.locator('.el-form-item', has_text='联系电话').locator('input').fill('13900000002')
-        # 标签：allow-create 输入后回车
-        tag_input = dlg.locator('.el-form-item', has_text='标签').locator('input').first
-        for t in ('小微企业', '征信'):
-            tag_input.fill(t)
-            page.wait_for_timeout(300)
-            tag_input.press('Enter')
-            page.wait_for_timeout(200)
-        page.keyboard.press('Escape')
-        dlg.locator('.el-form-item', has_text='需求描述').locator('textarea').fill('E2E 自动化联调录入：需要小微企业征信评分数据，覆盖山西 11 地市，月度更新。')
+        dlg = create_demand(name, '金融', '数据采购', 'E2E 自动化联调录入：需要小微企业征信评分数据，覆盖山西 11 地市，月度更新。', with_contact=True)
         shot(page, 'create_filled')
         dlg.locator('button', has_text='录入并进入待认领').click()
         page.wait_for_timeout(1500)
         shot(page, 'created')
-        page.locator('.query-card input').first.fill(name)
-        page.locator('.query-card button', has_text='查询').click()
-        page.wait_for_timeout(1000)
-        row = page.locator('.el-table__row', has_text=name).first
+        row = find_row(name)
         assert row.count(), '列表中未出现新需求'
         assert '待认领' in row.inner_text(), '新需求状态不是待认领'
-        print('   需求已录入并进入待认领:', name)
+        assert row.locator('button', has_text='认领').count() == 0, 'F-12：未发布需求不应出现「认领」按钮'
+        print('   需求已录入并进入待认领（未发布，不可认领）:', name)
+
+        PHASE[0] = 'publish'
+        print('== 2. 详情弹窗 → 发布到需求超市（审核中；F-13 按钮消失）')
+        publish_from_detail(name, 'published')
+        print('   已发布，等待空间管理员审核')
+
+        PHASE[0] = 'admin-todo'
+        print('== 3. 管理员需求库可见审核中 → W1 P06 驳回（意见必填）')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/library')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        row = find_row(name)
+        assert row.count() and '审核中' in row.inner_text(), '管理员列表未看到审核中的需求'
+        shot(page, 'admin_list')
+        PHASE[0] = 'admin-reject'
+        admin_audit_demand(name, '驳回', remark='E2E 驳回：上架说明不完整')
+        shot(page, 'admin_rejected')
+        print('   管理员可见审核中需求并已驳回')
+
+        PHASE[0] = 'republish'
+        print('== 4. ts_manager1 在 P03 超市（待认领页签，创建人可见未发布需求）看到驳回原因 → 重新发布；录入第二条并发布')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/market?tab=UNCLAIMED')
+        page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
+        page.wait_for_timeout(800)
+        card = page.locator('.obj-card', has_text=name).first
+        assert card.count(), '「待认领」页签创建人未看到自己未发布的需求'
+        assert 'E2E 驳回' in card.inner_text(), '卡片未显示驳回原因'
+        assert card.locator('button:not([disabled])', has_text=re.compile(r'^\s*认领\s*$')).count() == 0, 'F-12：未上架需求仍显示可点击的认领按钮'
+        shot(page, 'market_rejected')
+        card.locator('button', has_text='重新发布').click()
+        page.wait_for_timeout(400)
+        page.locator('.el-message-box button', has_text='确定').click()
+        page.wait_for_timeout(1500)
+        card = page.locator('.obj-card', has_text=name).first
+        assert '审核中' in card.inner_text() and 'E2E 驳回' not in card.inner_text(), '重新发布后未回到审核中'
+        shot(page, 'market_republished')
+        print('   驳回原因可见，重新发布后回到审核中')
+        PHASE[0] = 'create2'
+        name2 = f'E2E超市{suffix}'
+        dlg = create_demand(name2, '文旅', '方案咨询', 'E2E 超市认领链路用需求。')
+        dlg.locator('button', has_text='录入并进入待认领').click()
+        page.wait_for_timeout(1200)
+        publish_from_detail(name2, 'published2')
+        print('   第二条已录入并发布（审核中）')
+
+        PHASE[0] = 'admin-approve'
+        print('== 5. ts_admin 在 W1 P06 审核通过两条（F-12：通过后 shelf ON 方可认领）')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
+        admin_audit_demand(name, '通过')
+        admin_audit_demand(name2, '通过')
+        shot(page, 'admin_approved')
+        print('   两条需求已上架')
 
         PHASE[0] = 'claim'
-        print('== 2. 列表认领')
+        print('== 6. ts_manager1 列表认领（shelf ON）')
+        logout(page, a.base)
+        login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
+        page.goto(a.base + '/eco-admin/demand/library')
+        page.wait_for_selector('.el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        row = find_row(name)
+        assert row.count() and '超市已发布' in row.inner_text(), '审核通过后列表未显示「超市已发布」'
         row.locator('button', has_text='认领').click()
         page.wait_for_selector('.demand-claim-dialog', timeout=10000)
         page.wait_for_timeout(400)
@@ -115,7 +230,7 @@ def main():
         print('   已认领，状态跟进中')
 
         PHASE[0] = 'follow'
-        print('== 3. 详情弹窗添加跟进（UI R6：抽屉 → .demand-detail-dialog；跟进为子弹窗 .demand-follow-dialog）')
+        print('== 7. 详情弹窗添加跟进（.demand-detail-dialog；跟进为子弹窗 .demand-follow-dialog；R7 跟进记录为 ul.ts-timeline）')
         row.locator('b.link').click()
         page.wait_for_selector('.demand-detail-dialog', timeout=10000)
         page.wait_for_timeout(800)
@@ -129,11 +244,11 @@ def main():
         fd.locator('.el-dialog__footer button', has_text='保存跟进记录').click()
         page.wait_for_timeout(1500)
         shot(page, 'followed')
-        assert drawer.locator('.el-timeline', has_text='E2E 电话沟通').count(), '跟进记录未出现'
+        assert drawer.locator('.ts-timeline', has_text='E2E 电话沟通').count(), '跟进记录未出现'
         print('   跟进已添加')
 
         PHASE[0] = 'match'
-        print('== 4. 需求匹配')
+        print('== 8. 需求匹配')
         drawer.locator('.el-tabs__item', has_text='需求匹配').first.click()
         page.wait_for_timeout(400)
         drawer.locator('button', has_text='开始匹配').click()
@@ -146,7 +261,7 @@ def main():
         print('   匹配完成，首行:', first.replace('\n', ' ')[:80])
 
         PHASE[0] = 'reference'
-        print('== 4b. 引用方案 → 「关联方案」页签（W3 reslib 跨包）')
+        print('== 8b. 引用方案 → 「关联方案」页签（W3 reslib 跨包）')
         sol_tab = drawer.locator('.match-card', has_text='匹配方案').locator('button', has_text='引用方案')
         if sol_tab.count():
             sol_tab.first.click()
@@ -164,7 +279,7 @@ def main():
             print('   [SKIP] 匹配结果无场景方案分组，跳过引用（种子依赖）')
 
         PHASE[0] = 'toclue'
-        print('== 5. 转为线索')
+        print('== 9. 转为线索（F-17：转化后退出默认列表，进入「已转化」页签）')
         drawer.locator('.el-dialog__footer button', has_text='转为线索').first.click()
         page.wait_for_selector('.to-clue-dialog', timeout=10000)
         page.wait_for_timeout(500)
@@ -177,103 +292,35 @@ def main():
         shot(page, 'toclue_done')
         drawer = page.locator('.demand-detail-dialog').last
         txt = drawer.inner_text()
-        assert 'XS' in txt, '详情未显示线索编号'
-        print('   已转线索')
-
-        PHASE[0] = 'publish'
-        print('== 6. 发布到需求超市')
-        drawer.locator('.el-dialog__footer button', has_text='发布到需求超市').first.click()
-        page.wait_for_selector('.demand-publish-dialog', timeout=10000)
-        page.wait_for_timeout(400)
-        pdlg = page.locator('.demand-publish-dialog')
-        pdlg.locator('textarea').fill('E2E 发布到需求超市')
-        pdlg.locator('.el-dialog__footer button', has_text='确认发布').click()
-        page.wait_for_timeout(1800)
-        shot(page, 'published')
-        drawer = page.locator('.demand-detail-dialog').last
-        assert '审核中' in drawer.inner_text(), '发布后未显示审核中'
-        print('   已发布，等待空间管理员审核')
-
-        PHASE[0] = 'admin-todo'
-        print('== 7. 管理员待办可见需求发布审核')
-        logout(page, a.base)
-        login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/library')
-        page.wait_for_selector('.el-table', timeout=20000)
-        page.wait_for_timeout(1000)
-        page.locator('.query-card input').first.fill(name)
-        page.locator('.query-card button', has_text='查询').click()
+        assert 'XS' in txt and '已转化' in txt, '详情未显示线索编号 / 已转化提示'
+        drawer.locator('.el-dialog__footer button', has_text='关闭').first.click()
+        page.wait_for_timeout(800)
+        row = find_row(name)
+        assert row.count() == 0, 'F-17：已转化需求仍出现在需求库默认列表'
+        page.locator('.table-card .el-tabs__item', has_text='已转化').click()
         page.wait_for_timeout(1000)
         row = page.locator('.el-table__row', has_text=name).first
-        assert row.count() and '审核中' in row.inner_text(), '管理员列表未看到审核中的需求'
-        shot(page, 'admin_list')
-        print('   管理员可见审核中需求')
-
-        PHASE[0] = 'admin-reject'
-        print('== 7b. 管理员在 W1 P06 驳回需求上架（意见必填）')
-        page.goto(a.base + '/space-admin/shelf/audit?tab=DEMAND')
-        page.wait_for_selector('.el-tabs__item', timeout=20000)
-        page.locator('.el-tabs__item', has_text='数据需求').first.click()
-        page.wait_for_timeout(1200)
-        drow = page.locator('.el-table__row', has_text=name).first
-        assert drow.count(), 'W1 需求审核页签未看到待审需求'
-        drow.locator('button', has_text='驳回').click()
-        page.wait_for_timeout(500)
-        box = page.locator('.el-message-box')
-        box.locator('textarea').fill('E2E 驳回：上架说明不完整')
-        box.locator('button', has_text='确定').click()
-        page.wait_for_timeout(1500)
-        shot(page, 'admin_rejected')
-        print('   已驳回')
-
-        PHASE[0] = 'republish'
-        print('== 7c. ts_manager1 在 P03 超市看到驳回原因 → 重新发布 → 回到审核中')
-        logout(page, a.base)
-        login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/market?tab=MINE')
-        page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
-        page.wait_for_timeout(800)
-        card = page.locator('.obj-card', has_text=name).first
-        assert card.count(), '「我认领的」页签未看到需求'
-        assert 'E2E 驳回' in card.inner_text(), '卡片未显示驳回原因'
-        shot(page, 'market_rejected')
-        card.locator('button', has_text='重新发布').click()
-        page.wait_for_timeout(400)
-        page.locator('.el-message-box button', has_text='确定').click()
-        page.wait_for_timeout(1500)
-        card = page.locator('.obj-card', has_text=name).first
-        assert '审核中' in card.inner_text() and 'E2E 驳回' not in card.inner_text(), '重新发布后未回到审核中'
-        shot(page, 'market_republished')
-        print('   驳回原因可见，重新发布后回到审核中')
+        assert row.count() and 'XS' in row.inner_text(), 'F-17：「已转化」页签未看到该需求 / 线索编号'
+        shot(page, 'converted_tab')
+        print('   已转线索，默认列表排除、「已转化」页签可见')
 
         PHASE[0] = 'market-m1'
-        print('== 8. P03 需求超市：一部只见一部待认领，录入第二条供 m2 认领')
-        name2 = f'E2E超市{suffix}'
-        page.goto(a.base + '/eco-admin/demand/library?action=create')
-        page.wait_for_selector('.el-dialog', timeout=20000)
-        page.wait_for_timeout(600)
-        dlg = page.locator('.el-dialog').last
-        dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(name2)
-        dlg.locator('.el-form-item', has_text='提出方').locator('input').last.fill('E2E 超市客户')
-        dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
-        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='文旅').first.click()
-        dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
-        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='方案咨询').first.click()
-        dlg.locator('.el-form-item', has_text='需求描述').locator('textarea').fill('E2E 超市认领链路用需求。')
-        dlg.locator('button', has_text='录入并进入待认领').click()
-        page.wait_for_timeout(1200)
+        print('== 10. P03 需求超市：一部只见一部待认领（第二条已上架可认领）')
         page.goto(a.base + '/eco-admin/demand/market')
         page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
         page.wait_for_timeout(800)
         shot(page, 'market_m1_unclaimed')
         cards = page.locator('.obj-card')
         texts = [cards.nth(i).inner_text() for i in range(cards.count())]
-        assert any(name2 in t for t in texts), '超市待认领未出现新需求'
+        assert any(name2 in t for t in texts), '超市待认领未出现第二条需求'
+        assert all(name not in t for t in texts), 'F-17：已转化需求仍出现在需求超市'
         assert all('客户经理一部' in t for t in texts), '一部客户经理看到了非一部的待认领需求'
+        card2 = page.locator('.obj-card', has_text=name2).first
+        assert card2.locator('button:not([disabled])', has_text=re.compile(r'^\s*认领\s*$')).count() == 1, '已上架需求应显示可点击「认领」'
         print('   一部待认领全部归属客户经理一部，共', len(texts), '条')
 
         PHASE[0] = 'market-m2'
-        print('== 9. ts_manager2 认领 → 跳转需求库详情')
+        print('== 11. ts_manager2 认领 → 跳转需求库详情')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
         page.goto(a.base + '/eco-admin/demand/market')
@@ -294,7 +341,7 @@ def main():
         print('   孙丽认领成功并跳转需求库详情')
 
         PHASE[0] = 'market-m1-denied'
-        print('== 10. ts_manager1 不可再认领、释放他人被拒')
+        print('== 12. ts_manager1 不可再认领、释放他人被拒')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
         page.goto(a.base + '/eco-admin/demand/market?tab=CLAIMED')
@@ -315,7 +362,7 @@ def main():
         print('   ts_manager1 释放他人认领被拒:', res.get('msg'))
 
         PHASE[0] = 'market-m2-release'
-        print('== 11. ts_manager2 释放自己认领成功')
+        print('== 13. ts_manager2 释放自己认领成功')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
         page.goto(a.base + '/eco-admin/demand/market?tab=MINE')
@@ -335,7 +382,7 @@ def main():
         print('   释放成功，回到待认领队列')
 
         PHASE[0] = 'knowledge'
-        print('== 12. P07 知识体系：发布 → 置顶 → 详情路由页')
+        print('== 14. P07 知识体系：发布 → 置顶 → 详情路由页')
         ktitle = f'E2E政策解读{suffix}'
         page.goto(a.base + '/eco-admin/support/knowledge?action=create')
         page.wait_for_selector('.el-dialog', timeout=20000)
@@ -390,7 +437,7 @@ def main():
         print('   知识详情路由页 OK:', page.url.split('/eco-admin')[1])
 
         PHASE[0] = 'capability'
-        print('== 13. P06 能力资源库：来源页签 + 联系留痕')
+        print('== 15. P06 能力资源库：来源页签 + 联系留痕')
         page.goto(a.base + '/eco-admin/support/capability?capSource=')
         page.wait_for_selector('.table-card .el-table__row', timeout=20000)
         page.wait_for_timeout(600)

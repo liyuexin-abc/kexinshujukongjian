@@ -6,10 +6,12 @@
               【阶段 2 UI】按墨刀 _materials/ui/modao/eco/054_P02-需求库.png：ts-page → ts-page-head（右「录入客户需求」）→ 单张 ts-card
               （数据范围 ts-tag → ts-filter 4 列 → 工具行「查询 重置 ｜ 导出」+ 右侧计数 → ts-table → 分页）→ 底部 ts-tip-bar。
               保留 .query-card / .table-card / .table-toolbar / .el-table__row（AppMain 内滚 + e2e_w4_demand.py）。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-11
   修改记录：
     - 2026-12-13：UI 改版 R6（统计卡并入工具行计数；操作列文字链 ≤3；dict-tag → ts-tag）
+    - 2026-12-13：R7 F-17 单卡改 ts-card--tabs：「需求列表」默认排除已转线索需求，「已转化」页签（converted=true）只看已转化；
+                  F-12 认领 / 跟进按钮完全以后端 canClaim / canFollow 为准；积木回收 ts-filter__switch（删本地样式）
 -->
 <template>
   <div class="ts-page list-page">
@@ -23,10 +25,14 @@
       </div>
     </div>
 
-    <div class="ts-card table-card">
+    <div class="ts-card ts-card--tabs table-card">
+      <el-tabs v-model="tab" class="library-tabs" @tab-change="onTabChange">
+        <el-tab-pane name="ACTIVE"><template #label>需求列表<span v-if="tab === 'ACTIVE' && total" class="ml-1">（{{ total }}）</span></template></el-tab-pane>
+        <el-tab-pane name="CONVERTED"><template #label>已转化<span v-if="stats.toClue" class="ml-1">（{{ stats.toClue }}）</span></template></el-tab-pane>
+      </el-tabs>
       <div class="scope-row">
         <span class="ts-tag">当前数据范围：{{ userStore.deptName || '本人' }}{{ userStore.deptName ? '（本部门）' : '' }}</span>
-        <span class="ts-tag ts-tag--grey">部门数据权限：本人 / 本部门需求可见，跨部门不可见</span>
+        <span class="ts-tag ts-tag--grey">部门数据权限：本人 / 本部门需求可见，跨部门不可见；未发布到需求超市的需求仅录入人可见</span>
       </div>
 
       <div class="ts-filter query-card" style="--ts-filter-cols: 4">
@@ -78,11 +84,13 @@
           <div class="ts-table-toolbar__left">
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>
             <el-button @click="handleReset">重置</el-button>
-            <el-divider direction="vertical" />
-            <el-button @click="quickFilter('UNCLAIMED')">待认领 {{ stats.UNCLAIMED ?? 0 }}</el-button>
-            <el-button @click="quickFilter('FOLLOWING')">跟进中 {{ stats.FOLLOWING ?? 0 }}</el-button>
+            <template v-if="tab === 'ACTIVE'">
+              <el-divider direction="vertical" />
+              <el-button @click="quickFilter('UNCLAIMED')">待认领 {{ stats.UNCLAIMED ?? 0 }}</el-button>
+              <el-button @click="quickFilter('FOLLOWING')">跟进中 {{ stats.FOLLOWING ?? 0 }}</el-button>
+            </template>
           </div>
-          <div class="ts-table-toolbar__right">共 {{ total }} 条 · 已转线索 {{ stats.toClue ?? 0 }}</div>
+          <div class="ts-table-toolbar__right">共 {{ total }} 条<template v-if="tab === 'ACTIVE'"> · 已转线索 {{ stats.toClue ?? 0 }}（见「已转化」页签）</template></div>
         </div>
       </div>
 
@@ -142,7 +150,7 @@
     </div>
 
     <div class="ts-tip-bar">
-      <span>规则说明：需求库为<b>内部 CRM 性质的客户需求</b>（区别于门户交易需求）；状态流转 待认领 → 跟进中 → 已转线索 / 已关闭；发布到需求超市须经空间管理员审核，认领后他人不可再认领；数据权限复用部门范围。</span>
+      <span>规则说明：需求库为<b>内部 CRM 性质的客户需求</b>（区别于门户交易需求）；状态流转 待认领 → 跟进中 → 已转线索 / 已关闭；<b>需求须发布到需求超市并经空间管理员审核通过后方可被认领</b>，未发布前仅录入人可见、可跟进；认领后他人不可再认领；已转为线索的需求移入「已转化」页签；数据权限复用部门范围。</span>
     </div>
 
     <demand-form v-model="form.visible" :demand-id="form.id" @saved="afterChange" />
@@ -175,8 +183,10 @@ const router = useRouter();
 const userStore = useUserStore();
 
 const dateRange = ref<[string, string] | null>(null);
+/** F-17：ACTIVE 默认列表（后端排除 clue_id 不为空）；CONVERTED 只看已转化 */
+const tab = ref<'ACTIVE' | 'CONVERTED'>('ACTIVE');
 const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: rawSearch, reset, onSortChange } = usePageList<TsDemandQuery, TsDemandVo>({
-  fetcher: listDemand,
+  fetcher: (q) => listDemand({ ...q, converted: tab.value === 'CONVERTED' ? true : undefined }),
   initialQuery: () => ({ keyword: '', industryCodes: [], demandStatusList: [], demandTypes: [], demandSources: [], urgencyList: [], mineOnly: false }),
   sortable: ['createTime', 'urgency', 'demandStatus', 'lastFollowTime', 'expectedValue', 'claimTime'],
   pageSize: 20,
@@ -189,6 +199,7 @@ const syncQuery = () => {
 const load = () => { syncQuery(); return rawLoad(); };
 const search = () => { syncQuery(); return rawSearch(); };
 const handleReset = () => { dateRange.value = null; return reset(); };
+const onTabChange = () => { pageNum.value = 1; search(); };
 
 // ---------------------------------------------------------------- 统计（并入工具行）
 const stats = ref<Partial<DemandStats>>({});
@@ -215,6 +226,7 @@ const doRemove = (row: TsDemandVo) =>
   run({ message: `确认删除草稿「${row.demandName}」？删除后该需求及其跟进记录一并归档，暂不可见。建议优先使用「需求关闭」保留业务沉淀。`, type: 'error', successText: '已删除' }, () => removeDemandDraft(row.demandId), afterChange);
 
 onMounted(async () => {
+  if (route.query.tab === 'CONVERTED') tab.value = 'CONVERTED';
   await Promise.all([load(), loadStats()]);
   if (route.query.demandId) { detail.id = String(route.query.demandId); detail.visible = true; }
   if (route.query.action === 'create') openForm();
@@ -222,6 +234,5 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.scope-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.ts-filter__switch { display: flex; align-items: center; gap: 8px; height: 32px; font-size: 12px; color: var(--el-text-color-secondary); }
+.scope-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 </style>
