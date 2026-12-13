@@ -73,7 +73,7 @@ def main():
         shot(page, 'create_dialog')
         dlg = page.locator('.el-dialog').last
         dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(name)
-        dlg.locator('.el-form-item', has_text='提出方名称').locator('input').fill('E2E 测试客户有限公司')
+        dlg.locator('.el-form-item', has_text='提出方').locator('input').last.fill('E2E 测试客户有限公司')
         dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
         page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='金融').first.click()
         dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
@@ -104,8 +104,10 @@ def main():
         PHASE[0] = 'claim'
         print('== 2. 列表认领')
         row.locator('button', has_text='认领').click()
+        page.wait_for_selector('.demand-claim-dialog', timeout=10000)
         page.wait_for_timeout(400)
-        page.locator('.el-message-box button', has_text='确定').click()
+        page.locator('.demand-claim-dialog textarea').fill('E2E 认领说明')
+        page.locator('.demand-claim-dialog .el-dialog__footer button', has_text='确认认领').click()
         page.wait_for_timeout(1500)
         shot(page, 'claimed')
         row = page.locator('.el-table__row', has_text=name).first
@@ -113,14 +115,18 @@ def main():
         print('   已认领，状态跟进中')
 
         PHASE[0] = 'follow'
-        print('== 3. 详情抽屉添加跟进')
+        print('== 3. 详情弹窗添加跟进（UI R6：抽屉 → .demand-detail-dialog；跟进为子弹窗 .demand-follow-dialog）')
         row.locator('b.link').click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.demand-detail-dialog', timeout=10000)
         page.wait_for_timeout(800)
-        drawer = page.locator('.el-drawer.open').last
+        drawer = page.locator('.demand-detail-dialog').last
         shot(page, 'detail')
-        drawer.locator('input[placeholder*="沟通要点"]').first.fill('E2E 电话沟通，客户确认预算区间')
         drawer.locator('button', has_text='添加跟进').first.click()
+        page.wait_for_selector('.demand-follow-dialog', timeout=10000)
+        page.wait_for_timeout(400)
+        fd = page.locator('.demand-follow-dialog')
+        fd.locator('textarea[placeholder*="沟通要点"]').first.fill('E2E 电话沟通，客户确认预算区间')
+        fd.locator('.el-dialog__footer button', has_text='保存跟进记录').click()
         page.wait_for_timeout(1500)
         shot(page, 'followed')
         assert drawer.locator('.el-timeline', has_text='E2E 电话沟通').count(), '跟进记录未出现'
@@ -133,23 +139,21 @@ def main():
         drawer.locator('button', has_text='开始匹配').click()
         page.wait_for_timeout(2500)
         shot(page, 'matched')
-        tbl = drawer.locator('.el-table')
-        assert tbl.count() and drawer.locator('.el-table__row').count() > 0, '匹配结果为空'
-        first = drawer.locator('.el-table__row').first.inner_text()
+        tbl = drawer.locator('.match-cols .el-table')
+        assert tbl.count() and drawer.locator('.match-cols .el-table__row').count() > 0, '匹配结果为空'
+        first = drawer.locator('.match-cols .el-table__row').first.inner_text()
         assert '行业一致' in first or '标签命中' in first, '匹配结果未显示命中理由'
         print('   匹配完成，首行:', first.replace('\n', ' ')[:80])
 
         PHASE[0] = 'reference'
         print('== 4b. 引用方案 → 「关联方案」页签（W3 reslib 跨包）')
-        sol_tab = drawer.locator('.el-tabs__item', has_text='场景方案')
+        sol_tab = drawer.locator('.match-card', has_text='匹配方案').locator('button', has_text='引用方案')
         if sol_tab.count():
             sol_tab.first.click()
-            page.wait_for_timeout(400)
-            drawer.locator('button', has_text='引用方案').first.click()
             page.wait_for_timeout(300)
             page.locator('.el-message-box button', has_text='确定').click()
             page.wait_for_timeout(1500)
-            drawer = page.locator('.el-drawer.open').last
+            drawer = page.locator('.demand-detail-dialog').last
             drawer.locator('.el-tabs__item', has_text='关联方案').first.click()
             page.wait_for_timeout(500)
             shot(page, 'ref_solutions')
@@ -161,31 +165,32 @@ def main():
 
         PHASE[0] = 'toclue'
         print('== 5. 转为线索')
-        drawer.locator('.el-drawer__footer button', has_text='转为线索').click()
-        page.wait_for_selector('.el-dialog', timeout=10000)
+        drawer.locator('.el-dialog__footer button', has_text='转为线索').first.click()
+        page.wait_for_selector('.to-clue-dialog', timeout=10000)
         page.wait_for_timeout(500)
         shot(page, 'toclue_dialog')
-        cdlg = page.locator('.el-dialog').last
-        cdlg.locator('.el-radio-button', has_text='B').click()
-        cdlg.locator('button', has_text='确认转线索').click()
+        cdlg = page.locator('.to-clue-dialog')
+        cdlg.locator('.el-form-item', has_text='可靠度初评').locator('.el-select').click()
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='B').first.click()
+        cdlg.locator('.el-dialog__footer button', has_text='确认转化').click()
         page.wait_for_timeout(1800)
         shot(page, 'toclue_done')
-        drawer = page.locator('.el-drawer.open').last
+        drawer = page.locator('.demand-detail-dialog').last
         txt = drawer.inner_text()
         assert 'XS' in txt, '详情未显示线索编号'
         print('   已转线索')
 
         PHASE[0] = 'publish'
         print('== 6. 发布到需求超市')
-        drawer.locator('.el-drawer__footer button', has_text='发布到需求超市').click()
-        page.wait_for_selector('.el-dialog', timeout=10000)
+        drawer.locator('.el-dialog__footer button', has_text='发布到需求超市').first.click()
+        page.wait_for_selector('.demand-publish-dialog', timeout=10000)
         page.wait_for_timeout(400)
-        pdlg = page.locator('.el-dialog').last
+        pdlg = page.locator('.demand-publish-dialog')
         pdlg.locator('textarea').fill('E2E 发布到需求超市')
-        pdlg.locator('button', has_text='提交审核').click()
+        pdlg.locator('.el-dialog__footer button', has_text='确认发布').click()
         page.wait_for_timeout(1800)
         shot(page, 'published')
-        drawer = page.locator('.el-drawer.open').last
+        drawer = page.locator('.demand-detail-dialog').last
         assert '审核中' in drawer.inner_text(), '发布后未显示审核中'
         print('   已发布，等待空间管理员审核')
 
@@ -249,7 +254,7 @@ def main():
         page.wait_for_timeout(600)
         dlg = page.locator('.el-dialog').last
         dlg.locator('.el-form-item', has_text='需求名称').locator('input').fill(name2)
-        dlg.locator('.el-form-item', has_text='提出方名称').locator('input').fill('E2E 超市客户')
+        dlg.locator('.el-form-item', has_text='提出方').locator('input').last.fill('E2E 超市客户')
         dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click()
         page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='文旅').first.click()
         dlg.locator('.el-form-item', has_text='需求类型').locator('.el-select').click()
@@ -276,13 +281,15 @@ def main():
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
         card.locator('button', has_text='认领').click()
+        page.wait_for_selector('.demand-claim-dialog', timeout=10000)
         page.wait_for_timeout(300)
-        page.locator('.el-message-box button', has_text='确定').click()
+        shot(page, 'market_claim_dialog')
+        page.locator('.demand-claim-dialog .el-dialog__footer button', has_text='确认认领').click()
         page.wait_for_url(lambda u: '/eco-admin/demand/library' in u and 'demandId=' in u, timeout=15000)
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.demand-detail-dialog', timeout=10000)
         page.wait_for_timeout(800)
         shot(page, 'market_m2_claimed_detail')
-        assert '孙丽' in page.locator('.el-drawer.open').last.inner_text(), '认领后详情未显示认领人孙丽'
+        assert '孙丽' in page.locator('.demand-detail-dialog').last.inner_text(), '认领后详情未显示认领人孙丽'
         demand_id2 = re.search(r'demandId=(\d+)', page.url).group(1)
         print('   孙丽认领成功并跳转需求库详情')
 
@@ -295,7 +302,8 @@ def main():
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
         assert card.count(), '已认领页签未看到 m2 认领的需求'
-        assert card.locator('button', has_text='认领').count() == 0, '已认领需求仍显示认领按钮'
+        # UI R6（墨刀 064）：已认领卡片显示置灰「已认领」按钮，这里断言「没有可点击的认领按钮」
+        assert card.locator('button:not([disabled])', has_text=re.compile(r'^\s*认领\s*$')).count() == 0, '已认领需求仍显示可点击的认领按钮'
         assert card.locator('button', has_text='释放').count() == 0, '非认领人仍显示释放按钮'
         shot(page, 'market_m1_claimed_tab')
         # 页面已按 canRelease 隐藏按钮；再从浏览器会话直接调接口验证后端拒绝
@@ -333,10 +341,10 @@ def main():
         page.wait_for_selector('.el-dialog', timeout=20000)
         page.wait_for_timeout(1200)
         kd = page.locator('.el-dialog').last
-        kd.locator('.el-form-item', has_text='所属栏目').locator('.el-select').click()
+        kd.locator('.el-form-item', has_text='知识分类').locator('.el-select').click()
         page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='政策法规').first.click()
         kd.locator('.el-form-item', has_text='标题').locator('input').first.fill(ktitle)
-        kd.locator('.el-form-item', has_text='来源').locator('input').fill('E2E 来源')
+        kd.locator('.el-form-item', has_text='来源').locator('input').first.fill('E2E 来源')
         kd.locator('.ql-editor').click()
         page.keyboard.type('E2E 政策正文第一段。')
         shot(page, 'knowledge_form')
@@ -369,9 +377,9 @@ def main():
                 print('   置顶 / 取消置顶成功')
         row = page.locator('.el-table__row', has_text=ktitle).first
         row.locator('b.link').click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.knowledge-detail-dialog', timeout=10000)
         page.wait_for_timeout(600)
-        drawer = page.locator('.el-drawer.open').last
+        drawer = page.locator('.knowledge-detail-dialog').last
         assert 'E2E 政策正文' in drawer.inner_text(), '详情未显示正文'
         drawer.locator('button', has_text='独立页面').click()
         page.wait_for_url(lambda u: '/eco-admin/support/knowledge/' in u, timeout=10000)
@@ -383,7 +391,11 @@ def main():
 
         PHASE[0] = 'capability'
         print('== 13. P06 能力资源库：来源页签 + 联系留痕')
-        page.goto(a.base + '/eco-admin/support/capability')
+        page.goto(a.base + '/eco-admin/support/capability?capSource=')
+        page.wait_for_selector('.table-card .el-table__row', timeout=20000)
+        page.wait_for_timeout(600)
+        # UI R6（墨刀 073/074 为表格）：默认表格视图，切到「卡片」后沿用 .obj-card 断言
+        page.locator('.table-toolbar .el-radio-button', has_text='卡片').click()
         page.wait_for_selector('.obj-card', timeout=20000)
         page.wait_for_timeout(800)
         n_all = page.locator('.obj-card').count()
