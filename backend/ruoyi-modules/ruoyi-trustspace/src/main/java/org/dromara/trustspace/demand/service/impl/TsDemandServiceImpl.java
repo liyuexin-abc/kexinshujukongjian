@@ -53,7 +53,9 @@ import java.util.stream.Collectors;
  * 状态机：DRAFT →(录入/门户发布) UNCLAIMED →(认领) FOLLOWING →(释放) UNCLAIMED；FOLLOWING/UNCLAIMED →(关闭) CLOSED。
  * 发布到需求超市：写 ts_demand_shelf(PENDING/AUDITING) + 待办 ts_admin（审核由 W1 完成，本服务只做发布 / 撤回）。
  * 转线索：JdbcTemplate 直插 ts_clue（W5 实体未合入前的过渡方案）并回填 clue_id。
- * 版本：v2.0.0-m1  创建：AI研发（W4）  日期：2026-12-11
+ * 版本：v2.1.0  创建：AI研发（W4）  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-15：新增 portalPublish（门户发布 = 创建 + 申请上架）/ portalMine（本人门户需求 + 审核状态）；
+ *          门户发布的需求 owner_dept 不再回落到访客部门（置空 = 未分配，任意客户经理部门可见可认领），需求库 / 超市部门范围纳入未分配需求
  *
  * @author AI研发
  */
@@ -120,9 +122,9 @@ public class TsDemandServiceImpl implements ITsDemandService {
                 DemandStatusEnum.FOLLOWING.getCode(), DemandStatusEnum.CLOSED.getCode());
             default -> {
                 lqw.eq(TsDemand::getDemandStatus, DemandStatusEnum.UNCLAIMED.getCode());
-                // 待认领：按部门分发；管理员 / 操作员可见全部
+                // 待认领：按部门分发（未分配部门的门户需求对所有部门可见）；管理员 / 操作员可见全部
                 if (!isAllScope()) {
-                    lqw.eq(TsDemand::getOwnerDeptId, deptId);
+                    lqw.and(w -> w.eq(TsDemand::getOwnerDeptId, deptId).or().isNull(TsDemand::getOwnerDeptId));
                 }
             }
         }
@@ -245,7 +247,9 @@ public class TsDemandServiceImpl implements ITsDemandService {
         e.setDemandSource(DemandSourceEnum.PORTAL.getCode());
         e.setSpaceId(SpaceContext.of(bo.getSpaceId()));
         e.setProposerType(StringUtils.defaultIfBlank(e.getProposerType(), "CUSTOMER"));
-        fillOwnerDept(e, bo.getOwnerDeptId());
+        // 门户访客不属于任何客户经理部门：未显式指定时 owner_dept 置空（未分配），由各部门客户经理 / 部门负责人认领
+        e.setOwnerDeptId(bo.getOwnerDeptId());
+        e.setOwnerDeptName(bo.getOwnerDeptId() == null ? null : deptService.selectDeptNameByIds(String.valueOf(bo.getOwnerDeptId())));
         e.setUrgency(StringUtils.defaultIfBlank(e.getUrgency(), UrgencyEnum.MEDIUM.getCode()));
         e.setMarketFlag(TsConstants.NO);
         e.setFollowCount(0);
@@ -437,6 +441,57 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     // ================================================================== 发布到需求超市
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long portalPublish(TsDemandBo bo) {
+        if (bo.getSpaceId() == null) {
+            throw new ServiceException("请指定发布到的子空间");
+        }
+        bo.setSaveAsDraft(false);
+        Long demandId = createFromPortal(bo);
+        TsDemandPublishBo pb = new TsDemandPublishBo();
+        pb.setDemandId(demandId);
+        pb.setSpaceId(bo.getSpaceId());
+        pb.setShelfDesc(StringUtils.substring(bo.getDescription(), 0, 300));
+        publish(pb);
+        return demandId;
+    }
+
+    @Override
+    public List<TsDemandMineVo> portalMine(Long spaceId) {
+        Long uid = LoginHelper.getUserId();
+        List<TsDemand> list = demandMapper.selectList(Wrappers.<TsDemand>lambdaQuery()
+            .eq(TsDemand::getSpaceId, spaceId).eq(TsDemand::getPublishUserId, uid)
+            .eq(TsDemand::getDemandSource, DemandSourceEnum.PORTAL.getCode())
+            .orderByDesc(TsDemand::getCreateTime).last("limit 100"));
+        List<TsDemandMineVo> out = new ArrayList<>(list.size());
+        for (TsDemand d : list) {
+            TsDemandMineVo v = new TsDemandMineVo();
+            v.setDemandId(d.getDemandId());
+            v.setDemandNo(d.getDemandNo());
+            v.setDemandName(d.getDemandName());
+            v.setIndustryCode(d.getIndustryCode());
+            v.setDemandType(d.getDemandType());
+            v.setUrgency(d.getUrgency());
+            v.setBudgetMin(d.getBudgetMin());
+            v.setBudgetMax(d.getBudgetMax());
+            v.setDescription(d.getDescription());
+            v.setDemandStatus(d.getDemandStatus());
+            v.setFollowCount(d.getFollowCount());
+            v.setPublishTime(d.getPublishTime());
+            v.setCreateTime(d.getCreateTime());
+            TsDemandShelf s = shelfMapper.selectOne(Wrappers.<TsDemandShelf>lambdaQuery()
+                .eq(TsDemandShelf::getSpaceId, spaceId).eq(TsDemandShelf::getDemandId, d.getDemandId()).last("limit 1"));
+            if (s != null) {
+                v.setShelfStatus(s.getShelfStatus());
+                v.setAuditStatus(s.getAuditStatus());
+                v.setAuditRemark(s.getAuditRemark());
+            }
+            out.add(v);
+        }
+        return out;
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -645,7 +700,8 @@ public class TsDemandServiceImpl implements ITsDemandService {
         }
         lqw.and(w -> w.eq(TsDemand::getCreateBy, uid).or().eq(TsDemand::getClaimUserId, uid)
             .or(x -> x.ne(TsDemand::getDemandStatus, DemandStatusEnum.DRAFT.getCode())
-                .and(y -> y.eq(TsDemand::getOwnerDeptId, deptId).or().eq(TsDemand::getClaimDeptId, deptId))));
+                .and(y -> y.eq(TsDemand::getOwnerDeptId, deptId).or().eq(TsDemand::getClaimDeptId, deptId)
+                    .or(z -> z.isNull(TsDemand::getOwnerDeptId).eq(TsDemand::getDemandStatus, DemandStatusEnum.UNCLAIMED.getCode())))));
     }
 
     private void applyOrder(LambdaQueryWrapper<TsDemand> lqw, PageQuery pageQuery) {

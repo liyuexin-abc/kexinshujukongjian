@@ -113,6 +113,16 @@ page(2013, '门户配置', 2010, 'portal-config', 'spaceAdmin/space/portalConfig
          (4, '勾选推荐数仓', 'recommend', ADMIN_LIKE | {14}),
          (5, '预览门户效果', 'preview', ALL_STAFF),
      ])
+# ---- 阶段 C.5（架构师）：F-3 子空间新闻（P04 门户配置「新闻中心」页签；页面复用 portalConfig，仅登记按钮权限，菜单隐藏） ----
+page(2015, '子空间新闻', 2010, 'space-news', 'spaceAdmin/space/portalConfig/index', 'ts:spaceNews:list', 'documentation', 9,
+     ALL_STAFF, [
+         (1, '查看新闻', 'query', ALL_STAFF),
+         (2, '新增新闻', 'add', ADMIN_LIKE | {14}),
+         (3, '编辑新闻', 'edit', ADMIN_LIKE | {14}),
+         (4, '发布 / 下线新闻', 'publish', ADMIN_LIKE | {14}),
+         (5, '置顶新闻', 'top', ADMIN_LIKE | {14}),
+         (6, '删除新闻', 'remove', ADMIN_LIKE | {14}),
+     ])
 page(2014, '子空间运营中心', 2010, 'operation-center', 'spaceAdmin/space/operationCenter/index', 'ts:opCenter:list', 'international', 4,
      ALL_STAFF, [
          (1, '查看空间概览', 'query', ALL_STAFF),

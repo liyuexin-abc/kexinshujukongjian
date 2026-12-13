@@ -36,6 +36,12 @@ public interface ITsDemandService {
     /** 门户发布（PORTAL）：自动进入待认领队列并生成部门待办；供 W2 门户端复用 */
     Long createFromPortal(TsDemandBo bo);
 
+    /** F-15：门户登录用户发布需求 = createFromPortal + 立即申请上架需求超市（ts_demand_shelf AUDITING + 管理员待办），返回 demandId */
+    Long portalPublish(TsDemandBo bo);
+
+    /** F-15：本人（publish_user_id = 当前用户）在该空间发布的需求，含超市审核 / 上架状态 */
+    java.util.List<org.dromara.trustspace.demand.domain.vo.TsDemandMineVo> portalMine(Long spaceId);
+
     void edit(TsDemandBo bo);
 
     /** 删除草稿 */

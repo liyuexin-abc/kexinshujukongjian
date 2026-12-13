@@ -5,7 +5,7 @@
 
 产出：
   docs/04-权限矩阵.md     ← gen_menu_dict.py 的 ROLES / MENUS（菜单树 × 7 角色，按钮权限字符）
-  docs/05-数据字典.md     ← 01~03_schema_*.sql 的 create table + comment on（64 张表、字段、注释）
+  docs/05-数据字典.md     ← 01~03_schema_*.sql + modules/*_schema.sql 的 create table + comment on（64 张表、字段、注释）
   docs/06-接口契约总表.md ← 扫描 ruoyi-trustspace 下 *Controller.java 的 @RequestMapping/@XxxMapping/@SaCheckPermission
 重新生成：python3 gen/gen_docs.py（修改菜单/字典/DDL/Controller 后必须重跑并一并提交）
 
@@ -92,7 +92,10 @@ def gen_perm():
 # ------------------------------------------------------------------ 05 数据字典
 def gen_data_dict():
     tables = []  # (file, name, [(col, type, nullable, default)], table_comment, {col: comment})
-    for fn in ['01_schema_core.sql', '02_schema_eco.sql', '03_schema_biz.sql']:
+    import glob as _glob
+    files = ['01_schema_core.sql', '02_schema_eco.sql', '03_schema_biz.sql'] + \
+        sorted(os.path.relpath(x, SQL_DIR) for x in _glob.glob(os.path.join(SQL_DIR, 'modules', '*_schema.sql')))
+    for fn in files:
         s = open(os.path.join(SQL_DIR, fn), encoding='utf-8').read()
         for m in re.finditer(r'create table (\w+)\s*\((.*?)\);', s, flags=re.S):
             name, body = m.group(1), m.group(2)
