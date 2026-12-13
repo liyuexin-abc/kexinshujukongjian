@@ -115,6 +115,9 @@ security:
     - /error
     - /*/api-docs
     - /*/api-docs/**
+    # K8S 探针：health 免登录（仅状态，不含敏感信息）；对外由 Nginx/Ingress 屏蔽 /actuator（见 docs/07）
+    - /actuator/health
+    - /actuator/health/**
 
 # 多租户配置
 tenant:
