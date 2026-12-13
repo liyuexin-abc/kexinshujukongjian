@@ -212,12 +212,12 @@ def main():
         steps_ok += 1
 
         PHASE[0] = 'task-detail'
-        print('== 5. 任务详情抽屉')
+        print('== 5. 任务详情弹窗（R5 UI 改版：抽屉 → ts-dialog）')
         page.locator('.el-table__row', has_text=title).first.locator('b.link').click()
-        page.wait_for_selector('.el-drawer:visible .el-descriptions', timeout=10000)
+        page.wait_for_selector('.el-dialog:visible .ts-desc', timeout=10000)
         page.wait_for_timeout(600)
-        d = page.locator('.el-drawer:visible').filter(has_text='报告任务')
-        assert '成功' in d.inner_text() and task_no in d.inner_text(), '详情抽屉状态 / 编号不符'
+        d = page.locator('.el-dialog:visible').filter(has_text='报告任务')
+        assert '成功' in d.inner_text() and task_no in d.inner_text(), '详情弹窗状态 / 编号不符'
         assert all(s in d.inner_text() for s in sections), '详情章节标签与勾选不一致'
         shot(page, 'task_detail')
         steps_ok += 1
@@ -225,9 +225,9 @@ def main():
         PHASE[0] = 'preview'
         print('== 6. 章节在线预览')
         d.locator('button', has_text='在线预览').click()
-        page.wait_for_selector('.el-drawer:visible .preview-toc', timeout=10000)
+        page.wait_for_selector('.el-dialog:visible .preview-toc', timeout=10000)
         page.wait_for_timeout(1500)
-        pv = page.locator('.el-drawer:visible').filter(has_text='报告预览')
+        pv = page.locator('.el-dialog:visible').filter(has_text='报告预览')
         toc = pv.locator('.preview-toc__item')
         assert toc.count() == 4, f'目录条数 {toc.count()} ≠ 4'
         assert pv.locator('.preview-section').count() == 4, '章节内容数 ≠ 4'
