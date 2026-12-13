@@ -5,6 +5,7 @@
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）移动端断点；页面埋点 / 标题
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
   <div v-loading="loading" class="sp-dd">
@@ -44,7 +45,7 @@
             <div class="side-box__row">电话：{{ d.contactPhone || '—' }}</div>
             <div class="side-box__hint">联系方式已脱敏，响应后由运营人员为您对接</div>
           </div>
-          <el-button type="primary" size="large" class="sp-dd__btn" @click="consultRef?.open()">响应需求</el-button>
+          <el-button size="large" class="sp-btn-primary sp-dd__btn" @click="consultRef?.open()">响应需求</el-button>
           <el-button size="large" plain class="sp-dd__btn sp-dd__btn--ghost" @click="$router.push(to('demand'))">返回需求大厅</el-button>
         </aside>
       </div>
@@ -87,23 +88,23 @@ watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 <style lang="scss" scoped>
 .sp-dd {
   max-width: 1200px; margin: 0 auto 48px; padding: 0 24px; min-height: 60vh;
-  &__crumb { padding: 16px 0; font-size: 13px; color: #8c8c8c; a { color: #8c8c8c; text-decoration: none; &:hover { color: var(--sp-primary); } } span { color: #1f2d3d; } }
-  &__card { display: grid; grid-template-columns: 1fr 300px; gap: 24px; padding: 28px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4; }
+  &__crumb { padding: 16px 0; font-size: 13px; color: var(--sp-text-secondary); a { color: var(--sp-text-secondary); text-decoration: none; &:hover { color: var(--sp-brand); } } span { color: var(--sp-text); } }
+  &__card { display: grid; grid-template-columns: 1fr 300px; gap: 24px; padding: 28px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); }
   &__tags { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  &__no { margin-left: auto; font-size: 12px; color: #bfbfbf; }
-  &__title { margin: 0 0 18px; font-size: 26px; font-weight: 600; color: #1f2d3d; }
-  &__kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; border-radius: 8px; background: var(--sp-primary-lighter); margin-bottom: 20px; }
-  &__sec { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: #1f2d3d; }
-  &__desc { font-size: 14px; color: #606266; line-height: 1.9; white-space: pre-wrap; }
+  &__no { margin-left: auto; font-size: 12px; color: var(--sp-text-secondary); }
+  &__title { margin: 0 0 18px; font-size: 26px; font-weight: 600; color: var(--sp-text); }
+  &__kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; border-radius: 8px; background: var(--sp-brand-light); margin-bottom: 20px; }
+  &__sec { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--sp-text); }
+  &__desc { font-size: 14px; color: var(--sp-text-regular); line-height: 1.9; white-space: pre-wrap; }
   &__tagline { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
   &__side { display: flex; flex-direction: column; gap: 12px; }
-  &__btn.el-button { width: 100%; margin-left: 0; background: var(--sp-primary); border-color: var(--sp-primary); &--ghost { background: transparent; color: var(--sp-primary); } }
+  &__btn.el-button { width: 100%; margin-left: 0; background: var(--sp-brand); border-color: var(--sp-brand); &--ghost { background: transparent; color: var(--sp-brand); } }
 }
-.kv { display: flex; flex-direction: column; gap: 4px; &__k { font-size: 12px; color: #8c8c8c; } &__v { font-size: 15px; color: #1f2d3d; font-weight: 500; &--primary { color: var(--sp-primary); font-weight: 600; } } }
-.tag { padding: 2px 10px; border-radius: 4px; font-size: 12px; background: #f5f7fa; color: #606266; &--type { background: var(--sp-primary-lighter); color: var(--sp-primary-dark); } &--urg-urgent { background: #fff1f0; color: #f5222d; } &--urg-high { background: #fff7e6; color: #d46b08; } }
-.side-box { padding: 18px; border-radius: 10px; border: 1px solid #eef0f4; background: #fafbfd;
-  &__title { font-size: 12px; color: #8c8c8c; margin-bottom: 6px; } &__name { font-size: 17px; font-weight: 600; color: #1f2d3d; margin-bottom: 10px; }
-  &__row { font-size: 13px; color: #606266; line-height: 1.9; } &__hint { margin-top: 8px; font-size: 12px; color: #bfbfbf; } }
+.kv { display: flex; flex-direction: column; gap: 4px; &__k { font-size: 12px; color: var(--sp-text-secondary); } &__v { font-size: 15px; color: var(--sp-text); font-weight: 500; &--primary { color: var(--sp-brand); font-weight: 600; } } }
+.tag { padding: 2px 10px; border-radius: 4px; font-size: 12px; background: var(--sp-page-bg); color: var(--sp-text-regular); &--type { background: var(--sp-brand-light); color: var(--sp-brand-dark); } &--urg-urgent { background: var(--el-color-danger-light-9); color: var(--el-color-danger); } &--urg-high { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2); } }
+.side-box { padding: 18px; border-radius: 12px; border: 1px solid var(--sp-border-light); background: var(--sp-page-bg);
+  &__title { font-size: 12px; color: var(--sp-text-secondary); margin-bottom: 6px; } &__name { font-size: 17px; font-weight: 600; color: var(--sp-text); margin-bottom: 10px; }
+  &__row { font-size: 13px; color: var(--sp-text-regular); line-height: 1.9; } &__hint { margin-top: 8px; font-size: 12px; color: var(--sp-text-secondary); } }
 @media (max-width: 1024px) { .sp-dd__card { grid-template-columns: 1fr; } .sp-dd__kv { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 768px) { .sp-dd { padding: 0 16px; } .sp-dd__card { padding: 16px; } .sp-dd__title { font-size: 20px; } .sp-dd__kv { grid-template-columns: 1fr; } }
 </style>

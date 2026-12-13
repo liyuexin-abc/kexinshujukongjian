@@ -6,9 +6,10 @@
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）open(opts) 支持 ORDER 意向（二期不做下单流程）
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
-  <el-dialog v-model="visible" :title="title" width="560px" destroy-on-close append-to-body class="sp-consult-dialog" :data-consult-type="consultType" @closed="reset">
+  <el-dialog v-model="visible" :title="title" width="560px" destroy-on-close append-to-body class="sp-consult-dialog sp-dialog" :data-consult-type="consultType" @closed="reset">
     <div class="consult__obj">{{ isOrder ? '申请对象' : '咨询对象' }}：<b>{{ objName }}</b><span v-if="isOrder" class="consult__tag">订购 / 申请使用意向</span></div>
     <div v-if="isOrder" class="consult__note">二期门户不在线下单：提交后运营人员将在 1 个工作日内联系您确认合同、交付方式与计费，可在「咨询内容」中补充采购数量 / 使用场景 / 期望交付时间。</div>
     <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
@@ -22,7 +23,7 @@
     </el-form>
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">{{ isOrder ? '提交申请' : '提交咨询' }}</el-button>
+      <el-button class="sp-btn-primary" :loading="submitting" @click="submit">{{ isOrder ? '提交申请' : '提交咨询' }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -93,7 +94,22 @@ defineExpose({ open });
 </script>
 
 <style lang="scss" scoped>
-.consult__obj { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; background: var(--sp-primary-lighter); color: #606266; font-size: 13px; b { color: var(--sp-primary-dark); } }
-.consult__tag { margin-left: 10px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--sp-primary); color: #fff; }
-.consult__note { margin: -6px 0 14px; font-size: 12px; line-height: 1.7; color: #8c8c8c; }
+.consult__obj { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; background: var(--sp-brand-light); color: var(--sp-text-regular); font-size: 13px; b { color: var(--sp-brand-dark); } }
+.consult__tag { margin-left: 10px; padding: 1px 8px; border-radius: 12px; font-size: 12px; background: var(--sp-brand); color: var(--sp-card-bg); }
+.consult__note { margin: -6px 0 14px; font-size: 12px; line-height: 1.7; color: var(--sp-text-secondary); }
+</style>
+<style lang="scss">
+/* TODO(UI): 门户弹窗范式 sp-dialog 暂以局部 class 实现（头部 16/600、12px 圆角、底部紫主按钮、品牌焦点色），
+   建议架构师收进 packages/styles/portal-page.scss 作为通用积木（与管理端 ts-dialog 对应）。append-to-body 故不能 scoped。 */
+.space-portal .sp-dialog.el-dialog, .sp-dialog.el-dialog {
+  border-radius: 12px;
+  padding: 0;
+  .el-dialog__header { margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid var(--sp-border-light); }
+  .el-dialog__title { font-size: 16px; font-weight: 600; color: var(--sp-text); }
+  .el-dialog__headerbtn { top: 14px; right: 18px; }
+  .el-dialog__body { padding: 20px 24px; }
+  .el-dialog__footer { padding: 12px 24px 20px; border-top: 1px solid var(--sp-border-light); }
+  .el-form-item__label { color: var(--sp-text-regular); }
+  .el-input__wrapper.is-focus, .el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--sp-brand) inset; }
+}
 </style>

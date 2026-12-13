@@ -5,6 +5,7 @@
               空间停用 / 不存在时渲染 PortalError。
   当前版本：   2.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
 -->
 <template>
   <div v-loading="loading" class="sp-home">
@@ -134,27 +135,27 @@ watch(slug, fetch, { immediate: true });
   &__title { margin: 0 0 14px; font-size: 40px; font-weight: 700; letter-spacing: 1px; }
   &__slogan { margin: 0 0 28px; font-size: 16px; line-height: 1.8; opacity: 0.92; max-width: 520px; }
   &__btn.el-button { height: 44px; padding: 0 28px; font-size: 15px; border-color: #fff; color: #fff; background: transparent;
-    &--primary { background: #fff; color: var(--sp-primary-dark); &:hover { background: var(--sp-primary-lighter); color: var(--sp-primary-darker); } }
+    &--primary { background: #fff; color: var(--sp-brand-dark); &:hover { background: var(--sp-brand-light); color: var(--sp-brand-dark); } }
     &:hover { background: rgba(255, 255, 255, 0.15); color: #fff; } }
   &__carousel { border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); max-width: 100%; }
   &__banner { position: relative; display: block; width: 100%; height: 100%; img { width: 100%; height: 100%; object-fit: cover; display: block; } }
   &__banner-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); font-size: 14px; color: #fff; }
   &__stats { max-width: 1200px; margin: 0 auto; padding: 0 24px 32px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-  &__stat { padding: 14px 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(4px); }
+  &__stat { padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(4px); }
   &__stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; small { font-size: 12px; margin-left: 4px; font-weight: 400; opacity: 0.85; } }
   &__stat-label { margin-top: 4px; font-size: 12px; opacity: 0.85; }
 }
 .grid { display: grid; gap: 16px; > * { min-width: 0; } &--4 { grid-template-columns: repeat(4, 1fr); } &--3 { grid-template-columns: repeat(3, 1fr); } &--2 { grid-template-columns: repeat(2, 1fr); } }
-.sol { display: flex; gap: 16px; padding: 16px; background: #fff; border-radius: 10px; border: 1px solid #eef0f4;
-  &__img { width: 160px; height: 110px; border-radius: 8px; object-fit: cover; flex-shrink: 0; &--ph { display: flex; align-items: center; justify-content: center; background: var(--sp-primary-lighter); color: var(--sp-primary); font-size: 36px; font-weight: 700; } }
+.sol { display: flex; gap: 16px; padding: 16px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light);
+  &__img { width: 160px; height: 110px; border-radius: 8px; object-fit: cover; flex-shrink: 0; &--ph { display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); font-size: 36px; font-weight: 700; } }
   &__body { flex: 1; min-width: 0; }
-  &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 6px; }
-  &__desc { font-size: 13px; color: #8c8c8c; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  &__meta { margin-top: 8px; font-size: 12px; color: #bfbfbf; } }
-.adv { padding: 24px 20px; background: #fff; border-radius: 10px; border: 1px solid #eef0f4; text-align: center;
-  &__icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-primary-lighter); color: var(--sp-primary); }
-  &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 8px; }
-  &__desc { font-size: 13px; color: #8c8c8c; line-height: 1.7; } }
+  &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 6px; }
+  &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  &__meta { margin-top: 8px; font-size: 12px; color: var(--sp-text-secondary); } }
+.adv { padding: 24px 20px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); text-align: center;
+  &__icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); }
+  &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 8px; }
+  &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.7; } }
 @media (max-width: 1024px) {
   .hero__inner { grid-template-columns: 1fr; }
   .hero__stats { grid-template-columns: repeat(3, 1fr); }

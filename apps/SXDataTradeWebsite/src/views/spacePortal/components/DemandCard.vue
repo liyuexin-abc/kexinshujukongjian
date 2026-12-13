@@ -1,51 +1,78 @@
 <!--
   标题：      spacePortal/components/DemandCard.vue
-  功能：      需求卡片：类型 / 紧急度 / 名称 / 预算 / 提出方（脱敏）/ 期望日期 / 浏览
-  当前版本：   2.0
+  功能：      需求卡片：标题 18px + 状态 sp-status → 需求编号 / 提出方（脱敏）行 → 2 行描述 → sp-tag（类型紫 / 行业灰 / 紧急度）→ 底栏：预算 · 截止 ｜ 响应数
+  说明：      【阶段 2 UI】按《门户UI.zip》数据市场-需求大厅.png：套 sp-obj-card 骨架（积木见 @trustspace/styles/portal-page.scss），
+              状态三色 sp-status（待响应 --open / 对接中 --doing / 已关闭 --closed）；点击进入 /space/:code/demand/:id。
+              保留 .dcard 作为 E2E 别名（e2e_w2_portal.py 第 3 步）。颜色全部 var(--sp-*)，不写死。
+  当前版本：   3.0
   创建信息：   AI研发（W2） 2026-12-11
+  修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：按需求大厅设计稿重排
 -->
 <template>
-  <div class="dcard" @click="$router.push(`/space/${slug}/demand/${item.demandId}`)">
-    <div class="dcard__top">
-      <span class="dcard__type">{{ label(DEMAND_TYPE_LABEL, item.demandType) }}</span>
-      <span class="dcard__urg" :class="`is-${(item.urgency || 'MEDIUM').toLowerCase()}`">{{ label(URGENCY_LABEL, item.urgency) }}</span>
-      <span class="dcard__no">{{ item.demandNo }}</span>
+  <div class="sp-obj-card dcard" :class="{ 'is-recommend': item.urgency === 'URGENT' }" @click="$router.push(`/space/${slug}/demand/${item.demandId}`)">
+    <span v-if="item.urgency === 'URGENT'" class="sp-obj-card__badge"><el-icon><alarm-clock /></el-icon>紧急</span>
+    <div class="sp-obj-card__head dcard__head">
+      <div class="sp-obj-card__head-main">
+        <div class="sp-obj-card__title dcard__title" :title="item.demandName">{{ item.demandName }}</div>
+        <div class="sp-obj-card__source">
+          <el-icon><document /></el-icon>
+          <span>{{ item.demandNo || '—' }}</span>
+          <span class="dcard__sep">·</span>
+          <span>需求方：{{ item.proposerName || '—' }}</span>
+        </div>
+      </div>
+      <span class="sp-status dcard__status" :class="statusClass">{{ statusText }}</span>
     </div>
-    <div class="dcard__title" :title="item.demandName">{{ item.demandName }}</div>
-    <div class="dcard__desc">{{ item.description }}</div>
-    <div class="dcard__foot">
-      <span class="dcard__budget">{{ budget }}</span>
-      <span class="dcard__meta">{{ item.proposerName }} · 期望 {{ fmtDate(item.expectedDate) }} · 浏览 {{ fmtCount(item.visitCount) }}</span>
+    <div class="sp-obj-card__desc">{{ item.description || item.shelfDesc || '暂无描述' }}</div>
+    <div class="sp-obj-card__tags">
+      <span class="sp-tag">{{ label(DEMAND_TYPE_LABEL, item.demandType) }}</span>
+      <span v-if="industryName" class="sp-tag sp-tag--grey">{{ industryName }}</span>
+      <span v-if="item.urgency && item.urgency !== 'URGENT'" class="sp-tag" :class="item.urgency === 'HIGH' ? 'sp-tag--orange' : 'sp-tag--grey'">{{ label(URGENCY_LABEL, item.urgency) }}优先</span>
+    </div>
+    <div class="sp-obj-card__foot">
+      <span class="sp-obj-card__price dcard__budget" :class="{ 'is-neg': !hasBudget }">{{ budget }}</span>
+      <span class="sp-obj-card__stats">
+        <span v-if="item.expectedDate"><el-icon><calendar /></el-icon>截止 {{ fmtDate(item.expectedDate) }}</span>
+        <span><el-icon><chat-line-round /></el-icon>响应 {{ item.consultCount ?? 0 }}</span>
+        <span><el-icon><view /></el-icon>{{ fmtCount(item.visitCount) }}</span>
+      </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { PortalDemandVo } from '@/api/trustspace/portal/types';
+import { industryOf } from '@/enums/trustspace';
 import { fmtAmount, fmtCount, fmtDate } from '@/utils/trustspace/format';
-import { DEMAND_TYPE_LABEL, URGENCY_LABEL, label } from './portalLabels';
+import { DEMAND_STATUS_LABEL, DEMAND_TYPE_LABEL, URGENCY_LABEL, label } from './portalLabels';
 
 const props = defineProps<{ item: PortalDemandVo; slug: string }>();
+const hasBudget = computed(() => props.item.budgetMin != null || props.item.budgetMax != null);
 const budget = computed(() => {
   const { budgetMin, budgetMax } = props.item;
-  if (budgetMin == null && budgetMax == null) return '预算面议';
-  return `预算 ${fmtAmount(budgetMin ?? 0)} – ${fmtAmount(budgetMax ?? budgetMin ?? 0)} 元`;
+  if (!hasBudget.value) return '预算面议';
+  return `¥ ${fmtAmount(budgetMin ?? 0)} – ${fmtAmount(budgetMax ?? budgetMin ?? 0)}`;
 });
+const industryName = computed(() => industryOf(props.item.industryCode)?.name);
+/** 状态三色：待响应 --open / 对接中 --doing / 已关闭 --closed（其余按已发布处理） */
+const statusClass = computed(() => {
+  const s = props.item.demandStatus;
+  if (s === 'FOLLOWING') return 'sp-status--doing';
+  if (s === 'CLOSED') return 'sp-status--closed';
+  return 'sp-status--open';
+});
+const statusText = computed(() => label(DEMAND_STATUS_LABEL, props.item.demandStatus || 'UNCLAIMED'));
 </script>
 
 <style lang="scss" scoped>
-.dcard {
-  display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #fff; border: 1px solid #eef0f4; border-radius: 10px; cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
-  &:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); transform: translateY(-2px); }
-  &__top { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
-  &__type { padding: 2px 8px; border-radius: 4px; background: var(--sp-primary-lighter); color: var(--sp-primary-dark); }
-  &__urg { padding: 2px 8px; border-radius: 4px; background: #f5f5f5; color: #8c8c8c; &.is-urgent { background: #fff1f0; color: #f5222d; } &.is-high { background: #fff7e6; color: #d46b08; } }
-  &__no { margin-left: auto; color: #bfbfbf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  &__desc { font-size: 13px; color: #8c8c8c; line-height: 1.6; height: 42px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  &__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px dashed #f0f0f0; font-size: 12px; }
-  &__budget { color: var(--sp-primary); font-weight: 600; font-size: 14px; white-space: nowrap; }
-  &__meta { color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcard__head {
+  align-items: flex-start;
+}
+.dcard__status {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.dcard__sep {
+  color: var(--sp-border);
 }
 </style>

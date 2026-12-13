@@ -6,6 +6,7 @@
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）申请使用 ORDER 意向；页面埋点；document.title
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
   <div v-loading="loading" class="sp-detail">
@@ -34,7 +35,7 @@
         </div>
         <div class="sp-detail__side">
           <div class="sp-detail__price is-neg">面议</div>
-          <el-button type="primary" size="large" class="sp-detail__order" @click="apply">申请使用</el-button>
+          <el-button size="large" class="sp-btn-primary sp-detail__order" @click="apply">申请使用</el-button>
           <el-button size="large" plain class="sp-detail__consult" @click="consultRef?.open()">咨询提供方</el-button>
           <div class="sp-detail__hint">申请使用需登录，提交后由运营人员对接提供方；咨询可匿名留资</div>
         </div>
