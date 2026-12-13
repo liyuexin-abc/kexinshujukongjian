@@ -3,8 +3,9 @@
   功能：      P13 场景方案详情抽屉：基本信息 / 场景概述 / 解决思路（富文本过滤脚本）/ 架构图 / 关联产品与资源（标注已失效）/ 落地案例 / 附件；
               操作：发布（DRAFT|OFFLINE→PUBLISHED）、下线（PUBLISHED→OFFLINE）、编辑（非已发布且 editable）、删除（DRAFT）。
   说明：      数据来源 GET /trustspace/reslib/solution/{id}；产品/资源 available=false 表示一期对象已下架/删除，门户不可见。
-  当前版本：   2.0
+  当前版本：   2.1
   创建信息：   AI研发 2026-12-11
+  修改记录：   2026-12-13 v2.1 F-8 附件项改为「点击下载」（走 /resource/oss/download/{ossId}，带鉴权，不依赖桶公网可读），有 url 时额外提供「预览」
 -->
 <template>
   <el-drawer :model-value="modelValue" size="860px" destroy-on-close @update:model-value="emit('update:modelValue', $event)">
@@ -57,9 +58,9 @@
             <ul v-else class="files">
               <li v-for="a in d.attachments" :key="a.attachmentId">
                 <el-icon><Document /></el-icon>
-                <a v-if="a.url" :href="a.url" target="_blank" rel="noopener" class="link">{{ a.fileName }}</a>
-                <span v-else>{{ a.fileName }}</span>
+                <el-link type="primary" :underline="false" class="link file-dl" @click="downloadFile(a)">{{ a.fileName }}</el-link>
                 <span class="text-xs text-gray-400 ml-2">{{ fmtSize(a.fileSize) }}</span>
+                <el-link v-if="a.url" :href="a.url" target="_blank" rel="noopener" :underline="false" class="ml-2 text-xs">预览</el-link>
               </li>
             </ul>
           </el-tab-pane>
@@ -127,6 +128,14 @@ const safeHtml = (s?: string | null) => (s || '—')
   .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
   .replace(/\son\w+="[^"]*"/gi, '')
   .replace(/javascript:/gi, '');
+/** F-8：附件下载统一走 OSS 下载接口（带 token，私有桶也可用）；无 ossId 时退化为直链 */
+const downloadFile = (a: { ossId?: number | string; url?: string; fileName?: string }) => {
+  if (a.ossId) {
+    proxy?.$download.oss(a.ossId);
+  } else if (a.url) {
+    window.open(a.url, '_blank', 'noopener');
+  }
+};
 const fmtSize = (n?: number) => (n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 /** 关联对象列表（产品 / 资源共用） */

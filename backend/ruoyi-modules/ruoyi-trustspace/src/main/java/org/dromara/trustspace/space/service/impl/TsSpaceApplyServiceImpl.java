@@ -38,7 +38,8 @@ import java.util.*;
 /**
  * 子空间创建申请实现（黄金样板：状态机 + 流转日志 + 待办 + 附件 + 同事务开通）
  * <p>
- * 版本：v2.0.0-m0  创建：AI研发  日期：2026-12-11
+ * 版本：v2.0.1  创建：AI研发  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.0.1 F-1 提交申请后待办同时派给部门负责人（ts_dept_leader，只读跟踪）
  *
  * @author AI研发
  */
@@ -135,9 +136,13 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
         entity.setAuditRemark(null);
         persist(entity, bo);
         approveLogService.record(BIZ, entity.getApplyId(), "提交申请", ApproveActionEnum.SUBMIT, from, entity.getApplyStatus(), null);
-        todoService.createForRole(TsConstants.EndType.SPACE, null, "SPACE_APPLY",
-            "子空间「" + entity.getSpaceName() + "」创建申请待审核", BIZ, entity.getApplyId(), entity.getApplyNo(),
-            ROUTE_AUDIT, "ts:spaceApply:approve", "ts_admin", LoginHelper.getUserId());
+        String todoTitle = "子空间「" + entity.getSpaceName() + "」创建申请待审核";
+        todoService.createForRole(TsConstants.EndType.SPACE, null, "SPACE_APPLY", todoTitle, BIZ, entity.getApplyId(),
+            entity.getApplyNo(), ROUTE_AUDIT, "ts:spaceApply:approve", "ts_admin", LoginHelper.getUserId());
+        // F-1（Q-F1）：同时派给部门负责人（账号 ts_leader → 角色 ts_dept_leader），权限码用 detail 以便「去办理」可进入跟踪；
+        // done()/cancel() 按 bizType+bizId 关闭，两条待办随审批一并收口
+        todoService.createForRole(TsConstants.EndType.SPACE, null, "SPACE_APPLY", todoTitle, BIZ, entity.getApplyId(),
+            entity.getApplyNo(), ROUTE_AUDIT, "ts:spaceApply:detail", "ts_dept_leader", LoginHelper.getUserId());
         return entity.getApplyId();
     }
 

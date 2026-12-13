@@ -44,7 +44,8 @@ function addIframe() {
 </style>
 <style lang="scss">
 // 标准列表页（上查询 + 下表格）：主区域不滚动，表格区内滚
-.app-main:has(.table-card):not(:has(.left-tree-card)) {
+// 阶段 C：仅当 .table-card 内确实有 el-table 时生效（W5 看板 / W6 规模卡等非表格内容卡不再被压成 32px）
+.app-main:has(.table-card .el-table):not(:has(.left-tree-card)) {
   overflow: hidden;
 
   > *:first-child {
@@ -69,7 +70,7 @@ function addIframe() {
     overflow: hidden;
   }
 
-  .table-card {
+  .table-card:has(.el-table) {
     flex: 1;
     min-height: 0;
     height: auto !important;

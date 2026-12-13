@@ -13,3 +13,8 @@ Port 5177 is in use, trying another one...
   ➜  Local:   http://localhost:5178/
   ➜  Network: http://192.168.1.1:5178/
   ➜  UnoCSS Inspector: http://localhost:5178/__unocss/
+/home/user/webapp/apps/SXDataTradeWebsite:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  sx-data-trade-website@5.6.1-2.6.1 dev: `vite serve --mode development`
+Command failed with signal "SIGTERM"
+Terminated
+ ELIFECYCLE  Command failed with exit code 143.
