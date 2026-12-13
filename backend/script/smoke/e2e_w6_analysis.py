@@ -161,7 +161,7 @@ def run(a, restore):
         page.locator('.cockpit-page .el-radio-button', has_text='近 90 天').click()
         page.wait_for_timeout(1200)
         first = page.locator('.cockpit-page .top-table .el-table__row').first
-        name = first.locator('b.link').inner_text().strip()
+        name = first.locator('.link').first.inner_text().strip()  # 阶段 2 UI：<b class="link"> → <span class="ts-cell-title link">，按类名定位
         first.click()
         page.wait_for_url(lambda u: '/space-admin/shelf/manage' in u, timeout=10000)
         page.wait_for_timeout(1500)
