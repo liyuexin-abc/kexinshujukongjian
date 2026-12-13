@@ -6,9 +6,10 @@
               （左 sp-filter 分组勾选块 + 「重置」；右 sp-search-card「搜索想要的数商：」→ sp-result-bar「共找到 N 个结果」→ sp-card-grid 两列 PartnerCard → sp-pagination）。
               去掉一期渐变横幅；能力标签为本地筛选（接口参数仅 partnerLevel / role / subjectType / keyword，功能不动）。
               数商主页抽屉保留（多页签档案，符合 docs/11 抽屉例外）并换肤 sp-*。保留 .bar__search / .pcard / .el-drawer 供 e2e_w2_portal.py 第 8 步。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页、抽屉全宽；打开数商主页抽屉调用 visit 埋点一次（PARTNER）；2026-12-12 第 5 轮：进入列表页埋点 COLUMN
+  修改记录：   2026-12-13 v3.1 架构师：search() 保留 query.partnerId（生态端 P20「查看伙伴门户主页」留痕，e2e_w3 第 11 步依赖）；
+              2026-12-12 AI研发（W2）移动端断点、total=0 隐藏分页、抽屉全宽；打开数商主页抽屉调用 visit 埋点一次（PARTNER）；2026-12-12 第 5 轮：进入列表页埋点 COLUMN
               2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：按数商大厅设计稿重排 + 抽屉换肤
 -->
 <template>
@@ -182,6 +183,7 @@ const search = () => {
   const q: Record<string, string> = {};
   Object.entries(query).forEach(([k, v]) => { if (v) q[k] = String(v); });
   if (route.query.id) q.id = String(route.query.id);
+  if (route.query.partnerId) q.partnerId = String(route.query.partnerId); // 生态端「查看伙伴门户主页」带入，留痕/对账用，须保留
   router.replace({ query: q });
   fetch();
 };

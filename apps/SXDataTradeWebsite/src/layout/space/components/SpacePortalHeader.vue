@@ -6,10 +6,11 @@
                  【阶段 2 UI】严格按《门户UI.zip》顶栏视觉：白底 70px、底边 1px #e0e0e0、激活栏目为紫色圆角块（#7225a6 白字）、
                  右侧灰字「官网」+ 圆形头像；按用户决策 Q-UI-1 保留空间自身名称与 6 栏目，不照搬总门户 11 项导航。
                  E2E 依赖选择器：.sp-header__nav-item、.sp-header__title —— 保持不变。
-  当前版本：     3.0
+  当前版本：     3.1
   创建信息：     AI研发 2026-12-11
   修改记录：
     - 2026-12-13：阶段 2 UI 改版，套用 zip 顶栏视觉（架构师）
+    - 2026-12-13 v3.1：Q-F3 默认栏目 6 → 7（news 新闻中心），按子路由是否存在自动显隐（架构师）
 -->
 <template>
   <header class="sp-header">
@@ -92,10 +93,12 @@ const DEFAULT_COLUMNS = [
   { code: 'join', name: '入驻申请' }
 ];
 /** 栏目优先取门户配置（P04 维护，含开关与排序），为空时回退默认 7 栏目（Q-F3 新增 news 新闻中心）；只保留有对应路由的 code；
- *  news 路由由 W2 R7 落地前先隐藏（HIDDEN_UNTIL_ROUTE） */
+ *  news 页面由 W2 R7 落地，之前自动隐藏（hasRoute） */
 const KNOWN = new Set(DEFAULT_COLUMNS.map((c) => c.code));
-/** 已声明但页面尚未落地的栏目：按路由表是否存在 /space/:slug/<code> 决定显隐（避免 404 入口） */
-const hasRoute = (code: string) => router.getRoutes().some((r) => r.path === `/space/:slug/${code}` || r.path.startsWith(`/space/:slug/${code}/`));
+/** 已声明但页面尚未落地的栏目（如 news）：按路由表是否存在子路由 /space/:spaceCode/<code> 决定显隐，避免 404 入口 */
+const PORTAL_ROUTE_RE = /^\/space\/:spaceCode[^/]*\/([a-z]+)(\/|$)/;
+const routeCodes = computed(() => new Set(router.getRoutes().map((r) => PORTAL_ROUTE_RE.exec(r.path)?.[1]).filter(Boolean) as string[]));
+const hasRoute = (code: string) => routeCodes.value.has(code);
 const columns = computed(() => {
   const cfg = spaceStore.portalColumns.filter((c) => KNOWN.has(c.code) && hasRoute(c.code));
   if (!cfg.length) return DEFAULT_COLUMNS.filter((c) => hasRoute(c.code));
