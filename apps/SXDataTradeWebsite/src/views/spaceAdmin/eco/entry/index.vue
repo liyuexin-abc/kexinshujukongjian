@@ -1,6 +1,6 @@
 <!--
   标题：      spaceAdmin/eco/entry/index.vue
-  功能：      P14 入驻与资质审核 + P15 入驻申请表代填（行业空间端 · 生态管理）
+  功能：      P14 入驻与资质审核（行业空间端 · 生态管理；P15 代填入口已按 F-11 移除，仅保留编辑）
   说明：      列表（渠道 / 状态 / 身份筛选 + 待审核优先）+ 代填弹窗（招商 / 伙伴推荐渠道，主体信息 + 资质表格 + 附件，保存待提交 / 提交）
               + 入驻审核弹窗（四步进度 + 主体描述 ts-desc + 资质材料预览(留痕) / 打包下载 + 流转时间线 + 审核：分级 / 绑定账号 / 客户经理 / 通过 / 驳回(意见必填)）。
               状态值用 enums/trustspace，展示走字典 ts_partner_audit_status / ts_join_channel / ts_partner_role / ts_subject_type。
@@ -12,6 +12,7 @@
   创建信息：   AI研发(W3) 2026-12-11
   修改记录：
     - 2026-12-13：阶段 2 UI 改版（R6）：列表页骨架 + 审核弹窗按 025/024 改版（W3）
+    - 2026-12-13：R7 F-11：移除「+ 代录入驻」按钮与 ?action=create 新建入口，表单弹窗仅保留编辑用途（后端端点 / 权限码 ts:partnerApply:add 保留）（W3）
 -->
 <template>
   <div class="ts-page list-page">
@@ -19,9 +20,6 @@
       <div class="ts-page-head__main">
         <div class="ts-page-head__title page-head__title">入驻与资质审核</div>
         <div class="ts-page-head__desc page-head__desc">为数据提供方、需求方、服务商提供统一上入驻入口：在线填写信息、提交资质证明；审核通过后建立电子档案、开通账号与权限（HB-{行业}-xxxxx 编号 / 资质归档 / 授予卖方或服务商角色）。</div>
-      </div>
-      <div class="ts-page-head__extra">
-        <el-button v-hasPermi="['ts:partnerApply:add']" type="primary" @click="openForm()">+ 代录入驻</el-button>
       </div>
     </div>
 
@@ -135,9 +133,9 @@
       <span>设计说明：<b>复用一期</b>企业认证流程（含审批），扩展「服务商」主体类型；资质材料清单按主体类型配置。审核通过后自动建档、开通账号并授予卖方 / 服务商角色；<b>全流程不涉及基础支撑平台</b>。</span>
     </div>
 
-    <!-- 代填 / 编辑 入驻申请（P15） -->
-    <el-dialog v-model="form.visible" :title="form.data.applyId ? '编辑入驻申请' : '录入入驻申请（招商 / 推荐）'" class="ts-dialog ts-dialog--lg entry-form-dialog" align-center destroy-on-close append-to-body>
-      <el-alert type="info" :closable="false" show-icon class="mb-4" title="由客户经理代企业填写。提交后进入管理员审核队列；审核通过将自动建立伙伴档案并生成 HB 编号。" />
+    <!-- 编辑入驻申请（F-11：代录新建入口已移除，仅保留对待提交 / 被驳回申请的编辑；新入驻一律走门户 /space/{slug}/join） -->
+    <el-dialog v-model="form.visible" title="编辑入驻申请" class="ts-dialog ts-dialog--lg entry-form-dialog" align-center destroy-on-close append-to-body>
+      <div class="ts-tip-bar ts-tip-bar--plain mb-4">修改后「提交审核」将重新进入管理员审核队列；审核通过将自动建立伙伴档案并生成 HB 编号。新入驻申请请引导企业在门户「入驻申请」栏目在线填报。</div>
       <el-form ref="formRef" :model="form.data" :rules="rules" label-width="110px">
         <div class="ts-section-title">主体信息</div>
         <el-row :gutter="16">
@@ -344,7 +342,6 @@ import { listByIds } from '@/api/system/oss';
 import type { FormInstance, FormRules } from 'element-plus';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const route = useRoute();
 const userStore = useUserStore();
 const { ts_partner_audit_status, ts_join_channel, ts_partner_role, ts_subject_type, ts_qual_status, ts_partner_level } = toRefs<any>(
   proxy?.useDict('ts_partner_audit_status', 'ts_join_channel', 'ts_partner_role', 'ts_subject_type', 'ts_qual_status', 'ts_partner_level')
@@ -449,12 +446,13 @@ watch(uploadedIds, async (ids) => {
   const res = await listByIds(missing.join(','));
   (res.data || []).forEach((o) => (form.savedFiles[String(o.ossId)] = o.originalName));
 });
-const openForm = async (row?: TsPartnerApplyVo) => {
+// F-11：仅编辑（代录新建入口已移除）
+const openForm = async (row: TsPartnerApplyVo) => {
   form.data = emptyForm();
   form.industries = [];
   form.attachments = '';
   form.savedFiles = {};
-  if (row) {
+  {
     const d = (await getPartnerApply(row.applyId)).data;
     (d.qualifications || []).forEach((q) => q.ossId && (form.savedFiles[String(q.ossId)] = q.fileName || ''));
     form.data = {
@@ -564,7 +562,6 @@ const handleRemove = (row: TsPartnerApplyVo) => run({ message: `确定删除申�
 
 onMounted(() => {
   refreshStats();
-  if (route.query.action === 'create') openForm();
 });
 </script>
 
