@@ -198,11 +198,11 @@ def main():
         row = page.locator('.table-card .el-table__row', has_text=target).first
         assert row.count() and '在架' in row.inner_text(), '在架列表未看到刚上架产品'
         row.locator('.el-link', has_text=target).click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.shelf-item-dialog', timeout=10000)   # R6 UI：在架详情抽屉 → 居中弹窗 ItemDetailDialog
         page.wait_for_timeout(800)
-        shot(page, 'p07_item_drawer')
-        assert '发起下架' in page.locator('.el-drawer.open .el-drawer__footer').first.inner_text(), '在架详情应可发起下架'
-        page.locator('.el-drawer.open .el-drawer__footer button', has_text='关闭').click()
+        shot(page, 'p07_item_dialog')
+        assert '发起下架' in page.locator('.shelf-item-dialog .el-dialog__footer').first.inner_text(), '在架详情应可发起下架'
+        page.locator('.shelf-item-dialog .el-dialog__footer button', has_text='关闭').click()
         PHASE[0] = 'p05'
         page.goto(a.base + '/space-admin/space/operation-center')
         page.wait_for_selector('.stat-grid .stat-card', timeout=20000)
@@ -476,19 +476,20 @@ def main():
         page.locator('.query-card button', has_text='查询').click()
         page.wait_for_timeout(800)
         page.locator('.table-card .el-table__row', has_text=names8[0]).first.locator('.el-link', has_text=names8[0]).click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.shelf-item-dialog', timeout=10000)   # R6 UI：抽屉 → 居中弹窗
         page.wait_for_timeout(600)
-        page.locator('.el-drawer.open .el-drawer__footer button', has_text='发起下架').click()
-        page.wait_for_selector('.el-message-box', timeout=5000)
-        page.locator('.el-message-box textarea').fill('E2E 下架')
-        page.locator('.el-message-box button', has_text='提交下架申请').click()
+        page.locator('.shelf-item-dialog .el-dialog__footer button', has_text='发起下架').click()
+        page.wait_for_selector('.shelf-off-dialog', timeout=5000)   # R6 UI：ElMessageBox.prompt → ShelfOffDialog（ts-dialog--sm）
+        page.locator('.shelf-off-dialog textarea').fill('E2E 下架')
+        shot(page, 'p07_off_dialog')
+        page.locator('.shelf-off-dialog .el-dialog__footer button', has_text='提交下架申请').click()
         page.wait_for_timeout(1200)
         off_id = sql(f"select apply_id from ts_shelf_apply where space_id={FIN} and obj_type='PRODUCT' and apply_type='OFF' and audit_status='PENDING' and shelf_desc='E2E 下架' order by apply_time desc limit 1")
         assert off_id, '应产生 OFF 待审申请'
         # ts_admin 自己发起的下架不能自审（提交人≠审核人）→ 由 superadmin 经 API 审批
         assert sup.post('/trustspace/shelf/apply/approve', {'applyId': off_id, 'remark': 'E2E 同意下架'}).get('code') == 200, '下架审批失败'
-        if page.locator('.el-drawer.open').count():   # 抽屉在提交下架后自动关闭；若仍开着则手动关闭
-            page.locator('.el-drawer.open .el-drawer__footer button', has_text='关闭').click()
+        if page.locator('.shelf-item-dialog:visible').count():   # 详情弹窗在提交下架后自动关闭；若仍开着则手动关闭
+            page.locator('.shelf-item-dialog .el-dialog__footer button', has_text='关闭').click()
         page.wait_for_timeout(400)
         page.locator('.query-card button', has_text='查询').click()
         page.wait_for_timeout(1000)
