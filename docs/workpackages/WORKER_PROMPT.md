@@ -1,6 +1,6 @@
 # Worker 智能体开场提示词（复制粘贴用）
 
-> 版本 v2.0.0-m1 · 2026-12-11 · 架构师维护。
+> 版本 v2.0.0-m1 · 2026-12-11 · 架构师维护。阶段 2（UI 改版轮）新增「UI 改版轮通用段」（2026-12-13）。
 > **协作方式**：每一轮由架构师生成 5 份可直接粘贴的完整提示词（`rounds/R{n}/W{n}.md`）；用户粘贴给对应 Worker；Worker 每轮结束按「每轮结束回报」模板输出；用户把回报原样粘贴给架构师；架构师据此生成下一轮提示词。
 > 本文件是模板源；实际使用请复制 `rounds/` 下的成品文件。
 
@@ -88,6 +88,42 @@ PR 链接：<无 / URL>（PR 状态：草稿/待评审）
 ```
 
 ---
+
+
+## UI 改版轮通用段（阶段 2，2026-12-13 起；粘贴在通用段之后、包专属段之前）
+
+```
+【本轮性质：UI / 交互改版，不做功能】
+本轮只改你归属页面的视觉与交互版式，使其与设计稿一致；业务逻辑、接口、校验、埋点、权限码、路由一律不动。
+设计稿：管理端 = 墨刀截图 _materials/ui/modao/{space,eco}/NNN_名称.png（索引 _materials/ui/modao/INDEX.md）；
+门户端 = _materials/ui/portal/数据市场-*.png。门户端只参考 zip，不参考墨刀门户部分。
+
+【必读（按顺序）】
+1. docs/11-UI设计规范与改版指引.md —— Token、积木类名、页面↔设计稿映射（第五节找你的页）、必须保留的选择器（第六节）、自检清单（第七节）
+2. 样板页代码（先读再改，照抄结构）：
+   管理端列表页 apps/SXDataTradeWebsite/src/views/spaceAdmin/shelf/audit/index.vue（↔ space/012）
+   管理端弹窗   apps/SXDataTradeWebsite/src/views/spaceAdmin/shelf/components/ApplyDetailDialog.vue（↔ space/011）
+   门户列表页   apps/SXDataTradeWebsite/src/views/spacePortal/trade/index.vue + components/TradeCard.vue（↔ 数据市场-数据产品.png）
+3. 积木源码：packages/styles/admin-page.scss（ts-*）、packages/styles/portal-page.scss（sp-*）、status-pill.scss；Token：src/assets/styles/themes/light.scss、src/hooks/trustspace/useSpaceTheme.ts
+4. docs/10-UI交互修改记录.md —— 架构师已做的 A1–A5 及用户决策 Q-UI-0/1/2
+
+【硬性规则】
+- 外壳（layout/**、Navbar、Sidebar、SpacePortalHeader/Footer）、积木（packages/styles/**）、Token 文件、hooks/trustspace/** 属架构师，不得改；需要新积木或新 Token → 回复中【需架构师】写清用途与建议值，先在页面内用局部 class 临时实现并标注 TODO(UI)。
+- 页面内不得出现写死的颜色 / 圆角 / 阴影（grep "#[0-9a-fA-F]{6}" 只允许在注释）；全部用 var(--el-*) / var(--ts-*) / var(--sp-*)。
+- 保留 docs/11 第六节列出的全部选择器；新类名并列加在同一元素上。若设计稿确需改动导致冲突：保留类名 + 同步改你包的 E2E + docs/10 记录。
+- 管理端弹窗统一 el-dialog.ts-dialog（align-center，--sm/--md/--lg/--xl）；只有长表单 / 多页签档案才用 ts-drawer。
+- 管理端列表页 = 单张 ts-card 承载「页签 → ts-filter 竖排筛选 → ts-table-toolbar 工具行 → ts-table（不加 border）→ 分页」+ 底部 ts-tip-bar；表格操作列只放文字链 ≤3。
+- 门户列表页 = sp-container → sp-page-title → sp-list-layout（左 sp-filter 280 / 右 sp-search-card + sp-result-bar + sp-card-grid 两列 + sp-pagination）；门户无稿页只换肤不动版式（Q-UI-2）。
+- 每改完一页：npx vue-tsc --noEmit 0 → 本包 E2E 0 异常 → Playwright 1440×900 截图与设计稿并排自检 → 提交 feat(ui-{{wn}}): <页面> 按 <截图文件名> 改版 → docs/10 一·表追加一行（编号 UI-{{WN}}-m，页面，对照截图，保留的选择器，commit）。
+- 顺序：先列表页，再弹窗 / 详情，最后无稿页换肤。每页一次提交，不要攒。
+
+【本轮交付门禁】
+1. vue-tsc 0；pnpm --filter sx-data-trade-website build 通过
+2. 本包 E2E e2e_{{wn}}_*.py 0 异常（选择器若改需同步）；smoke_{{wn}}_*.py 不回归
+3. 截图目录 backend/script/smoke/shots/{{wn}}-ui/：每页一张 1440×900，文件名 = 页面路由
+4. docs/10 每页一行；docs/workpackages/{{WN}}.md 第七节追加「UI 改版」状态
+5. 回报模板照旧，「本轮完成」每条写「页面 ↔ 设计稿文件名（完成/部分）」
+```
 
 ## 包专属段
 
