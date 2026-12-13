@@ -1186,6 +1186,28 @@ def gen_portal():
 
 
 # ----------------------------------------------------------------------------- 15. 序列回填 / 待办已办样例
+def gen_news():
+    """子空间新闻（F-3 / 阶段 C.5）：每空间 5 条 —— 3 条已发布（1 条置顶）、1 条草稿、1 条已下线；正文为简单富文本"""
+    section('14b. 子空间新闻 ts_space_news')
+    LINES.append("delete from ts_space_news;")
+    topics = ['{n}可信数据空间正式上线运营', '{n}领域首批数据产品完成合规上架', '{n}数据要素创新应用案例征集启动',
+              '{n}空间生态伙伴交流会顺利召开', '关于{n}空间数据产品定价规则的说明']
+    for code in IND_CODES:
+        sp = SPACES[code]; n = IND_NAME[code]
+        for j, tp in enumerate(topics):
+            st = ['PUBLISHED', 'PUBLISHED', 'PUBLISHED', 'DRAFT', 'OFFLINE'][j]
+            t = days_ago(3 + j * 4, h=9)
+            title = tp.format(n=n)
+            ins('ts_space_news', news_id=IDS.next('news', 160000), space_id=sp, title=title,
+                summary=f'{title}。本空间持续推进数据要素可信流通，欢迎生态伙伴关注与参与。',
+                cover_oss_id=None,
+                content=f'<p><strong>{title}</strong></p><p>山西（太原）可信数据空间 · {n}空间近期动态：围绕{n}行业数据要素流通场景，'
+                        f'空间运营方联合生态伙伴持续完善数据产品目录、上架审核与交易撮合机制。</p><p>后续将陆续发布更多{n}领域数据产品与场景解决方案，敬请关注。</p>',
+                source='空间运营中心', author='李明', publish_time=t if st != 'DRAFT' else None,
+                top_flag='1' if j == 0 else '0', read_count=R.randint(20, 600) if st != 'DRAFT' else 0,
+                publish_status=st, del_flag='0', **audit(1001, 200, t))
+
+
 def gen_seq_and_done_todo():
     section('15. 业务编号序列回填（与 BizNoService 规则一致）')
     LINES.append("delete from ts_seq;")
@@ -1228,6 +1250,7 @@ def main():
     gen_stat()
     gen_report()
     gen_portal()
+    gen_news()
     gen_seq_and_done_todo()
     LINES.append('')
     LINES.append('commit;')
