@@ -4,6 +4,7 @@
   说明：      仅展示；配置来源由 usePortal → store.enterPortal(slug, true) 决定。颜色全部来自 var(--sp-*)。
   当前版本：   1.0
   创建信息：   AI研发（W2） 2026-12-12
+  修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
 -->
 <template>
   <div v-if="preview" class="sp-preview-bar" data-testid="portal-preview-bar">
@@ -30,9 +31,9 @@ const exit = () => {
 <style lang="scss" scoped>
 .sp-preview-bar {
   display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px;
-  background: var(--sp-primary-lighter); color: var(--sp-primary-darker); font-size: 13px;
-  border-bottom: 1px solid var(--sp-primary-light);
+  background: var(--sp-brand-light); color: var(--sp-brand-dark); font-size: 13px;
+  border-bottom: 1px solid var(--sp-brand-lighter);
   b { font-weight: 600; margin: 0 2px; }
-  &__exit { margin-left: 12px; color: var(--sp-primary); cursor: pointer; text-decoration: underline; }
+  &__exit { margin-left: 12px; color: var(--sp-brand); cursor: pointer; text-decoration: underline; }
 }
 </style>
