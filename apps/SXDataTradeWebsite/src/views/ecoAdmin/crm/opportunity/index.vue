@@ -1,154 +1,204 @@
 <!--
   标题：      ecoAdmin/crm/opportunity/index.vue
   功能：      P11 商机管理（生态管理端 · 商机管理）：列表 / 看板切换；看板 6 列按 stage（原生 dragstart/drop 拖拽改阶段 → 确认弹窗可改赢率）；
-              加权金额合计；新建/编辑弹窗；详情抽屉（阶段日志时间线、协同人维护、一期订单搜索并关联、赢单 / 输单弹窗、跟进）。
+              加权金额合计；新建/编辑弹窗；详情弹窗（阶段步骤条、描述表、协同人维护、一期订单搜索并关联、赢单 / 输单弹窗、跟进弹窗）。
   说明：      数据来源 /trustspace/opportunity/**；阶段值 OPP_STAGES（api/trustspace/opportunity/types，与后端 OppStage 一致），展示走字典 ts_opp_stage / ts_lose_reason。
               赢单必须关联一期订单（orders/search 经 Gateway），成功后自动生成项目并提示前往项目管理。?opportunityId= 直接打开详情。
-  当前版本：   2.0
+              消费 W7 P13 下钻参数 industryCodes / stageList / ownerUserId / region（参数名以 W7 为准）。
+              【阶段 2 UI】按墨刀 _materials/ui/modao/eco/093_P11-商机管理.png + 094 新建 / 095 详情 / 096 跟进 / 097 关联订单：
+              ts-page → ts-page-head（右：列表/看板切换 + 导出 + 新建）→ 4 张 stat-card → 单张 ts-card--tabs（页签 → ts-filter → 工具行 → ts-table / 看板）→ ts-tip-bar；
+              详情抽屉改 ts-dialog--lg（ts-steps 5 步 + ts-section-title + ts-desc + 沟通记录时间线）；跟进独立 ts-dialog--md；关联订单 / 赢单 ts-dialog--lg 内嵌 orderPicker 表格。
+              保留 .page-head / .query-card / .table-card / .board / .board-col(__body) / .opp-card / .order-picker / b.link 供 e2e_w5_crm.py 与 AppMain 内滚。
+  当前版本：   3.0
   创建信息：   AI研发 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P11 版式；详情抽屉 → 居中弹窗；看板列 / 卡片改 ts-card 视觉；去写死颜色
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">商机管理</div>
-        <div class="page-head__desc">按「初步接触 → 需求确认 → 方案报价 → 商务谈判 → 赢单 / 输单」推进商机；赢单须关联一期订单并自动生成交付项目。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">商机管理</div>
+        <div class="ts-page-head__desc page-head__desc">线索负责人跟进中将有价值的线索转化为商机；按金额 / 赢单概率 / 行业推进「初步接触 → 需求确认 → 方案报价 → 商务谈判 → 赢单 / 输单」；赢单须关联一期订单并自动生成交付项目。</div>
       </div>
-      <div class="flex gap-2">
-        <el-radio-group v-model="view" size="default">
+      <div class="ts-page-head__extra">
+        <el-radio-group v-model="view">
           <el-radio-button value="list">列表</el-radio-button>
           <el-radio-button v-if="hasPermi('ts:opportunity:board')" value="board">看板</el-radio-button>
         </el-radio-group>
-        <el-button v-hasPermi="['ts:opportunity:query']" icon="Download" @click="handleExport">导出</el-button>
-        <el-button v-hasPermi="['ts:opportunity:add']" type="primary" icon="Plus" @click="openForm()">新建商机</el-button>
+        <el-button v-hasPermi="['ts:opportunity:query']" @click="handleExport">导出</el-button>
+        <el-button v-hasPermi="['ts:opportunity:add']" type="primary" @click="openForm()">+ 新建商机</el-button>
       </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <div class="quick-bar mb-3">
-        <el-check-tag v-for="q in QUICKS" :key="q.value" :checked="query.quick === q.value" class="mr-2" @change="toggleQuick(q.value)">{{ q.label }}</el-check-tag>
-        <el-tag v-for="t in drillTags" :key="t" closable size="small" type="info" class="mr-2 drill-tag" @close="clearDrill(t)">{{ t }}</el-tag>
-        <span class="ml-auto text-sm text-gray-500">进行中加权金额合计：<b class="text-base">{{ fmtAmount(weightedSum) }}</b> 元</span>
-      </div>
-      <el-form :model="query" inline label-width="70px" @submit.prevent="refresh">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="商机 / 客户 / 编号" clearable maxlength="50" style="width: 200px" @keyup.enter="refresh" /></el-form-item>
-        <el-form-item v-if="view === 'list'" label="阶段">
-          <el-select v-model="query.stageList" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-            <el-option v-for="d in ts_opp_stage" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="行业">
-          <el-select v-model="query.industryCodes" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="预计签约"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading || boardLoading" @click="refresh">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="ts-stat-grid" style="--ts-stat-cols: 4">
+      <div class="stat-card"><div class="stat-card__label">商机总数</div><div class="stat-card__value">{{ view === 'board' ? boardRows.length : total }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">当前筛选结果</div></div>
+      <div class="stat-card"><div class="stat-card__label">金额合计</div><div class="stat-card__value">{{ fmtAmount(stats.amount) }}<span class="stat-card__unit">元</span></div><div class="stat-card__hint">进行中商机预计金额</div></div>
+      <div class="stat-card"><div class="stat-card__label">加权后金额</div><div class="stat-card__value">{{ fmtAmount(weightedSum) }}<span class="stat-card__unit">元</span></div><div class="stat-card__hint">预计金额 × 赢单概率</div></div>
+      <div class="stat-card"><div class="stat-card__label">超期未推进</div><div class="stat-card__value">{{ stats.stale }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">阶段停留 &gt; 30 天</div></div>
+    </div>
 
-    <!-- 列表视图 -->
-    <el-card v-if="view === 'list'" shadow="never" class="table-card">
-      <div class="table-toolbar"><b>商机列表</b><span class="text-xs text-gray-400 ml-2">共 {{ total }} 条</span></div>
-      <el-table v-loading="loading" :data="rows" border @sort-change="onSortChange">
-        <el-table-column label="商机" min-width="240" fixed="left">
-          <template #default="{ row }"><b class="link" @click="openDetail(row.opportunityId)">{{ row.opportunityName }}</b><div class="text-xs text-gray-400">{{ row.opportunityNo }}</div></template>
-        </el-table-column>
-        <el-table-column prop="customerName" label="客户" min-width="160" show-overflow-tooltip />
-        <el-table-column label="行业" width="100"><template #default="{ row }"><span class="flex items-center gap-1"><span class="dotc" :style="{ background: industryOf(row.industryCode)?.color }" />{{ row.industryName }}</span></template></el-table-column>
-        <el-table-column prop="stage" label="阶段" width="110" sortable="custom"><template #default="{ row }"><span :class="pillClass(row.stage)">{{ dictLabel(ts_opp_stage, row.stage) }}</span></template></el-table-column>
-        <el-table-column label="赢率" width="90" align="center"><template #default="{ row }"><el-progress :percentage="row.winRate" :stroke-width="6" :color="stageColor(row.stage)" /></template></el-table-column>
-        <el-table-column prop="expectedAmount" label="预计金额(元)" width="130" align="right" sortable="custom"><template #default="{ row }">{{ fmtAmount(row.expectedAmount) }}</template></el-table-column>
-        <el-table-column prop="weightedAmount" label="加权金额(元)" width="130" align="right" sortable="custom"><template #default="{ row }">{{ fmtAmount(row.weightedAmount) }}</template></el-table-column>
-        <el-table-column prop="expectedSignDate" label="预计签约" width="110" sortable="custom" />
-        <el-table-column label="订单 / 签约" width="170">
-          <template #default="{ row }">
-            <template v-if="row.orderNo"><div class="text-xs">{{ row.orderNo }}</div><div v-if="row.signAmount" class="text-xs text-gray-400">{{ fmtAmount(row.signAmount) }} 元 · {{ row.signDate }}</div></template>
-            <span v-else class="text-gray-300">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="负责人" width="100"><template #default="{ row }">{{ row.ownerName }}</template></el-table-column>
-        <el-table-column prop="lastPushTime" label="最近推进" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.lastPushTime) }}<div class="text-xs text-gray-400">停留 {{ row.stageDays }} 天</div></template></el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row.opportunityId)">详情</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:opportunity:push']" link type="primary" @click="openStage(row)">推进</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:opportunity:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:opportunity:push']" link type="success" @click="openWin(row)">赢单</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    <!-- 看板视图不挂 table-card：AppMain 的 :has(.table-card) 内滚规则会裁掉看板列头并干扰拖拽，看板走整页滚动 -->
+    <div class="ts-card ts-card--tabs" :class="{ 'table-card': view === 'list' }">
+      <el-tabs v-model="quickTab">
+        <el-tab-pane label="全部商机" name="ALL" />
+        <el-tab-pane v-for="q in QUICKS" :key="q.value" :label="q.label" :name="q.value" />
+      </el-tabs>
 
-    <!-- 看板视图 -->
-    <div v-else v-loading="boardLoading" class="board">
-      <div v-for="s in OPP_STAGES" :key="s.code" class="board-col" :class="{ 'board-col--over': dragOver === s.code && canDropTo(s.code), 'board-col--final': s.final }"
-        @dragover.prevent="onDragOver(s.code)" @dragleave="dragOver = ''" @drop.prevent="onDrop(s.code)">
-        <div class="board-col__head" :style="{ borderTopColor: stageColor(s.code) }">
-          <b>{{ dictLabel(ts_opp_stage, s.code) }}</b><span class="text-xs text-gray-400 ml-1">{{ s.winRate }}%</span>
-          <span class="ml-auto text-xs text-gray-500">{{ boardGroups[s.code]?.length || 0 }} 个 · {{ fmtAmount(sumBy(boardGroups[s.code], 'expectedAmount')) }}</span>
+      <div class="ts-filter query-card" style="--ts-filter-cols: 4">
+        <div v-if="drillTags.length" class="drill-bar">
+          <span class="drill-bar__label">业绩分析下钻：</span>
+          <el-tag v-for="t in drillTags" :key="t" closable size="small" type="info" class="drill-tag" @close="clearDrill(t)">{{ t }}</el-tag>
         </div>
-        <div class="board-col__body">
-          <div v-for="o in boardGroups[s.code]" :key="o.opportunityId" class="opp-card" :class="{ 'opp-card--draggable': o.canEdit && !s.final }"
-            :draggable="o.canEdit && !s.final" @dragstart="onDragStart(o, $event)" @dragend="dragging = undefined; dragOver = ''" @click="openDetail(o.opportunityId)">
-            <div class="opp-card__title">{{ o.opportunityName }}</div>
-            <div class="opp-card__meta"><span class="dotc" :style="{ background: industryOf(o.industryCode)?.color }" />{{ o.customerName }}</div>
-            <div class="opp-card__amount"><b>{{ fmtAmount(o.expectedAmount) }}</b> 元<span v-if="!s.final" class="text-xs text-gray-400 ml-1">加权 {{ fmtAmount(o.weightedAmount) }}</span></div>
-            <div class="opp-card__foot"><span>{{ o.ownerName }}</span><span :class="{ 'text-red-500': o.stageDays > 30 }">停留 {{ o.stageDays }} 天</span></div>
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">关键字</label>
+            <el-input v-model="query.keyword" placeholder="搜索商机 / 客户 / 编号" clearable maxlength="50" @keyup.enter="refresh" />
           </div>
-          <div v-if="!boardGroups[s.code]?.length" class="empty-tip">暂无</div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">阶段</label>
+            <el-select v-model="query.stageList" multiple collapse-tags clearable placeholder="全部" :disabled="view === 'board'">
+              <el-option v-for="d in ts_opp_stage" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">行业</label>
+            <el-select v-model="query.industryCodes" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">预计签约</label>
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading || boardLoading" @click="refresh">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+          </div>
+          <div class="ts-table-toolbar__right">{{ view === 'board' ? `看板 ${boardRows.length} 个进行中商机（拖拽卡片变更阶段）` : `共 ${total} 条` }}</div>
+        </div>
+      </div>
+
+      <!-- 列表视图 -->
+      <template v-if="view === 'list'">
+        <el-table v-loading="loading" :data="rows" class="ts-table" @sort-change="onSortChange">
+          <el-table-column prop="opportunityNo" label="商机编号" width="160" />
+          <el-table-column label="商机名称" min-width="220">
+            <template #default="{ row }"><b class="link ts-cell-title" @click="openDetail(row.opportunityId)">{{ row.opportunityName }}</b><span class="ts-cell-sub">{{ row.customerName }}</span></template>
+          </el-table-column>
+          <el-table-column label="行业" width="100"><template #default="{ row }"><span class="ts-tag ts-tag--grey">{{ row.industryName || '—' }}</span></template></el-table-column>
+          <el-table-column label="负责人" width="100"><template #default="{ row }">{{ row.ownerName }}</template></el-table-column>
+          <el-table-column prop="stage" label="状态" width="110" sortable="custom"><template #default="{ row }"><span :class="pillClass(row.stage)">{{ dictLabel(ts_opp_stage, row.stage) }}</span></template></el-table-column>
+          <el-table-column prop="expectedAmount" label="金额(元)" width="130" align="right" sortable="custom">
+            <template #default="{ row }"><span class="amount">{{ fmtAmount(row.expectedAmount) }}</span><span class="ts-cell-sub">加权 {{ fmtAmount(row.weightedAmount) }}</span></template>
+          </el-table-column>
+          <el-table-column label="赢单概率" width="150">
+            <template #default="{ row }"><div class="rate"><el-progress :percentage="row.winRate" :stroke-width="6" :show-text="false" :color="stageColor(row.stage)" class="rate__bar" /><span class="rate__text">{{ row.winRate }}%</span></div></template>
+          </el-table-column>
+          <el-table-column prop="expectedSignDate" label="预计签约" width="110" sortable="custom" />
+          <el-table-column prop="lastPushTime" label="下一步 / 最近推进" min-width="170" sortable="custom">
+            <template #default="{ row }">
+              <template v-if="row.orderNo">订单 {{ row.orderNo }}<span v-if="row.signAmount" class="ts-cell-sub">签约 {{ fmtAmount(row.signAmount) }} 元 · {{ row.signDate }}</span></template>
+              <template v-else>{{ fmtTime(row.lastPushTime) || '—' }}<span class="ts-cell-sub" :class="{ 'is-stale': row.stageDays > 30 }">阶段停留 {{ row.stageDays }} 天</span></template>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" fixed="right">
+            <template #default="{ row }">
+              <div class="ts-ops">
+                <el-button v-if="row.canEdit && hasPermi('ts:opportunity:push')" link type="primary" @click="openStage(row)">跟进</el-button>
+                <el-button v-if="row.canEdit && hasPermi('ts:opportunity:push')" link type="primary" @click="openWin(row)">转订单</el-button>
+                <el-button link type="primary" @click="openDetail(row.opportunityId)">详情</el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+        <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
+      </template>
+
+      <!-- 看板视图 -->
+      <div v-else v-loading="boardLoading" class="board">
+        <div v-for="s in OPP_STAGES" :key="s.code" class="board-col" :class="{ 'board-col--over': dragOver === s.code && canDropTo(s.code), 'board-col--final': s.final }"
+          @dragover.prevent="onDragOver(s.code)" @dragleave="dragOver = ''" @drop.prevent="onDrop(s.code)">
+          <div class="board-col__head">
+            <span class="board-col__title">{{ dictLabel(ts_opp_stage, s.code) }}<span class="board-col__rate">{{ s.winRate }}%</span></span>
+            <span class="ts-tag ts-tag--grey">{{ boardGroups[s.code]?.length || 0 }}</span>
+            <span class="board-col__sum">{{ fmtAmount(sumBy(boardGroups[s.code], 'expectedAmount')) }}</span>
+          </div>
+          <div class="board-col__body">
+            <div v-for="o in boardGroups[s.code]" :key="o.opportunityId" class="opp-card" :class="{ 'opp-card--draggable': o.canEdit && !s.final }"
+              :draggable="o.canEdit && !s.final" @dragstart="onDragStart(o, $event)" @dragend="dragging = undefined; dragOver = ''" @click="openDetail(o.opportunityId)">
+              <div class="opp-card__title">{{ o.opportunityName }}</div>
+              <div class="opp-card__meta"><span class="ts-tag ts-tag--grey">{{ o.industryName || '—' }}</span><span class="opp-card__customer">{{ o.customerName }}</span></div>
+              <div class="opp-card__amount">{{ fmtAmount(o.expectedAmount) }} <small>元</small><span v-if="!s.final" class="opp-card__weighted">加权 {{ fmtAmount(o.weightedAmount) }}</span></div>
+              <div class="opp-card__foot"><span>{{ o.ownerName }}</span><span :class="{ 'is-stale': o.stageDays > 30 }">停留 {{ o.stageDays }} 天</span></div>
+            </div>
+            <div v-if="!boardGroups[s.code]?.length" class="ts-empty board-col__empty">暂无</div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 新建 / 编辑 -->
-    <el-dialog v-model="form.visible" :title="form.data.opportunityId ? '编辑商机' : '新建商机'" width="760px" destroy-on-close append-to-body>
-      <el-form ref="formRef" :model="form.data" :rules="rules" label-width="110px">
+    <div class="ts-tip-bar">
+      设计说明：商机（阶段 pipeline、金额、赢单概率、来源线索）+ 阶段 / 跟进记录。赢单概率随阶段自动取默认值（<b>10 / 40 / 60 / 80 / 100%</b>），可在变更阶段时人工修正；赢单须关联一期订单，赢单后一键生成交付项目。内部协同：商机下所有沟通记录对「本部门 + 授权协同人」可见。
+    </div>
+
+    <!-- 新建 / 编辑（094） -->
+    <el-dialog v-model="form.visible" :title="form.data.opportunityId ? '编辑商机' : '新建商机'" class="ts-dialog ts-dialog--lg" align-center destroy-on-close append-to-body>
+      <el-form ref="formRef" :model="form.data" :rules="rules" label-position="top">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="商机名称" prop="opportunityName"><el-input v-model="form.data.opportunityName" maxlength="60" show-word-limit /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="客户名称" prop="customerName"><el-input v-model="form.data.customerName" maxlength="100" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="所属行业" prop="industryCode">
+          <el-col :span="12"><el-form-item label="商机名称" prop="opportunityName"><el-input v-model="form.data.opportunityName" maxlength="60" show-word-limit placeholder="如：供应链金融数据服务项目" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="来源线索"><el-input :model-value="form.data.clueId ? `关联线索 #${form.data.clueId}` : '（直接新建）'" disabled /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="客户" prop="customerName"><el-input v-model="form.data.customerName" maxlength="100" placeholder="客户单位全称（与伙伴档案同名可参与区域统计）" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="行业" prop="industryCode">
             <el-select v-model="form.data.industryCode" placeholder="请选择"><el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" /></el-select>
           </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="决策人（联系人）" prop="decisionMaker"><el-input v-model="form.data.decisionMaker" maxlength="30" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="决策人职务" prop="decisionTitle"><el-input v-model="form.data.decisionTitle" maxlength="30" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="预计金额（元）" prop="expectedAmount"><el-input-number v-model="form.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="预计签约" prop="expectedSignDate"><el-date-picker v-model="form.data.expectedSignDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="form.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" :disabled="!!form.data.opportunityId && !canReassign" placeholder="默认本人">
               <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="预计金额(元)" prop="expectedAmount"><el-input-number v-model="form.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="预计签约" prop="expectedSignDate"><el-date-picker v-model="form.data.expectedSignDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="决策人" prop="decisionMaker"><el-input v-model="form.data.decisionMaker" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="决策人职务" prop="decisionTitle"><el-input v-model="form.data.decisionTitle" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="竞争对手" prop="competitors"><el-input v-model="form.data.competitors" maxlength="200" /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="协同人" prop="memberUserIds">
+          <el-col :span="12"><el-form-item label="协同人" prop="memberUserIds">
             <el-select v-model="form.data.memberUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="最多 5 人" style="width: 100%">
               <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="竞争对手 / 商机说明" prop="competitors"><el-input v-model="form.data.competitors" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="竞争对手、商机背景说明…" /></el-form-item></el-col>
         </el-row>
       </el-form>
       <template #footer>
         <el-button @click="form.visible = false">取消</el-button>
-        <el-button type="primary" :loading="form.saving" @click="saveForm">保存</el-button>
+        <el-button type="primary" :loading="form.saving" @click="saveForm">{{ form.data.opportunityId ? '保存' : '创建商机' }}</el-button>
       </template>
     </el-dialog>
 
-    <!-- 阶段推进（含拖拽确认） -->
-    <el-dialog v-model="stage.visible" title="变更阶段" width="520px" destroy-on-close append-to-body>
-      <el-form ref="stageRef" :model="stage.data" :rules="stageRules" label-width="90px">
-        <el-form-item label="商机">{{ stage.name }}</el-form-item>
-        <el-form-item label="目标阶段" prop="toStage">
-          <el-select v-model="stage.data.toStage" @change="(v: OppStage) => (stage.data.winRate = oppStageOf(v)?.winRate)">
-            <el-option v-for="s in OPP_STAGES.filter((x) => !x.final)" :key="s.code" :label="`${dictLabel(ts_opp_stage, s.code)}（默认赢率 ${s.winRate}%）`" :value="s.code" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="赢率 %" prop="winRate"><el-slider v-model="stage.data.winRate" :min="0" :max="100" :step="5" show-input /></el-form-item>
-        <el-form-item label="预计金额" prop="expectedAmount"><el-input-number v-model="stage.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" placeholder="不改则留空" /></el-form-item>
-        <el-form-item label="说明" prop="description"><el-input v-model="stage.data.description" type="textarea" :rows="2" maxlength="500" show-word-limit placeholder="本次阶段变更的依据" /></el-form-item>
+    <!-- 阶段推进 / 跟进（096；含拖拽确认） -->
+    <el-dialog v-model="stage.visible" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">商机跟进 · 变更阶段<template v-if="stage.no"> · {{ stage.no }}</template></span></template>
+      <div class="ts-desc mb-4">
+        <div class="ts-desc__item"><div class="ts-desc__label">商机名称</div><div class="ts-desc__value">{{ stage.name }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(stage.from)">{{ dictLabel(ts_opp_stage, stage.from) }}</span></div></div>
+      </div>
+      <el-form ref="stageRef" :model="stage.data" :rules="stageRules" label-position="top">
+        <el-row :gutter="16">
+          <el-col :span="12"><el-form-item prop="toStage">
+            <template #label>商机阶段 <span class="form-hint">变更阶段将同步更新商机详情步骤条</span></template>
+            <el-select v-model="stage.data.toStage" @change="(v: OppStage) => (stage.data.winRate = oppStageOf(v)?.winRate)">
+              <el-option v-for="s in OPP_STAGES.filter((x) => !x.final)" :key="s.code" :label="`${dictLabel(ts_opp_stage, s.code)}（默认赢率 ${s.winRate}%）`" :value="s.code" />
+            </el-select>
+          </el-form-item></el-col>
+          <el-col :span="12"><el-form-item prop="expectedAmount">
+            <template #label>预计金额（元） <span class="form-hint">不变则留空</span></template>
+            <el-input-number v-model="stage.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" placeholder="不改则留空" />
+          </el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="赢单概率 %" prop="winRate"><el-slider v-model="stage.data.winRate" :min="0" :max="100" :step="5" show-input /></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="跟进内容 / 变更说明" prop="description"><el-input v-model="stage.data.description" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="本次沟通要点、阶段变更的依据…" /></el-form-item></el-col>
+        </el-row>
       </el-form>
       <template #footer>
         <el-button @click="stage.visible = false">取消</el-button>
@@ -156,126 +206,154 @@
       </template>
     </el-dialog>
 
-    <!-- 详情抽屉 -->
-    <el-drawer v-model="detail.visible" size="860px" destroy-on-close>
-      <template #header>
-        <div class="flex items-center gap-2">
-          <b class="text-base">{{ detail.data?.opportunityName || '商机详情' }}</b>
-          <span v-if="detail.data" :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span>
-          <span v-if="detail.data" class="text-sm text-gray-500">赢率 {{ detail.data.winRate }}%</span>
-        </div>
+    <!-- 跟进记录（不改阶段） -->
+    <el-dialog v-model="follow.visible" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">商机跟进<template v-if="detail.data"> · {{ detail.data.opportunityNo }}</template></span></template>
+      <div v-if="detail.data" class="ts-desc mb-4">
+        <div class="ts-desc__item"><div class="ts-desc__label">商机名称</div><div class="ts-desc__value">{{ detail.data.opportunityName }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span></div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">协同人</div><div class="ts-desc__value">{{ assistNames || '—' }}</div></div>
+      </div>
+      <el-form label-position="top" @submit.prevent="doFollow">
+        <el-form-item label="跟进内容" required><el-input v-model="followContent" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="本次沟通要点、客户反馈、待办事项…" /></el-form-item>
+      </el-form>
+      <div class="ts-tip-bar ts-tip-bar--plain">仅记录跟进不改变阶段；需要推进阶段请使用「变更阶段」。</div>
+      <template #footer>
+        <el-button @click="follow.visible = false">取消</el-button>
+        <el-button type="primary" :loading="followSaving" :disabled="!followContent.trim()" @click="doFollow">保存跟进记录</el-button>
       </template>
-      <div v-loading="detail.loading">
+    </el-dialog>
+
+    <!-- 详情（095） -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg opp-detail-dialog" align-center destroy-on-close>
+      <template #header><span class="el-dialog__title">商机详情<template v-if="detail.data"> · {{ detail.data.opportunityName }}</template></span></template>
+      <div v-loading="detail.loading" class="opp-detail">
         <template v-if="detail.data">
-          <el-steps :active="stepActive" :process-status="detail.data.stage === 'LOST' ? 'error' : 'process'" finish-status="success" align-center class="mb-4">
+          <el-steps :active="stepActive" :process-status="detail.data.stage === 'LOST' ? 'error' : 'process'" finish-status="success" align-center class="ts-steps">
             <el-step v-for="s in OPP_STAGES.filter((x) => x.code !== 'LOST')" :key="s.code" :title="dictLabel(ts_opp_stage, s.code)" />
+            <el-step title="项目交付" :description="detail.data.projectNo || ''" />
           </el-steps>
-          <el-alert v-if="detail.data.stage === 'WON'" type="success" show-icon :closable="false" class="mb-3"
-            :title="`已赢单：订单 ${detail.data.orderNo}，签约 ${fmtAmount(detail.data.signAmount)} 元（${detail.data.signDate}）；项目 ${detail.data.projectNo || '生成中'}`">
-            <template #default><el-link v-if="detail.data.projectId" type="primary" @click="router.push({ path: '/eco-admin/crm/project', query: { projectId: String(detail.data!.projectId) } })">前往项目管理</el-link></template>
-          </el-alert>
-          <el-alert v-if="detail.data.stage === 'LOST'" type="info" show-icon :closable="false" class="mb-3" :title="`已输单：${dictLabel(ts_lose_reason, detail.data.loseReason)} ${detail.data.loseDesc || ''}`" />
-          <el-descriptions :column="3" border size="small" class="mb-4">
-            <el-descriptions-item label="商机编号">{{ detail.data.opportunityNo }}</el-descriptions-item>
-            <el-descriptions-item label="客户" :span="2">{{ detail.data.customerName }}</el-descriptions-item>
-            <el-descriptions-item label="行业"><span class="flex items-center gap-1"><span class="dotc" :style="{ background: industryOf(detail.data.industryCode)?.color }" />{{ detail.data.industryName }}</span></el-descriptions-item>
-            <el-descriptions-item label="负责人">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</el-descriptions-item>
-            <el-descriptions-item label="来源线索"><el-link v-if="detail.data.clueId" type="primary" @click="router.push({ path: '/eco-admin/crm/clue', query: { clueId: String(detail.data!.clueId) } })">{{ detail.data.clueNo || detail.data.clueId }}</el-link><span v-else>—</span></el-descriptions-item>
-            <el-descriptions-item label="预计金额">{{ fmtAmount(detail.data.expectedAmount) }} 元</el-descriptions-item>
-            <el-descriptions-item label="加权金额">{{ fmtAmount(detail.data.weightedAmount) }} 元</el-descriptions-item>
-            <el-descriptions-item label="预计签约">{{ detail.data.expectedSignDate }}</el-descriptions-item>
-            <el-descriptions-item label="决策人">{{ detail.data.decisionMaker || '—' }} {{ detail.data.decisionTitle || '' }}</el-descriptions-item>
-            <el-descriptions-item label="竞争对手" :span="2">{{ detail.data.competitors || '—' }}</el-descriptions-item>
-            <el-descriptions-item label="关联订单" :span="3">
-              <template v-if="detail.data.orderNo">{{ detail.data.orderNo }}</template><span v-else class="text-gray-400">未关联</span>
-              <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:opportunity:linkOrder']" link type="primary" size="small" class="ml-2" @click="openLink">{{ detail.data.orderNo ? '更换' : '关联订单' }}</el-button>
-            </el-descriptions-item>
-          </el-descriptions>
 
-          <div class="flex items-center mb-2"><b>协同人</b>
-            <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:opportunity:edit']" link type="primary" size="small" class="ml-2" @click="openMembers">维护</el-button>
+          <div v-if="detail.data.stage === 'WON'" class="ts-tip-bar mb-3">
+            已赢单：订单 <b>{{ detail.data.orderNo }}</b>，签约 <b>{{ fmtAmount(detail.data.signAmount) }}</b> 元（{{ detail.data.signDate }}）；项目 {{ detail.data.projectNo || '生成中' }}
+            <el-link v-if="detail.data.projectId" type="primary" :underline="false" class="ml-2" @click="router.push({ path: '/eco-admin/crm/project', query: { projectId: String(detail.data!.projectId) } })">前往项目管理 →</el-link>
           </div>
-          <div class="mb-4"><el-tag v-for="m in detail.data.members" :key="m.id" class="mr-2" :type="m.memberRole === 'OWNER' ? 'primary' : 'info'" effect="plain">{{ m.userName }}{{ m.memberRole === 'OWNER' ? '（负责人）' : '' }}</el-tag></div>
+          <div v-if="detail.data.stage === 'LOST'" class="ts-tip-bar ts-tip-bar--warning mb-3">已输单：{{ dictLabel(ts_lose_reason, detail.data.loseReason) }} {{ detail.data.loseDesc || '' }}</div>
 
-          <el-card v-if="detail.data.canEdit && hasPermi('ts:opportunity:push')" shadow="never" class="mb-4">
-            <div class="flex gap-2">
-              <el-input v-model="followContent" placeholder="记录一次跟进（不改阶段）" maxlength="500" @keyup.enter="doFollow" />
-              <el-button type="primary" :loading="followSaving" :disabled="!followContent.trim()" @click="doFollow">记录跟进</el-button>
+          <div class="ts-section-title">商机信息</div>
+          <div class="ts-desc">
+            <div class="ts-desc__item"><div class="ts-desc__label">商机名称</div><div class="ts-desc__value">{{ detail.data.opportunityName }}<span class="text-gray-400 ml-2">{{ detail.data.opportunityNo }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ detail.data.customerName }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">联系人（决策人）</div><div class="ts-desc__value">{{ detail.data.decisionMaker || '—' }} <span class="text-gray-400">{{ detail.data.decisionTitle || '' }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">所属行业</div><div class="ts-desc__value"><span class="ts-tag ts-tag--grey">{{ detail.data.industryName || '—' }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">预计金额</div><div class="ts-desc__value"><b>{{ fmtAmount(detail.data.expectedAmount) }}</b> 元<span class="text-gray-400 ml-2">加权 {{ fmtAmount(detail.data.weightedAmount) }} 元</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">赢单概率</div><div class="ts-desc__value">{{ detail.data.winRate }}%<span class="text-gray-400 ml-2">预计签约 {{ detail.data.expectedSignDate }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">当前阶段</div><div class="ts-desc__value"><span :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+            <div class="ts-desc__item ts-desc__item--full">
+              <div class="ts-desc__label">协同人</div>
+              <div class="ts-desc__value">
+                <span v-for="m in detail.data.members" :key="m.id" class="ts-tag mr-1" :class="m.memberRole === 'OWNER' ? '' : 'ts-tag--grey'">{{ m.userName }}{{ m.memberRole === 'OWNER' ? '（负责人）' : '' }}</span>
+                <el-link v-if="detail.data.canEdit" v-hasPermi="['ts:opportunity:edit']" type="primary" :underline="false" class="ml-1" @click="openMembers">管理协同人</el-link>
+              </div>
             </div>
-          </el-card>
+            <div class="ts-desc__item"><div class="ts-desc__label">关联线索</div><div class="ts-desc__value"><el-link v-if="detail.data.clueId" type="primary" :underline="false" @click="router.push({ path: '/eco-admin/crm/clue', query: { clueId: String(detail.data!.clueId) } })">{{ detail.data.clueNo || detail.data.clueId }}</el-link><span v-else>—</span></div></div>
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">关联订单</div>
+              <div class="ts-desc__value">
+                <template v-if="detail.data.orderNo">{{ detail.data.orderNo }}</template><span v-else class="text-gray-400">未关联</span>
+                <el-link v-if="detail.data.canEdit" v-hasPermi="['ts:opportunity:linkOrder']" type="primary" :underline="false" class="ml-2" @click="openLink">{{ detail.data.orderNo ? '更换' : '关联订单' }}</el-link>
+              </div>
+            </div>
+            <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">竞争对手</div><div class="ts-desc__value">{{ detail.data.competitors || '—' }}</div></div>
+          </div>
 
-          <div class="mb-2 font-600">阶段 / 跟进记录</div>
-          <el-timeline v-if="detail.data.stageLogs?.length">
+          <div class="ts-section-title">沟通记录</div>
+          <el-timeline v-if="detail.data.stageLogs?.length" class="ts-timeline">
             <el-timeline-item v-for="l in detail.data.stageLogs" :key="l.logId" :timestamp="fmtTime(l.operateTime)" placement="top" :type="l.toStage === 'WON' ? 'success' : l.toStage === 'LOST' ? 'danger' : l.fromStage !== l.toStage ? 'primary' : undefined">
               <b>{{ l.operatorName }}</b>
-              <span v-if="l.fromStage !== l.toStage" class="ml-2 text-gray-500">{{ l.fromStage ? dictLabel(ts_opp_stage, l.fromStage) + ' → ' : '' }}{{ dictLabel(ts_opp_stage, l.toStage) }}</span>
+              <span v-if="l.fromStage !== l.toStage" class="ts-tag ml-2">{{ l.fromStage ? dictLabel(ts_opp_stage, l.fromStage) + ' → ' : '' }}{{ dictLabel(ts_opp_stage, l.toStage) }}</span>
+              <span v-else class="ts-tag ts-tag--grey ml-2">跟进</span>
               <span v-if="l.amountBefore != null && l.amountAfter != null && Number(l.amountBefore) !== Number(l.amountAfter)" class="ml-2 text-xs text-gray-400">金额 {{ fmtAmount(l.amountBefore) }} → {{ fmtAmount(l.amountAfter) }}</span>
               <div class="pre-wrap text-gray-600 mt-1">{{ l.description }}</div>
             </el-timeline-item>
           </el-timeline>
-          <div v-else class="empty-tip">暂无记录</div>
+          <div v-else class="ts-empty" style="padding: 12px 0">暂无记录</div>
+
+          <div class="ts-tip-bar">内部协同：商机下所有沟通记录对「本部门 + 授权协同人」可见，避免信息孤岛。</div>
         </template>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-2 w-full">
-          <el-button @click="detail.visible = false">关闭</el-button>
-          <template v-if="detail.data?.canEdit">
-            <el-button v-hasPermi="['ts:opportunity:edit']" @click="openForm(detail.data!)">编辑</el-button>
-            <el-button v-hasPermi="['ts:opportunity:push']" type="primary" plain @click="openStage(detail.data!)">变更阶段</el-button>
-            <el-button v-hasPermi="['ts:opportunity:push']" type="danger" plain @click="openLose(detail.data!)">输单</el-button>
-            <el-button v-hasPermi="['ts:opportunity:push']" type="success" @click="openWin(detail.data!)">赢单</el-button>
-          </template>
-        </div>
+        <el-button @click="detail.visible = false">关闭</el-button>
+        <template v-if="detail.data?.canEdit">
+          <el-button v-hasPermi="['ts:opportunity:edit']" @click="openForm(detail.data!)">编辑</el-button>
+          <el-button v-hasPermi="['ts:opportunity:push']" type="danger" @click="openLose(detail.data!)">标记输单</el-button>
+          <el-button v-hasPermi="['ts:opportunity:push']" @click="openStage(detail.data!)">变更阶段</el-button>
+          <el-button v-hasPermi="['ts:opportunity:push']" @click="openFollow">+ 跟进记录</el-button>
+          <el-button v-hasPermi="['ts:opportunity:push']" type="primary" @click="openWin(detail.data!)">标记赢单</el-button>
+        </template>
       </template>
-    </el-drawer>
+    </el-dialog>
 
-    <!-- 关联订单 -->
-    <el-dialog v-model="link.visible" title="关联一期订单" width="640px" destroy-on-close append-to-body>
+    <!-- 关联订单（097） -->
+    <el-dialog v-model="link.visible" class="ts-dialog ts-dialog--lg" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">关联订单<template v-if="detail.data"> · {{ detail.data.opportunityName }}</template></span></template>
       <order-picker v-model="link.orderNo" />
+      <div class="ts-desc mt-4">
+        <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">关联商机</div><div class="ts-desc__value">{{ detail.data?.opportunityNo }} {{ detail.data?.opportunityName }}（{{ dictLabel(ts_opp_stage, detail.data?.stage) }}）</div></div>
+      </div>
       <template #footer>
         <el-button @click="link.visible = false">取消</el-button>
-        <el-button type="primary" :loading="link.saving" :disabled="!link.orderNo" @click="doLink">确认关联</el-button>
+        <el-button type="primary" :loading="link.saving" :disabled="!link.orderNo" @click="doLink">确认关联订单</el-button>
       </template>
     </el-dialog>
 
     <!-- 协同人 -->
-    <el-dialog v-model="members.visible" title="维护协同人" width="520px" destroy-on-close append-to-body>
-      <el-select v-model="members.ids" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索，最多 5 人" style="width: 100%">
-        <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
-      </el-select>
+    <el-dialog v-model="members.visible" title="管理协同人" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="协同人（最多 5 人）">
+          <el-select v-model="members.ids" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索" style="width: 100%">
+            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+          </el-select>
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="members.visible = false">取消</el-button>
         <el-button type="primary" :loading="members.saving" @click="doMembers">保存</el-button>
       </template>
     </el-dialog>
 
-    <!-- 赢单 -->
-    <el-dialog v-model="win.visible" title="赢单" width="720px" destroy-on-close append-to-body>
-      <el-alert type="success" :closable="false" show-icon class="mb-4" title="赢单必须关联一期订单；确认后回填签约金额/日期，并自动生成「待交付」项目，负责人收到制定交付计划的待办。" />
-      <el-form ref="winRef" :model="win.data" :rules="winRules" label-width="110px">
-        <el-form-item label="一期订单" prop="orderNo"><order-picker v-model="win.data.orderNo" @picked="(o) => { if (!win.data.signAmount) win.data.signAmount = o.amount; }" /></el-form-item>
+    <!-- 赢单（097 关联订单 + 项目信息） -->
+    <el-dialog v-model="win.visible" class="ts-dialog ts-dialog--lg" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">标记赢单 · 关联订单并生成项目</span></template>
+      <el-form ref="winRef" :model="win.data" :rules="winRules" label-position="top">
+        <el-form-item prop="orderNo" class="win-order"><order-picker v-model="win.data.orderNo" @picked="(o) => { if (!win.data.signAmount) win.data.signAmount = o.amount; }" /></el-form-item>
+        <div class="ts-section-title">项目信息</div>
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="签约金额(元)" prop="signAmount"><el-input-number v-model="win.data.signAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" placeholder="默认订单金额" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="签约金额（元）" prop="signAmount"><el-input-number v-model="win.data.signAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" placeholder="默认订单金额" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="签约日期" prop="signDate"><el-date-picker v-model="win.data.signDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" placeholder="默认今日" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="计划开始" prop="planStartDate"><el-date-picker v-model="win.data.planStartDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" placeholder="默认签约日" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="计划结束" prop="planEndDate"><el-date-picker v-model="win.data.planEndDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" placeholder="默认开始 + 90 天" /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="交付内容" prop="deliveryContent"><el-input v-model="win.data.deliveryContent" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="默认按订单约定交付" /></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="工作范围 / 交付内容" prop="deliveryContent"><el-input v-model="win.data.deliveryContent" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="默认按订单约定交付" /></el-form-item></el-col>
         </el-row>
       </el-form>
+      <div class="ts-tip-bar">赢单必须关联一期订单；确认后回填签约金额 / 日期，并自动生成「待交付」项目，项目负责人（默认商机负责人）收到制定交付计划的待办。</div>
       <template #footer>
         <el-button @click="win.visible = false">取消</el-button>
-        <el-button type="success" :loading="win.saving" @click="doWin">确认赢单</el-button>
+        <el-button type="primary" :loading="win.saving" @click="doWin">确认赢单</el-button>
       </template>
     </el-dialog>
 
     <!-- 输单 -->
-    <el-dialog v-model="lose.visible" title="输单" width="520px" destroy-on-close append-to-body>
-      <el-form ref="loseRef" :model="lose.data" :rules="loseRules" label-width="90px">
+    <el-dialog v-model="lose.visible" title="标记输单" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="loseRef" :model="lose.data" :rules="loseRules" label-position="top">
         <el-form-item label="输单原因" prop="loseReason">
           <el-radio-group v-model="lose.data.loseReason"><el-radio v-for="d in ts_lose_reason" :key="d.value" :value="d.value">{{ d.label }}</el-radio></el-radio-group>
         </el-form-item>
         <el-form-item label="说明" prop="loseDesc"><el-input v-model="lose.data.loseDesc" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="lose.data.loseReason === 'OTHER' ? '原因为「其他」时必填' : '选填'" /></el-form-item>
       </el-form>
+      <div class="ts-tip-bar ts-tip-bar--warning">输单后商机进入终态（赢率 0、加权 0），不可再编辑或关联订单。</div>
       <template #footer>
         <el-button @click="lose.visible = false">取消</el-button>
         <el-button type="danger" :loading="lose.saving" @click="doLose">确认输单</el-button>
@@ -292,7 +370,7 @@ import { OPP_STAGES, oppStageOf } from '@/api/trustspace/opportunity/types';
 import type { OppQuick, OppStage, TsOpportunityBo, TsOpportunityLoseBo, TsOpportunityQuery, TsOpportunityStageBo, TsOpportunityVo, TsOpportunityWinBo } from '@/api/trustspace/opportunity/types';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
-import { INDUSTRIES, industryOf, pillClass } from '@/enums/trustspace';
+import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
 import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
@@ -312,8 +390,11 @@ const QUICKS: { label: string; value: OppQuick }[] = [
   { label: '本部门', value: 'DEPT' },
   { label: '我协同的', value: 'ASSIST' }
 ];
-const STAGE_COLORS: Record<string, string> = { CONTACT: '#8c8c8c', CONFIRM: '#1890ff', QUOTE: '#177fff', NEGOTIATE: '#fa8c16', WON: '#52c41a', LOST: '#bfbfbf' };
-const stageColor = (s?: string) => STAGE_COLORS[s || ''] || '#8c8c8c';
+/** 阶段色：全部走 Element 语义色 token（赢率进度条 / 看板列） */
+const STAGE_COLORS: Record<string, string> = {
+  CONTACT: 'var(--el-color-info)', CONFIRM: 'var(--el-color-primary-light-3)', QUOTE: 'var(--el-color-primary)', NEGOTIATE: 'var(--el-color-warning)', WON: 'var(--el-color-success)', LOST: 'var(--el-text-color-placeholder)'
+};
+const stageColor = (s?: string) => STAGE_COLORS[s || ''] || 'var(--el-color-info)';
 const sumBy = (list: TsOpportunityVo[] | undefined, k: 'expectedAmount' | 'weightedAmount') => (list || []).reduce((a, b) => a + Number(b[k] || 0), 0);
 
 // ---------------------------------------------------------------- 列表 / 看板
@@ -347,9 +428,19 @@ const loadBoard = async () => {
 const load = () => (view.value === 'board' ? loadBoard() : (syncQuery(), rawLoad()));
 const refresh = () => (view.value === 'board' ? loadBoard() : (syncQuery(), rawSearch()));
 const handleReset = () => { dateRange.value = null; return view.value === 'board' ? (reset(), loadBoard()) : reset(); };
-const toggleQuick = (v: OppQuick) => { query.quick = query.quick === v ? '' : v; refresh(); };
+/** 页签 = 快捷范围（ALL / MINE / DEPT / ASSIST），与原 quick 参数一致 */
+const quickTab = computed<string>({
+  get: () => query.quick || 'ALL',
+  set: (v) => { query.quick = v === 'ALL' ? '' : (v as OppQuick); refresh(); }
+});
 watch(view, () => refresh());
-const weightedSum = computed(() => (view.value === 'board' ? boardRows.value : rows.value).filter((o) => !oppStageOf(o.stage)?.final).reduce((a, o) => a + Number(o.weightedAmount || 0), 0));
+const visibleRows = computed(() => (view.value === 'board' ? boardRows.value : rows.value));
+const weightedSum = computed(() => visibleRows.value.filter((o) => !oppStageOf(o.stage)?.final).reduce((a, o) => a + Number(o.weightedAmount || 0), 0));
+/** 顶部统计卡（当前筛选结果口径，纯展示） */
+const stats = computed(() => ({
+  amount: visibleRows.value.filter((o) => !oppStageOf(o.stage)?.final).reduce((a, o) => a + Number(o.expectedAmount || 0), 0),
+  stale: visibleRows.value.filter((o) => !oppStageOf(o.stage)?.final && o.stageDays > 30).length
+}));
 const handleExport = () => proxy?.download('/trustspace/opportunity/export', { ...query, pageNum: undefined, pageSize: undefined }, `商机_${new Date().getTime()}.xlsx`);
 
 // ---------------------------------------------------------------- 拖拽
@@ -416,12 +507,14 @@ const saveForm = async () => {
 
 // ---------------------------------------------------------------- 阶段
 const stageRef = ref<FormInstance>();
-const stage = reactive<{ visible: boolean; saving: boolean; name: string; data: TsOpportunityStageBo }>({ visible: false, saving: false, name: '', data: { opportunityId: '', toStage: 'CONFIRM', description: '' } });
+const stage = reactive<{ visible: boolean; saving: boolean; name: string; no: string; from: string; data: TsOpportunityStageBo }>({ visible: false, saving: false, name: '', no: '', from: '', data: { opportunityId: '', toStage: 'CONFIRM', description: '' } });
 const stageRules: FormRules = { toStage: [{ required: true, message: '请选择目标阶段', trigger: 'change' }], description: [{ required: true, message: '请填写阶段说明', trigger: 'blur' }] };
 const openStage = (o: TsOpportunityVo, to?: OppStage) => {
   const cur = OPP_STAGES.findIndex((s) => s.code === o.stage);
   const next = to || (OPP_STAGES[Math.min(cur + 1, 3)]?.code as OppStage);
   stage.name = o.opportunityName;
+  stage.no = o.opportunityNo;
+  stage.from = o.stage;
   stage.data = { opportunityId: o.opportunityId, toStage: next, winRate: oppStageOf(next)?.winRate, description: '' };
   stage.visible = true;
 };
@@ -442,17 +535,20 @@ const detail = reactive<{ visible: boolean; loading: boolean; data?: TsOpportuni
 const stepActive = computed(() => {
   const s = detail.data?.stage;
   if (!s) return 0;
-  if (s === 'WON') return 5;
+  if (s === 'WON') return detail.data?.projectNo ? 5 : 4;
   if (s === 'LOST') return OPP_STAGES.findIndex((x) => x.code === (detail.data?.stageLogs?.[0]?.fromStage || 'CONTACT'));
   return OPP_STAGES.findIndex((x) => x.code === s);
 });
+const assistNames = computed(() => (detail.data?.members || []).filter((m) => m.memberRole === 'ASSIST').map((m) => m.userName).join('、'));
 const loadDetail = async (id: number | string) => {
   detail.loading = true;
   try { detail.data = (await getOpportunity(id)).data; } finally { detail.loading = false; }
 };
 const openDetail = async (id: number | string) => { detail.visible = true; followContent.value = ''; await loadDetail(id); };
+const follow = reactive({ visible: false });
 const followContent = ref('');
 const followSaving = ref(false);
+const openFollow = () => { followContent.value = ''; follow.visible = true; };
 const doFollow = async () => {
   if (!followContent.value.trim() || !detail.data) return;
   followSaving.value = true;
@@ -460,6 +556,7 @@ const doFollow = async () => {
     await followOpportunity({ opportunityId: detail.data.opportunityId, content: followContent.value.trim() });
     ElMessage.success('跟进已记录');
     followContent.value = '';
+    follow.visible = false;
     await loadDetail(detail.data.opportunityId);
   } finally { followSaving.value = false; }
 };
@@ -563,24 +660,201 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.quick-bar { display: flex; align-items: center; }
-.font-600 { font-weight: 600; }
-.pre-wrap { white-space: pre-wrap; word-break: break-all; }
-.board { display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr)); gap: 12px; min-height: 420px; }
+// 卡内：页签 / 筛选 / 分页不参与纵向收缩（配合 AppMain :has(.table-card) 内滚）
+.ts-card.table-card {
+  > .el-tabs,
+  > .ts-filter,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
+}
+.ts-card > .el-tabs {
+  margin-bottom: 4px;
+}
+.drill-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  &__label {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+.link {
+  cursor: pointer;
+  color: var(--el-text-color-primary);
+  &:hover {
+    color: var(--el-color-primary);
+  }
+}
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.amount {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+.is-stale {
+  color: var(--el-color-danger) !important;
+}
+.rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  &__bar {
+    flex: 1;
+  }
+  &__text {
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    width: 34px;
+    text-align: right;
+  }
+}
+.form-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-text-color-placeholder);
+  margin-left: 4px;
+}
+// 看板：列 = 浅灰底容器，列头 13px 灰 + 计数 ts-tag--grey；卡片 = 1px 浅边白卡无阴影，金额 16/600
+.board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(190px, 1fr));
+  gap: 12px;
+  min-height: 420px;
+}
 .board-col {
-  background: #f5f7fa; border-radius: 8px; display: flex; flex-direction: column; border: 2px dashed transparent; transition: border-color 0.15s, background 0.15s;
-  &--over { border-color: var(--el-color-primary); background: #ecf5ff; }
-  &--final { background: #fafafa; }
-  &__head { display: flex; align-items: center; padding: 10px 12px; background: #fff; border-top: 3px solid #8c8c8c; border-radius: 8px 8px 0 0; font-size: 13px; }
-  &__body { padding: 8px; display: flex; flex-direction: column; gap: 8px; flex: 1; max-height: 70vh; overflow-y: auto; }
+  background: var(--el-fill-color-light);
+  border-radius: var(--app-radius-md, 4px);
+  border: 1px dashed transparent;
+  display: flex;
+  flex-direction: column;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+  &--over {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+  &--final {
+    background: var(--el-fill-color-lighter);
+  }
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 6px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+  }
+  &__title {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  &__rate {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    margin-left: 4px;
+  }
+  &__sum {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  &__body {
+    padding: 0 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  &__empty {
+    padding: 16px 0;
+    font-size: 12px;
+  }
 }
 .opp-card {
-  background: #fff; border: 1px solid #f0f0f0; border-radius: 6px; padding: 10px 12px; cursor: pointer; font-size: 13px; transition: box-shadow 0.15s;
-  &:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
-  &--draggable { cursor: grab; &:active { cursor: grabbing; } }
-  &__title { font-weight: 600; color: #262626; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  &__meta { color: #8c8c8c; font-size: 12px; display: flex; align-items: center; gap: 4px; }
-  &__amount { margin: 6px 0; color: #262626; }
-  &__foot { display: flex; justify-content: space-between; font-size: 12px; color: #8c8c8c; border-top: 1px dashed #f0f0f0; padding-top: 6px; }
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: border-color 0.15s;
+  &:hover {
+    border-color: var(--el-color-primary-light-5);
+  }
+  &--draggable {
+    cursor: grab;
+    &:active {
+      cursor: grabbing;
+    }
+  }
+  &__title {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    margin-bottom: 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  &__customer {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__amount {
+    margin: 8px 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    small {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--el-text-color-secondary);
+    }
+  }
+  &__weighted {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+    margin-left: 6px;
+  }
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-top: 6px;
+  }
+}
+.opp-detail {
+  min-height: 120px;
+}
+.win-order :deep(.el-form-item__content) {
+  display: block;
+}
+.ts-timeline {
+  padding-left: 4px;
+  :deep(.el-timeline-item) {
+    padding-bottom: 12px;
+  }
+  :deep(.el-timeline-item__timestamp) {
+    font-size: 12px;
+  }
 }
 </style>
