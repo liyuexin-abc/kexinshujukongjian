@@ -6,11 +6,11 @@
 | --- | --- | --- | --- |
 | 1 | 项目技术栈说明 | [`01-项目技术栈说明.md`](01-项目技术栈说明.md) | 版本锁定值全部来自 `package.json` / `pom.xml` / yml |
 | 2 | 代码拓扑说明文档 | [`02-代码拓扑说明文档.md`](02-代码拓扑说明文档.md) | 仓库 / 运行时 / 前端 / 后端 / 数据 / CI 六个拓扑 |
-| 3 | 数据库结构文档 | [`03-数据库结构文档.md`](03-数据库结构文档.md) | **生成物**：`python3 backend/script/db/gen_db_schema_doc.py`（只读实际库，90 表 / 191 索引） |
-| 4 | 数据库全量备份文件 | `backend/script/db/backup/trustspace_full_2026-12-13.{sql,dump}` + `SHA256SUMS`；说明 [`04-数据库全量备份说明.md`](04-数据库全量备份说明.md) | pg_dump plain + custom，恢复方法含金仓 |
+| 3 | 数据库结构文档 | [`03-数据库结构文档.md`](03-数据库结构文档.md) | **生成物**：`python3 scripts/gen_db_schema_doc.py`（只读实际库，90 表 / 191 索引） |
+| 4 | 数据库全量备份文件 | [`04-数据库全量备份/`](04-数据库全量备份/)（`trustspace_full_2026-12-13.{sql,dump}`、`trustspace_schema_2026-12-13.sql`、`SHA256SUMS`）；说明 [`04-数据库全量备份说明.md`](04-数据库全量备份说明.md) | pg_dump plain + custom，恢复方法含金仓 |
 | 5 | 代码本地部署说明 | [`05-代码本地部署说明.md`](05-代码本地部署说明.md) | 从零到自检通过，含常见问题 |
 | 6 | 一二期项目合并说明 | [`06-一二期项目合并说明.md`](06-一二期项目合并说明.md) | 前端回填 Monorepo、6 个后端对接点、同域 / 分域部署、检查清单 |
-| 7 | K8S 无状态 Service yaml | [`k8s/`](k8s/)（00 配置 / 10 后端 / 20 前端 / 30 Ingress / Dockerfile.frontend）；说明 [`07-K8S无状态service说明.md`](07-K8S无状态service说明.md) | 已 `kubectl --dry-run=client` 语法校验 |
+| 7 | K8S 无状态 Service yaml | [`../../deploy/k8s/`](../../deploy/k8s/)（00 配置 / 10 后端 / 20 前端 / 30 Ingress+NetworkPolicy，13 个对象）+ [`../../deploy/docker/frontend/`](../../deploy/docker/frontend/)（前端镜像 Dockerfile + nginx.conf）；说明 [`07-K8S无状态Service.md`](07-K8S无状态Service.md) | YAML 已结构校验；`kubectl --dry-run=server` 需在目标集群执行 |
 
 相关：`docs/03`（架构规范）、`docs/05`（数据字典，按 DDL）、`docs/06`（接口契约）、`docs/07`（部署说明）、`docs/08`（金仓兼容）、`docs/09`（缺陷与回归记录）。
 
