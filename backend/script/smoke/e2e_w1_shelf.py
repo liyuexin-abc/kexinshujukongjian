@@ -108,6 +108,13 @@ def main():
         page.wait_for_timeout(1200)
         dlg = page.locator('.el-dialog').last
         shot(page, 'p07_picker')
+        # R7 F-4：「所属行业」改「所属空间」下拉；卖方锁定本空间（禁用）且默认显示金融空间
+        assert dlg.locator('.ts-filter__label', has_text='所属空间').count() == 1, '候选弹窗应有「所属空间」下拉'
+        assert dlg.locator('.ts-filter__label', has_text='所属行业').count() == 0, '候选弹窗不应再有「所属行业」'
+        sp_sel = dlg.locator('.picker-space-select')
+        assert sp_sel.locator('.is-disabled').count() >= 1, '卖方「所属空间」下拉应禁用（锁定本空间）'
+        assert '金融' in sp_sel.inner_text(), f'卖方默认所属空间应为金融空间：{sp_sel.inner_text()}'
+        assert dlg.locator('.el-table__header').inner_text().find('所属空间') >= 0, '候选表应有「所属空间」列'
         row = dlg.locator('.el-table__row', has_text=target).first
         assert row.count(), f'候选列表未出现目标产品 {target}'
         row.locator('.el-checkbox').click()
