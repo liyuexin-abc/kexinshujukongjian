@@ -150,6 +150,8 @@ export interface TsDemandQuery extends PageQuery {
   createTimeFrom?: string;
   createTimeTo?: string;
   tab?: MarketTab;
+  /** F-17：true 只看已转为线索的需求（需求库「已转化」页签）；默认排除已转化。需求超市忽略 */
+  converted?: boolean;
 }
 
 export interface TsDemandBo {

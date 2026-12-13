@@ -6,10 +6,11 @@
               【阶段 2 UI】按墨刀 087_P09-政策法规详情二级页：ts-page → ts-page-head（标题 22/600 + 元信息 13 灰 ｜ 右「< 返回知识库」「下载全文」）
               → ts-two-col（左 ts-card 正文 max-width 960 居中；右 ts-card「解读摘要」「重点条款提示」「附件 / 操作」）。弹窗态 el-drawer → ts-dialog--lg.knowledge-detail-dialog。
               保留「独立页面」按钮文案（e2e_w4_demand.py 第 12 步）；路由页态断言「阅读」字样（content.vue 元信息行含「阅读：N」）。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
     - 2026-12-13：UI 改版 R6
+    - 2026-12-13：R7 积木回收：ts-dialog__head / ts-quick-card / ts-timeline
 -->
 <template>
   <!-- 路由页态（墨刀 087） -->
@@ -49,9 +50,10 @@
           </div>
           <div class="ts-card">
             <div class="ts-card__title">{{ d.columnCode === 'POLICY' ? '重点条款提示' : '关键标签' }}</div>
-            <el-timeline v-if="tags.length" class="ts-timeline aside-timeline">
-              <el-timeline-item v-for="t in tags" :key="t" :hollow="true" type="primary"><b>{{ t }}</b></el-timeline-item>
-            </el-timeline>
+            <!-- 积木 v3.1：ul.ts-timeline -->
+            <ul v-if="tags.length" class="ts-timeline aside-timeline">
+              <li v-for="t in tags" :key="t" class="is-active"><span class="ts-timeline__dot" /><div class="ts-timeline__body"><div class="ts-timeline__title">{{ t }}</div></div></li>
+            </ul>
             <div v-else class="aside-text text-gray-400">未设置标签</div>
           </div>
           <div class="ts-card">
@@ -60,9 +62,16 @@
               <template v-if="d.attachments?.length">附件 {{ d.attachments.length }} 份：<a v-for="a in d.attachments" :key="a.attachmentId" class="ts-link mr-2" :href="a.url" target="_blank" rel="noopener">{{ a.fileName }}</a></template>
               <template v-else>来源：{{ d.source || '—' }}；发布人：{{ d.createByName || '—' }}</template>
             </div>
-            <div class="aside-ops">
-              <el-button v-if="d.canEdit" v-hasPermi="['ts:knowledge:edit']" size="small" @click="router.push({ path: '/eco-admin/support/knowledge', query: { knowledgeId: String(d.knowledgeId) } })">查看实操指南 / 编辑</el-button>
-              <el-button size="small" @click="router.push({ path: '/eco-admin/support/knowledge', query: { columnCode: d.columnCode } })">更多{{ d.columnName }}</el-button>
+            <!-- 积木 v3.1：ts-quick-grid / ts-quick-card（右栏快捷入口；替代本地 .aside-ops 按钮组） -->
+            <div class="ts-quick-grid aside-ops" style="--ts-quick-cols: 1">
+              <div v-if="d.canEdit" v-hasPermi="['ts:knowledge:edit']" class="ts-quick-card" @click="router.push({ path: '/eco-admin/support/knowledge', query: { knowledgeId: String(d.knowledgeId) } })">
+                <span class="ts-quick-card__icon"><el-icon><EditPen /></el-icon></span>
+                <div><div class="ts-quick-card__title">查看实操指南 / 编辑</div><div class="ts-quick-card__desc">在知识列表中打开编辑弹窗</div></div>
+              </div>
+              <div class="ts-quick-card" @click="router.push({ path: '/eco-admin/support/knowledge', query: { columnCode: d.columnCode } })">
+                <span class="ts-quick-card__icon"><el-icon><Collection /></el-icon></span>
+                <div><div class="ts-quick-card__title">更多{{ d.columnName }}</div><div class="ts-quick-card__desc">返回知识树按栏目浏览</div></div>
+              </div>
             </div>
           </div>
         </div>
@@ -81,11 +90,14 @@
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #header>
-      <span class="el-dialog__title">{{ d?.title || '知识详情' }}</span>
-      <span v-if="d" class="dlg-head-tags">
-        <span v-if="d.topFlag === '1'" class="ts-tag ts-tag--warning">置顶</span>
-        <span :class="pillClass(d.publishStatus)">{{ d.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}</span>
-      </span>
+      <!-- 积木 v3.1：ts-dialog__head（标题 + 右侧标签）；保留 .dlg-head-tags 语义类 -->
+      <div class="ts-dialog__head">
+        <b class="ts-dialog__head-title">{{ d?.title || '知识详情' }}</b>
+        <span v-if="d" class="ts-dialog__head-tags dlg-head-tags">
+          <span v-if="d.topFlag === '1'" class="ts-tag ts-tag--warning">置顶</span>
+          <span :class="pillClass(d.publishStatus)">{{ d.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}</span>
+        </span>
+      </div>
     </template>
     <div v-loading="loading"><knowledge-content v-if="d" :d="d" /></div>
     <template #footer>
@@ -145,7 +157,7 @@ const openPage = () => { emit('update:modelValue', false); router.push(`/eco-adm
 </script>
 
 <style lang="scss" scoped>
-.dlg-head-tags { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; vertical-align: middle; }
+// R7 积木回收：.dlg-head-tags → ts-dialog__head-tags；右栏按钮组 → ts-quick-card；标签时间线 → ul.ts-timeline（本地样式已删）
 // 墨刀 087：标题 22/600；元信息 13 灰一行
 .knowledge-page__title { font-size: 22px; display: flex; align-items: center; gap: 8px; }
 .knowledge-page__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
@@ -155,6 +167,6 @@ const openPage = () => { emit('update:modelValue', false); router.push(`/eco-adm
 .knowledge-page__article { max-width: 960px; margin: 0 auto; }
 .knowledge-page__aside { display: flex; flex-direction: column; gap: 16px; .ts-card__title { font-size: 14px; margin-bottom: 10px; } }
 .aside-text { font-size: 13px; line-height: 1.8; color: var(--el-text-color-regular); }
-.aside-timeline { padding-left: 4px; margin-top: 4px; :deep(.el-timeline-item) { padding-bottom: 12px; } }
-.aside-ops { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.aside-timeline { margin-top: 4px; li { padding-bottom: 12px; } }
+.aside-ops { margin-top: 12px; }
 </style>

@@ -53,8 +53,11 @@ import java.util.stream.Collectors;
  * 状态机：DRAFT →(录入/门户发布) UNCLAIMED →(认领) FOLLOWING →(释放) UNCLAIMED；FOLLOWING/UNCLAIMED →(关闭) CLOSED。
  * 发布到需求超市：写 ts_demand_shelf(PENDING/AUDITING) + 待办 ts_admin（审核由 W1 完成，本服务只做发布 / 撤回）。
  * 转线索：JdbcTemplate 直插 ts_clue（W5 实体未合入前的过渡方案）并回填 clue_id。
- * 版本：v2.1.0  创建：AI研发（W4）  日期：2026-12-11
- * 修改记录：2026-12-13 v2.1.0 架构师 F-15：新增 portalPublish（门户发布 = 创建 + 申请上架）/ portalMine（本人门户需求 + 审核状态）；
+ * 版本：v2.2.0  创建：AI研发（W4）  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.2.0 W4 R7：F-12 未发布需求（无 ON/AUDITING 上架记录）仅创建人可见可跟进、认领只允许 shelf ON（claim/canClaim/canFollow/applyScope/
+ *          marketPage/checkReadable 同口径）；F-13 canPublish 在 ON/AUDITING 恒 false；F-17 已转线索需求默认排除（QueryBo.converted=true 只看已转化，
+ *          stats total 同口径）；与 W1 F-5 协同 ROUTE_SHELF_AUDIT → /space-admin/shelf/manage
+ *          2026-12-13 v2.1.0 架构师 F-15：新增 portalPublish（门户发布 = 创建 + 申请上架）/ portalMine（本人门户需求 + 审核状态）；
  *          门户发布的需求 owner_dept 不再回落到访客部门（置空 = 未分配，任意客户经理部门可见可认领），需求库 / 超市部门范围纳入未分配需求
  *
  * @author AI研发
@@ -68,7 +71,14 @@ public class TsDemandServiceImpl implements ITsDemandService {
     private static final String ATTACH_FIELD = "material";
     private static final String ROUTE_LIBRARY = "/eco-admin/demand/library";
     private static final String ROUTE_MARKET = "/eco-admin/demand/market";
-    private static final String ROUTE_SHELF_AUDIT = "/space-admin/shelf/audit";
+    /** R7 与 W1 F-5 协同：审批入口并入「上架管理」/space-admin/shelf/manage（旧 /shelf/audit 由 W1 设为 redirect），perms 不变 */
+    private static final String ROUTE_SHELF_AUDIT = "/space-admin/shelf/manage";
+    /**
+     * F-12「已发布」口径：ts_demand_shelf 存在 shelf_status ∈ (ON, AUDITING) 的记录（与 enrichList / activeShelf 一致；
+     * (space_id, demand_id) 唯一，实践中每个需求仅一条上架记录）。用于列表 wrapper 的 EXISTS 子查询，表名不带别名（MP 单表查询）。
+     */
+    private static final String PUBLISHED_EXISTS_SQL =
+        "select 1 from ts_demand_shelf s where s.demand_id = ts_demand.demand_id and s.shelf_status in ('ON','AUDITING')";
     private static final Set<String> ALL_SCOPE_ROLES = Set.of("superadmin", "ts_admin", "ts_operator");
     private static final Set<String> LEADER_ROLES = Set.of("ts_dept_leader");
     private static final Map<String, String> ORDER_WHITELIST = Map.of(
@@ -108,6 +118,8 @@ public class TsDemandServiceImpl implements ITsDemandService {
     @Override
     public TableDataInfo<TsDemandVo> marketPage(TsDemandQueryBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<TsDemand> lqw = buildWrapper(bo);
+        // F-17：已转为线索的需求在需求超市所有页签排除（忽略 converted 入参）
+        lqw.isNull(TsDemand::getClueId);
         String tab = StringUtils.defaultIfBlank(bo.getTab(), "UNCLAIMED").toUpperCase();
         Long uid = LoginHelper.getUserId();
         Long deptId = LoginHelper.getDeptId();
@@ -116,6 +128,8 @@ public class TsDemandServiceImpl implements ITsDemandService {
                 lqw.eq(TsDemand::getDemandStatus, DemandStatusEnum.FOLLOWING.getCode());
                 if (!isAllScope()) {
                     lqw.eq(TsDemand::getClaimDeptId, deptId);
+                    // F-12：未发布（无 ON/AUDITING 上架记录）的需求仅创建人 / 认领人本人可见
+                    lqw.and(w -> w.exists(PUBLISHED_EXISTS_SQL).or().eq(TsDemand::getCreateBy, uid).or().eq(TsDemand::getClaimUserId, uid));
                 }
             }
             case "MINE" -> lqw.eq(TsDemand::getClaimUserId, uid).in(TsDemand::getDemandStatus,
@@ -125,6 +139,8 @@ public class TsDemandServiceImpl implements ITsDemandService {
                 // 待认领：按部门分发（未分配部门的门户需求对所有部门可见）；管理员 / 操作员可见全部
                 if (!isAllScope()) {
                     lqw.and(w -> w.eq(TsDemand::getOwnerDeptId, deptId).or().isNull(TsDemand::getOwnerDeptId));
+                    // F-12：未发布需求仅创建人可见（发布审核通过 → shelf ON 后其他部门成员才能看到并认领）
+                    lqw.and(w -> w.exists(PUBLISHED_EXISTS_SQL).or().eq(TsDemand::getCreateBy, uid));
                 }
             }
         }
@@ -140,12 +156,14 @@ public class TsDemandServiceImpl implements ITsDemandService {
         lqw.eq(bo != null && bo.getSpaceId() != null, TsDemand::getSpaceId, bo == null ? null : bo.getSpaceId());
         applyScope(lqw, bo == null ? new TsDemandQueryBo() : bo);
         List<TsDemand> all = demandMapper.selectList(lqw.select(TsDemand::getDemandStatus, TsDemand::getMarketFlag, TsDemand::getClueId));
+        // F-17：total / 各状态与默认列表口径一致（排除已转化）；toClue 单独给出已转化数（供「已转化」页签角标）
+        List<TsDemand> active = all.stream().filter(d -> d.getClueId() == null).toList();
         Map<String, Long> m = new LinkedHashMap<>();
-        m.put("total", (long) all.size());
+        m.put("total", (long) active.size());
         for (DemandStatusEnum s : DemandStatusEnum.values()) {
-            m.put(s.getCode(), all.stream().filter(d -> s.getCode().equals(d.getDemandStatus())).count());
+            m.put(s.getCode(), active.stream().filter(d -> s.getCode().equals(d.getDemandStatus())).count());
         }
-        m.put("market", all.stream().filter(d -> TsConstants.YES.equals(d.getMarketFlag())).count());
+        m.put("market", active.stream().filter(d -> TsConstants.YES.equals(d.getMarketFlag())).count());
         m.put("toClue", all.stream().filter(d -> d.getClueId() != null).count());
         return m;
     }
@@ -327,6 +345,11 @@ public class TsDemandServiceImpl implements ITsDemandService {
         if (!isAllScope() && e.getOwnerDeptId() != null && !Objects.equals(e.getOwnerDeptId(), deptId)) {
             throw new ServiceException("该需求分发至「" + e.getOwnerDeptName() + "」，仅该部门可认领");
         }
+        // F-12：仅需求超市已上架（shelf ON）的需求可认领；内部录入的需求也须先发布并经 ts_admin 审核通过
+        TsDemandShelf shelf = activeShelf(e.getDemandId());
+        if (shelf == null || !"ON".equals(shelf.getShelfStatus())) {
+            throw new ServiceException("需求尚未发布到需求超市，不可认领");
+        }
         // 乐观锁：以状态为条件更新，防并发重复认领
         TsDemand upd = new TsDemand();
         upd.setDemandStatus(DemandStatusEnum.FOLLOWING.getCode());
@@ -396,8 +419,9 @@ public class TsDemandServiceImpl implements ITsDemandService {
         if (!DemandStatusEnum.FOLLOWING.getCode().equals(e.getDemandStatus())) {
             throw new ServiceException("仅跟进中的需求可添加跟进记录");
         }
-        if (!canFollow(e)) {
-            throw new ServiceException("仅认领人、其部门负责人或管理员可跟进");
+        TsDemandShelf shelf = activeShelf(e.getDemandId());
+        if (!canFollow(e, shelf)) {
+            throw new ServiceException(isPublished(shelf) ? "仅认领人、其部门负责人或管理员可跟进" : "需求尚未发布到需求超市，仅创建人可跟进");
         }
         FollowTypeEnum ft = FollowTypeEnum.of(bo.getFollowType());
         if (ft == null || ft == FollowTypeEnum.SYSTEM) {
@@ -630,7 +654,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
         if (!DemandStatusEnum.FOLLOWING.getCode().equals(e.getDemandStatus())) {
             throw new ServiceException("仅跟进中的需求可转为线索，请先认领");
         }
-        if (!canFollow(e)) {
+        if (!canFollow(e, activeShelf(e.getDemandId()))) {
             throw new ServiceException("仅认领人、其部门负责人或管理员可转线索");
         }
         String contactName = StringUtils.defaultIfBlank(bo.getContactName(), e.getContactName());
@@ -683,10 +707,20 @@ public class TsDemandServiceImpl implements ITsDemandService {
         lqw.eq(bo.getClaimUserId() != null, TsDemand::getClaimUserId, bo.getClaimUserId());
         lqw.ge(bo.getCreateTimeFrom() != null, TsDemand::getCreateTime, bo.getCreateTimeFrom());
         lqw.le(bo.getCreateTimeTo() != null, TsDemand::getCreateTime, bo.getCreateTimeTo());
+        // F-17：默认排除已转为线索的需求；converted=true 时只看已转化（需求库「已转化」页签）
+        if (Boolean.TRUE.equals(bo.getConverted())) {
+            lqw.isNotNull(TsDemand::getClueId);
+        } else {
+            lqw.isNull(TsDemand::getClueId);
+        }
         return lqw;
     }
 
-    /** 数据权限：管理员 / 操作员全部；其他：本部门归属 or 本部门认领 or 本人录入 or 本人认领（草稿仅本人） */
+    /**
+     * 数据权限：管理员 / 操作员全部（草稿仅本人）；其他：本人录入 or 本人认领 or
+     * 【已发布（shelf ON/AUDITING）且非草稿】的 本部门归属 / 本部门认领 / 未分配部门的待认领（C.5）。
+     * F-12：未发布需求对非全量范围只允许 create_by = 当前用户（认领人本人保留可见，见 marketPage MINE 页签同一口径）。
+     */
     private void applyScope(LambdaQueryWrapper<TsDemand> lqw, TsDemandQueryBo bo) {
         Long uid = LoginHelper.getUserId();
         Long deptId = LoginHelper.getDeptId();
@@ -700,6 +734,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
         }
         lqw.and(w -> w.eq(TsDemand::getCreateBy, uid).or().eq(TsDemand::getClaimUserId, uid)
             .or(x -> x.ne(TsDemand::getDemandStatus, DemandStatusEnum.DRAFT.getCode())
+                .exists(PUBLISHED_EXISTS_SQL)
                 .and(y -> y.eq(TsDemand::getOwnerDeptId, deptId).or().eq(TsDemand::getClaimDeptId, deptId)
                     .or(z -> z.isNull(TsDemand::getOwnerDeptId).eq(TsDemand::getDemandStatus, DemandStatusEnum.UNCLAIMED.getCode())))));
     }
@@ -752,17 +787,20 @@ public class TsDemandServiceImpl implements ITsDemandService {
             TsDemand d = MapstructUtils.convert(vo, TsDemand.class);
             boolean unclaimed = DemandStatusEnum.UNCLAIMED.getCode().equals(vo.getDemandStatus());
             boolean following = DemandStatusEnum.FOLLOWING.getCode().equals(vo.getDemandStatus());
+            boolean shelfOn = s != null && "ON".equals(s.getShelfStatus());
             vo.setCanEdit(canEdit(d));
-            vo.setCanClaim(unclaimed && (isAllScope() || vo.getOwnerDeptId() == null || Objects.equals(vo.getOwnerDeptId(), LoginHelper.getDeptId())));
+            // F-12：仅「已发布且 shelf ON」的待认领需求可认领（与 claim() 服务端校验一致）
+            vo.setCanClaim(unclaimed && shelfOn && (isAllScope() || vo.getOwnerDeptId() == null || Objects.equals(vo.getOwnerDeptId(), LoginHelper.getDeptId())));
             vo.setCanRelease(following && (Objects.equals(vo.getClaimUserId(), uid) || isAllScope() || isDeptLeaderOf(vo.getClaimDeptId())));
-            vo.setCanFollow(following && canFollow(d));
+            vo.setCanFollow(following && canFollow(d, s));
+            // F-13：shelf 为 ON / AUDITING 时 canPublish 必为 false（前端仅凭 canPublish 显示「发布到需求超市」）
             vo.setCanPublish(canPublish(d) && !DemandStatusEnum.DRAFT.getCode().equals(vo.getDemandStatus())
                 && !DemandStatusEnum.CLOSED.getCode().equals(vo.getDemandStatus())
-                && (s == null || !("AUDITING".equals(s.getShelfStatus()) || "ON".equals(s.getShelfStatus()))));
+                && !isPublished(s));
             vo.setCanWithdrawPublish(s != null && "AUDITING".equals(s.getShelfStatus())
                 && (Objects.equals(s.getCreateBy(), uid) || Objects.equals(vo.getPublishUserId(), uid) || isAllScope()));
             vo.setCanClose(!DemandStatusEnum.CLOSED.getCode().equals(vo.getDemandStatus()) && canClose(d));
-            vo.setCanToClue(following && vo.getClueId() == null && canFollow(d));
+            vo.setCanToClue(following && vo.getClueId() == null && canFollow(d, s));
         }
     }
 
@@ -804,8 +842,24 @@ public class TsDemandServiceImpl implements ITsDemandService {
         return isAllScope() || Objects.equals(e.getCreateBy(), uid) || Objects.equals(e.getClaimUserId(), uid);
     }
 
-    private boolean canFollow(TsDemand e) {
-        return isAllScope() || Objects.equals(e.getClaimUserId(), LoginHelper.getUserId()) || isDeptLeaderOf(e.getClaimDeptId());
+    /** F-12 已发布口径：最新上架记录 shelf_status ∈ (ON, AUDITING) */
+    private static boolean isPublished(TsDemandShelf s) {
+        return s != null && ("ON".equals(s.getShelfStatus()) || "AUDITING".equals(s.getShelfStatus()));
+    }
+
+    /**
+     * 可跟进：管理员 / 运营始终可；已发布 → 认领人本人或其部门负责人；未发布（F-12）→ 仅创建人。
+     * @param s 该需求最新上架记录（可空）；列表场景由 enrichList 批量取得，单条场景用 activeShelf()
+     */
+    private boolean canFollow(TsDemand e, TsDemandShelf s) {
+        if (isAllScope()) {
+            return true;
+        }
+        Long uid = LoginHelper.getUserId();
+        if (!isPublished(s)) {
+            return Objects.equals(e.getCreateBy(), uid);
+        }
+        return Objects.equals(e.getClaimUserId(), uid) || isDeptLeaderOf(e.getClaimDeptId());
     }
 
     private boolean canPublish(TsDemand e) {
@@ -826,9 +880,15 @@ public class TsDemandServiceImpl implements ITsDemandService {
         Long uid = LoginHelper.getUserId();
         Long deptId = LoginHelper.getDeptId();
         boolean mine = Objects.equals(vo.getCreateBy(), uid) || Objects.equals(vo.getClaimUserId(), uid);
+        if (mine) {
+            return;
+        }
+        // F-12：非本人只能查看「已发布」的本部门归属 / 本部门认领 / 未分配部门待认领需求（与 applyScope 同一口径）
         boolean dept = !DemandStatusEnum.DRAFT.getCode().equals(vo.getDemandStatus())
-            && (Objects.equals(vo.getOwnerDeptId(), deptId) || Objects.equals(vo.getClaimDeptId(), deptId));
-        if (!mine && !dept) {
+            && isPublished(activeShelf(vo.getDemandId()))
+            && (Objects.equals(vo.getOwnerDeptId(), deptId) || Objects.equals(vo.getClaimDeptId(), deptId)
+                || (vo.getOwnerDeptId() == null && DemandStatusEnum.UNCLAIMED.getCode().equals(vo.getDemandStatus())));
+        if (!dept) {
             throw new ServiceException("无权查看该需求");
         }
     }

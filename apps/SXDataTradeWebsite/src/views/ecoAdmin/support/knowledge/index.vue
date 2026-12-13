@@ -8,10 +8,11 @@
               → 全文检索行（ts-card 内：输入 + 搜索 ｜ 右侧提示）→ ts-two-col.knowledge-cols（左窄 ts-card 知识树 9 栏目 + 「N 篇」计数；右 ts-card 列表：
               标题 / 分类 ts-tag / 作者·部门 / 发布时间 / 标签 / 操作「阅读 下载」）→ 底部 ts-tip-bar 设计说明。八类切换只换右侧列表。
               保留 .query-card / .table-card / .table-toolbar / .col-tree__item / .el-table__row / b.link（e2e_w4_demand.py 第 12 步）。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
     - 2026-12-13：UI 改版 R6（el-row 5/19 → ts-two-col 左窄右宽；双卡 → 单卡；el-tag → ts-tag / status-pill；操作列 ≤3）
+    - 2026-12-13：R7 积木回收：.knowledge-cols 本地网格列 → ts-two-col--aside-left
 -->
 <template>
   <div class="ts-page list-page">
@@ -42,7 +43,8 @@
         <span class="ts-tag ts-tag--grey">全文检索基于数据库 LIKE 实现（一期）</span>
       </div>
 
-      <div class="ts-two-col knowledge-cols">
+      <!-- 积木 v3.1：ts-two-col--aside-left（左 200 右自适应）；保留 .knowledge-cols 语义类 -->
+      <div class="ts-two-col ts-two-col--aside-left knowledge-cols">
         <!-- 左：知识树（9 栏目） -->
         <div class="ts-card ts-card--flush tree-card">
           <ul class="col-tree">
@@ -190,8 +192,8 @@ onMounted(async () => {
 .search-row__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-row__input { width: 300px; }
 .search-row__sel { width: 150px; }
-// 左窄右宽两栏：复用 ts-two-col，把侧栏放到左边（局部覆盖网格列） TODO(UI)：若多页需要「左树右表」，建议积木增加 ts-two-col--aside-left 变体
-.knowledge-cols { grid-template-columns: 200px minmax(0, 1fr); align-items: stretch; }
+// R7 积木回收：左窄右宽改用 ts-two-col--aside-left（本地网格列覆盖已删，仅保留 stretch 对齐）
+.knowledge-cols { align-items: stretch; }
 .tree-card { padding: 8px 0; min-height: 420px; }
 .col-tree {
   list-style: none; margin: 0; padding: 0;

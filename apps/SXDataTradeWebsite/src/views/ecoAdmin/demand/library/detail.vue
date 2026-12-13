@@ -7,10 +7,12 @@
               右 推荐生态服务商；底部「匹配结果输出」卡 + ts-tip-bar 设计说明；匹配页签时弹窗放大到 --xl）、058 发起咨询（ts-dialog--md）、059 转为线索（ts-dialog--md.to-clue-dialog：
               ts-desc 两列 + 可靠度初评 + ts-tip-bar「转化后需求状态将标记为…」+「取消 ｜ 确认转化」）、060 需求跟进（ts-dialog--md）、062 发布到需求超市（ts-dialog--sm）。
               保留 .ref-solutions（e2e）；弹层由 el-drawer 改 el-dialog，e2e 同步改为 .demand-detail-dialog / .el-dialog__footer。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-11
   修改记录：
     - 2026-12-13：UI 改版 R6：抽屉 → 居中弹窗；匹配页签改两栏卡片；跟进 / 咨询 / 转线索 / 发布改 ts-dialog 范式；el-descriptions → ts-desc；el-tag → ts-tag
+    - 2026-12-13：R7：F-13「发布到需求超市」只凭后端 canPublish；F-12 认领 / 跟进按钮只凭后端 canClaim / canFollow（未发布提示条）；F-17 已转化提示条；
+                  积木回收 v3.1：ts-dialog__head(-tags) / ts-timeline / ts-match-card / ts-tag-cloud / ts-file-card，删除同义本地样式
 -->
 <template>
   <el-dialog
@@ -24,18 +26,24 @@
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #header>
-      <span class="el-dialog__title">需求详情<span v-if="d" class="text-gray-400 font-normal"> · {{ d.demandNo }}</span></span>
-      <span v-if="d" class="dlg-head-tags">
-        <span :class="pillClass(d.demandStatus)">{{ dictLabel(ts_demand_status, d.demandStatus) }}</span>
-        <span class="ts-tag" :class="urgencyClass(d.urgency)">{{ dictLabel(ts_urgency, d.urgency) }}</span>
-      </span>
+      <!-- 积木 v3.1：ts-dialog__head（标题 + 右侧标签）；保留 .dlg-head-tags 语义类 -->
+      <div class="ts-dialog__head">
+        <b class="ts-dialog__head-title">需求详情<span v-if="d" class="text-gray-400 font-normal"> · {{ d.demandNo }}</span></b>
+        <span v-if="d" class="ts-dialog__head-tags dlg-head-tags">
+          <span :class="pillClass(d.demandStatus)">{{ dictLabel(ts_demand_status, d.demandStatus) }}</span>
+          <span class="ts-tag" :class="urgencyClass(d.urgency)">{{ dictLabel(ts_urgency, d.urgency) }}</span>
+        </span>
+      </div>
     </template>
 
     <div v-loading="loading" class="demand-detail-dialog__body">
       <template v-if="d">
+        <!-- F-17：已转化提示条（需求已移出默认列表，详情保留跳转） -->
+        <div v-if="d.clueId" class="ts-tip-bar mb-3">已转化 → 线索 <el-link type="primary" :underline="false" @click="goClue">{{ d.clueNo || d.clueId }}</el-link>，后续在商机管理中推进；该需求已移入需求库「已转化」页签。</div>
         <div v-if="d.demandStatus === 'CLOSED'" class="ts-tip-bar ts-tip-bar--plain mb-3">已关闭：{{ d.closeReason || '—' }}</div>
         <div v-else-if="d.shelfStatus === 'AUDITING'" class="ts-tip-bar ts-tip-bar--warning mb-3">已发布到需求超市，等待空间管理员审核。</div>
         <div v-else-if="d.shelfAuditStatus === 'REJECTED' && d.shelfStatus === 'OFF'" class="ts-tip-bar ts-tip-bar--warning mb-3">需求超市发布被驳回：{{ d.shelfAuditRemark || '—' }}，可修改后重新发布。</div>
+        <div v-else-if="!d.shelfStatus && d.demandStatus === 'UNCLAIMED'" class="ts-tip-bar ts-tip-bar--plain mb-3">尚未发布到需求超市：仅录入人可见；发布并经空间管理员审核通过后方可被认领。</div>
 
         <div class="ts-desc">
           <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">需求名称</div><div class="ts-desc__value"><b>{{ d.demandName }}</b></div></div>
@@ -60,7 +68,7 @@
           <div class="ts-desc__item"><div class="ts-desc__label">需求超市</div><div class="ts-desc__value"><span v-if="d.shelfStatus" :class="pillClass(d.shelfStatus)">{{ shelfLabel(d.shelfStatus) }}</span><span v-else>未发布</span></div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">已转线索</div><div class="ts-desc__value"><el-link v-if="d.clueNo" type="primary" :underline="false" @click="goClue">{{ d.clueNo }}</el-link><span v-else>—</span></div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">录入人 / 时间</div><div class="ts-desc__value">{{ d.createByName || '—' }} · {{ fmtTime(d.createTime) }}</div></div>
-          <div class="ts-desc__item"><div class="ts-desc__label">标签</div><div class="ts-desc__value"><template v-if="tags.length"><span v-for="t in tags" :key="t" class="ts-tag ts-tag--grey mr-1">{{ t }}</span></template><span v-else>—</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">标签</div><div class="ts-desc__value"><div v-if="tags.length" class="ts-tag-cloud"><span v-for="t in tags" :key="t" class="ts-tag ts-tag--grey">{{ t }}</span></div><span v-else>—</span></div></div>
           <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">需求描述</div><div class="ts-desc__value pre-wrap">{{ d.description || '—' }}</div></div>
         </div>
 
@@ -72,17 +80,21 @@
               <el-button v-if="d.canFollow" v-hasPermi="['ts:demand:follow']" type="primary" @click="followDlg.visible = true">添加跟进</el-button>
             </div>
             <div v-if="!d.follows?.length" class="ts-empty">暂无跟进记录</div>
-            <el-timeline v-else class="ts-timeline">
-              <el-timeline-item v-for="f in d.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top" :type="followTagType(f.followType)" :hollow="f.followType === 'SYSTEM'">
-                <div class="flex items-center gap-2">
-                  <!-- 跟进方式：后端按 FollowTypeEnum 回填 followTypeName（含字典外的 CONSULT / SYSTEM），字典 ts_follow_type 兜底 -->
-                  <span class="ts-tag follow-type" :class="followTagClass(f.followType)">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</span>
-                  <b>{{ f.followUserName || '系统' }}</b>
-                  <span v-if="f.nextTime" class="text-xs text-gray-400">下次：{{ fmtTime(f.nextTime) }}</span>
+            <!-- 积木 v3.1：ul.ts-timeline（el-timeline → 纯样式时间线；人工跟进 is-active，系统留痕灰点） -->
+            <ul v-else class="ts-timeline">
+              <li v-for="f in d.follows" :key="f.followId" :class="timelineClass(f.followType)">
+                <span class="ts-timeline__dot" />
+                <div class="ts-timeline__body">
+                  <div class="ts-timeline__title flex items-center gap-2">
+                    <!-- 跟进方式：后端按 FollowTypeEnum 回填 followTypeName（含字典外的 CONSULT / SYSTEM），字典 ts_follow_type 兜底 -->
+                    <span class="ts-tag follow-type" :class="followTagClass(f.followType)">{{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</span>
+                    <b>{{ f.followUserName || '系统' }}</b>
+                  </div>
+                  <div class="ts-timeline__meta">{{ fmtTime(f.followTime) }}<template v-if="f.nextTime"> · 下次：{{ fmtTime(f.nextTime) }}</template></div>
+                  <div class="ts-timeline__text">{{ f.content }}</div>
                 </div>
-                <div class="text-gray-600 mt-1 pre-wrap">{{ f.content }}</div>
-              </el-timeline-item>
-            </el-timeline>
+              </li>
+            </ul>
           </el-tab-pane>
 
           <!-- 匹配（墨刀 057：两栏） -->
@@ -94,16 +106,17 @@
             </div>
             <div class="ts-two-col match-cols">
               <div class="match-main">
-                <div class="ts-card match-card">
-                  <div class="ts-card__title">当前需求</div>
+                <!-- 积木 v3.1：ts-match-card（紧凑卡，__head/__title）；保留 .match-card 语义类供 e2e 定位 -->
+                <div class="ts-match-card match-card">
+                  <div class="ts-match-card__head"><span class="ts-match-card__title">当前需求</span></div>
                   <div class="ts-desc ts-desc--cols-1">
                     <div class="ts-desc__item"><div class="ts-desc__label">需求名称</div><div class="ts-desc__value">{{ d.demandName }}</div></div>
                     <div class="ts-desc__item"><div class="ts-desc__label">行业</div><div class="ts-desc__value">{{ industryOf(d.industryCode)?.name || '—' }}</div></div>
                     <div class="ts-desc__item"><div class="ts-desc__label">需求描述</div><div class="ts-desc__value ellipsis-2">{{ d.description || '—' }}</div></div>
                   </div>
                 </div>
-                <div v-for="g in LEFT_GROUPS" :key="g.type" class="ts-card match-card">
-                  <div class="ts-card__title">{{ g.label }}<span class="ts-card__sub">{{ groupItems(g.type).length }} 项</span></div>
+                <div v-for="g in LEFT_GROUPS" :key="g.type" class="ts-match-card match-card" :class="{ 'is-checked': selected[g.type]?.length }">
+                  <div class="ts-match-card__head"><span class="ts-match-card__title">{{ g.label }}</span><span class="ts-match-card__score">{{ groupItems(g.type).length }} 项</span></div>
                   <div v-if="!groupItems(g.type).length" class="ts-empty match-empty">{{ d.lastMatch ? '暂无匹配结果' : '尚未匹配，点击右上「开始匹配」' }}</div>
                   <el-table v-else :data="groupItems(g.type)" class="ts-table" size="small" @selection-change="(rows: TsMatchResultVo[]) => onSelect(g.type, rows)">
                     <el-table-column type="selection" width="36" />
@@ -124,8 +137,8 @@
                   </el-table>
                 </div>
               </div>
-              <div class="ts-card match-card">
-                <div class="ts-card__title">推荐生态服务商<span class="ts-card__sub">{{ groupItems('PARTNER').length }} 家</span></div>
+              <div class="ts-match-card match-card" :class="{ 'is-checked': selected.PARTNER?.length }">
+                <div class="ts-match-card__head"><span class="ts-match-card__title">推荐生态服务商</span><span class="ts-match-card__score">{{ groupItems('PARTNER').length }} 家</span></div>
                 <div v-if="!groupItems('PARTNER').length" class="ts-empty match-empty">{{ d.lastMatch ? '暂无推荐服务商' : '尚未匹配' }}</div>
                 <el-table v-else :data="groupItems('PARTNER')" class="ts-table" size="small" @selection-change="(rows: TsMatchResultVo[]) => onSelect('PARTNER', rows)">
                   <el-table-column type="selection" width="36" />
@@ -141,8 +154,8 @@
                 </el-table>
               </div>
             </div>
-            <div class="ts-card match-card match-output">
-              <div class="ts-card__title">匹配结果输出<span class="ts-card__sub ml-auto">已选 {{ selectedCount }} 项{{ selectedSummary }}</span></div>
+            <div class="ts-match-card match-card match-output">
+              <div class="ts-match-card__head"><span class="ts-match-card__title">匹配结果输出</span><span class="ts-match-card__score">已选 {{ selectedCount }} 项{{ selectedSummary }}</span></div>
               <div class="match-output__btns">
                 <el-button type="primary" disabled title="推荐清单导出由二期后续迭代提供">生成推荐清单（发给客户）</el-button>
                 <el-button v-hasPermi="['ts:demand:consult']" :disabled="!selectedCount || !d.canFollow" @click="openConsult(firstSelected())">一键发起咨询</el-button>
@@ -182,14 +195,18 @@
 
           <!-- 附件 -->
           <el-tab-pane :label="`附件 (${d.attachments?.length || 0})`" name="files">
-            <div v-if="!d.attachments?.length" class="ts-empty">暂无附件</div>
-            <ul v-else class="files">
-              <li v-for="a in d.attachments" :key="a.attachmentId">
-                <el-icon><Document /></el-icon>
-                <a v-if="a.url" :href="a.url" target="_blank" rel="noopener" class="ts-link">{{ a.fileName }}</a>
-                <span v-else>{{ a.fileName }}</span>
-              </li>
-            </ul>
+            <div v-if="!d.attachments?.length" class="ts-file-card is-empty">暂无附件</div>
+            <!-- 积木 v3.1：ts-file-card（虚线附件卡） -->
+            <div v-else class="files">
+              <div v-for="a in d.attachments" :key="a.attachmentId" class="ts-file-card">
+                <el-icon class="ts-file-card__icon"><Document /></el-icon>
+                <div class="ts-file-card__body">
+                  <div class="ts-file-card__name">{{ a.fileName }}</div>
+                  <div class="ts-file-card__meta">{{ a.fileSize ? fmtSize(a.fileSize) : '需求材料' }}</div>
+                </div>
+                <div class="ts-file-card__ops"><a v-if="a.url" :href="a.url" target="_blank" rel="noopener" class="ts-link">下载</a></div>
+              </div>
+            </div>
           </el-tab-pane>
         </el-tabs>
       </template>
@@ -203,7 +220,8 @@
         <el-button v-if="d.canWithdrawPublish" v-hasPermi="['ts:demand:publish']" @click="doWithdrawPublish">撤回发布</el-button>
         <el-button v-if="d.canClose" v-hasPermi="['ts:demand:close']" type="danger" @click="doClose">关闭需求</el-button>
         <el-button v-if="d.canClaim" v-hasPermi="['ts:demandMarket:claim']" type="primary" @click="doClaim">认领</el-button>
-        <el-button v-if="d.canPublish && !d.canWithdrawPublish" v-hasPermi="['ts:demand:publish']" type="primary" @click="publish.visible = true">发布到需求超市</el-button>
+        <!-- F-13：仅凭后端 canPublish（shelf ON / AUDITING 时后端恒为 false） -->
+        <el-button v-if="d.canPublish" v-hasPermi="['ts:demand:publish']" type="primary" @click="publish.visible = true">发布到需求超市</el-button>
         <el-button v-if="d.canToClue" v-hasPermi="['ts:demand:toClue']" type="primary" @click="openToClue">转为线索</el-button>
       </template>
     </template>
@@ -226,11 +244,15 @@
         </el-form>
         <div class="ts-section-title">历史跟进记录</div>
         <div v-if="!d.follows?.length" class="ts-empty" style="padding: 12px 0">暂无</div>
-        <el-timeline v-else class="ts-timeline history">
-          <el-timeline-item v-for="f in d.follows.slice(0, 5)" :key="f.followId" :timestamp="`${fmtTime(f.followTime)} · ${f.followUserName || '系统'} · ${f.followTypeName || dictLabel(ts_follow_type, f.followType)}`" placement="top" :hollow="f.followType === 'SYSTEM'" :type="followTagType(f.followType)">
-            <div class="text-gray-600 pre-wrap">{{ f.content }}</div>
-          </el-timeline-item>
-        </el-timeline>
+        <ul v-else class="ts-timeline history">
+          <li v-for="f in d.follows.slice(0, 5)" :key="f.followId" :class="timelineClass(f.followType)">
+            <span class="ts-timeline__dot" />
+            <div class="ts-timeline__body">
+              <div class="ts-timeline__meta">{{ fmtTime(f.followTime) }} · {{ f.followUserName || '系统' }} · {{ f.followTypeName || dictLabel(ts_follow_type, f.followType) }}</div>
+              <div class="ts-timeline__text">{{ f.content }}</div>
+            </div>
+          </li>
+        </ul>
       </template>
       <template #footer>
         <el-button @click="followDlg.visible = false">取消</el-button>
@@ -346,6 +368,9 @@ const FOLLOW_TAG: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'd
 };
 const followTagType = (t?: string) => FOLLOW_TAG[t || ''] || 'primary';
 const followTagClass = (t?: string) => (({ success: 'ts-tag--success', warning: 'ts-tag--warning', info: 'ts-tag--grey', danger: 'ts-tag--danger', primary: '' }) as Record<string, string>)[followTagType(t)];
+/** ts-timeline 节点态：系统留痕灰点（默认）；人工跟进 is-active；咨询 is-done */
+const timelineClass = (t?: string) => (t === 'SYSTEM' ? '' : t === 'CONSULT' ? 'is-done' : 'is-active');
+const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const urgencyClass = (u?: string) => (({ URGENT: 'ts-tag--danger', HIGH: 'ts-tag--danger', MEDIUM: 'ts-tag--warning', LOW: 'ts-tag--grey' }) as Record<string, string>)[u || ''] ?? 'ts-tag--grey';
 const shelfLabel = (s?: string) => ({ AUDITING: '审核中', ON: '超市已发布', OFF: '已下架', EXPIRED: '已过期' } as Record<string, string>)[s || ''] || s || '—';
 const LEVEL_HINT: Record<string, string> = { A: '预算 / 业务明确', B: '意向明确待确认预算', C: '初步接触' };
@@ -531,8 +556,8 @@ const doToClue = async () => {
 </script>
 
 <style lang="scss" scoped>
+// R7 积木回收：.dlg-head-tags → ts-dialog__head-tags；.match-card → ts-match-card；el-timeline → ts-timeline；.files li → ts-file-card（本地样式已删）
 .font-normal { font-weight: 400; }
-.dlg-head-tags { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; vertical-align: middle; }
 .pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .ellipsis-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -540,10 +565,9 @@ const doToClue = async () => {
 .tab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .match-cols { --ts-aside-w: 360px; }
 .match-main { display: flex; flex-direction: column; gap: 16px; }
-.match-card { padding: 16px; .ts-card__title { font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; } .ts-card__sub { font-weight: 400; font-size: 12px; } }
 .match-empty { padding: 20px 0; }
 .score { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--el-text-color-regular); span { width: 36px; text-align: right; } }
-.match-output { margin-top: 16px; &__btns { display: flex; gap: 8px; flex-wrap: wrap; } .ml-auto { margin-left: auto; } }
+.match-output { margin-top: 16px; &__btns { display: flex; gap: 8px; flex-wrap: wrap; } }
 .ts-timeline.history { max-height: 220px; overflow: auto; padding-right: 4px; }
-.files { list-style: none; padding: 0; margin: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px dashed var(--el-border-color-lighter); } }
+.files { display: flex; flex-direction: column; gap: 8px; }
 </style>

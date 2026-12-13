@@ -37,4 +37,6 @@ public class TsDemandQueryBo implements Serializable {
     private Date createTimeTo;
     /** 需求超市页签：UNCLAIMED 待认领（按部门）/ CLAIMED 已认领 / MINE 我认领的 */
     private String tab;
+    /** F-17：true 只看已转为线索（clue_id 不为空）的需求；默认 / false 排除已转化（需求超市忽略本字段，恒排除） */
+    private Boolean converted;
 }

@@ -7,10 +7,12 @@
               【阶段 2 UI】按墨刀 _materials/ui/modao/eco/064_P03-需求超市.png / 066 待认领 / 065 已认领 / 067 认领：ts-page → ts-page-head → 单张 ts-card--tabs
               （页签 → ts-filter 3 列 → 工具行「查询 重置 ｜ 卡片/表格」+ 右侧计数 → card-grid/obj-card 或 ts-table → 分页）→ 底部 ts-tip-bar 设计说明。
               保留 .query-card / .table-card / .table-toolbar / .obj-card / .el-tabs__item / .empty-tip（e2e_w4_demand.py）。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
     - 2026-12-13：UI 改版 R6（双卡 → 单卡骨架；el-tag → ts-tag；认领 ElMessageBox → claim.vue 弹窗；新增超市详情弹窗）
+    - 2026-12-13：R7：F-12 认领 / 跟进按钮只凭后端 canClaim / canFollow，待认领未上架显示置灰「待上架」；F-17 已转化需求后端恒排除；
+                  积木回收 v3.1：card-grid--wide / obj-card__name（删本地样式）
 -->
 <template>
   <div class="ts-page list-page">
@@ -71,7 +73,8 @@
         <div v-if="!rows.length && !loading" class="ts-empty empty-tip">{{ currentTab.empty }}</div>
 
         <!-- 卡片（墨刀 064：行业 ts-tag + 右上状态 → 标题 → 描述 → 提出方 / 日期 → 认领人 ｜ 详情 认领） -->
-        <div v-else-if="view === 'card'" class="card-grid market-grid">
+        <!-- 积木 v3.1：card-grid--wide（minmax 340）；保留 .market-grid 语义类 -->
+        <div v-else-if="view === 'card'" class="card-grid card-grid--wide market-grid">
           <div v-for="row in rows" :key="row.demandId" class="obj-card" @click="openDetail(row)">
             <div class="obj-card__title">
               <span class="ts-tag ts-tag--grey">{{ row.industryName || '—' }}</span>
@@ -79,7 +82,7 @@
               <span class="flex-1" />
               <span :class="pillClass(row.demandStatus)">{{ statusLabel(row) }}</span>
             </div>
-            <div class="obj-card__name">{{ row.demandName }}</div>
+            <div class="obj-card__name"><b>{{ row.demandName }}</b></div>
             <div class="obj-card__desc">{{ row.description }}</div>
             <div v-if="isRejected(row)" class="ts-tip-bar ts-tip-bar--warning shelf-note" :title="row.shelfAuditRemark">需求超市发布被驳回：{{ row.shelfAuditRemark || '—' }}</div>
             <div v-else-if="row.shelfStatus === 'ON'" class="ts-tip-bar shelf-note">已在需求超市上架</div>
@@ -93,10 +96,12 @@
               <span>认领人：<template v-if="row.claimUserName">{{ row.claimUserName }}（{{ row.claimDeptName }}）</template><template v-else>无</template></span>
               <span class="ts-ops" @click.stop>
                 <el-button size="small" @click="openDetail(row)">详情</el-button>
+                <!-- F-12：认领 / 跟进完全以后端 canClaim / canFollow 为准；待认领但未上架（shelf 非 ON）显示置灰「待上架」 -->
                 <el-button v-if="row.canClaim" v-hasPermi="['ts:demandMarket:claim']" type="primary" size="small" @click="doClaim(row)">认领</el-button>
                 <el-button v-else-if="row.canRelease" v-hasPermi="['ts:demandMarket:release']" size="small" @click="doRelease(row)">释放</el-button>
                 <el-button v-else-if="row.canFollow" type="primary" size="small" @click="goLibrary(row)">去跟进</el-button>
                 <el-button v-else-if="row.demandStatus === 'FOLLOWING'" size="small" disabled>已认领</el-button>
+                <el-button v-else-if="row.demandStatus === 'UNCLAIMED' && row.shelfStatus !== 'ON'" size="small" disabled title="需求发布审核通过后方可认领">待上架</el-button>
                 <el-button v-if="isRejected(row) && row.canPublish" v-hasPermi="['ts:demand:publish']" type="danger" size="small" plain @click="doRepublish(row)">重新发布</el-button>
               </span>
             </div>
@@ -244,9 +249,8 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+// R7 积木回收：.market-grid 列宽 → card-grid--wide；.obj-card__name → 积木 11.7（本地样式已删）
 .market-body { min-height: 200px; }
-.market-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-.obj-card__name { font-size: 15px; font-weight: 600; color: var(--el-text-color-primary); line-height: 1.4; }
 .shelf-note { padding: 4px 8px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-auto { margin-left: auto; }
 .obj-card__foot .ts-ops { gap: 8px; }

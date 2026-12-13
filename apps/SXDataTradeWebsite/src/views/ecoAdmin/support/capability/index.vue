@@ -8,9 +8,10 @@
               （页签「内部能力库 / 生态伙伴能力库」→ ts-filter 3 列 + 场景标签行 → 工具行 → 小标题「内部能力（交易所自身）」→ ts-table（内部：名称 / 类型 ts-tag / 服务内容 / 提供人；
               伙伴：名称 / 提供方 / 核心优势(场景标签) / 合作方式 / 联系）→ 分页）→ ts-tip-bar 设计说明；详情 el-drawer → ts-dialog--md.capability-detail-dialog。
               保留 .query-card / .table-card / .table-toolbar / .src-tabs / .el-tabs__item / .obj-card / .empty-tip（e2e_w4_demand.py 第 13 步：切卡片视图后计数）。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
+    - 2026-12-13：R7 积木回收：场景标签云 → ts-tag-cloud
     - 2026-12-13：UI 改版 R6（双卡 → 单卡骨架；默认表格；详情抽屉 → 居中弹窗；el-tag → ts-tag；页签去「全部能力」改两页签对齐稿，另保留「全部」在筛选内）
 -->
 <template>
@@ -51,9 +52,12 @@
             <div class="ts-filter__switch"><el-switch v-model="includeInactive" @change="search" /><span>默认仅显示启用中的能力</span></div>
           </div>
         </div>
+        <!-- 积木 v3.1：ts-tag-cloud（可切换 ts-tag，is-active 高亮 + __count）；保留 .tag-cloud 语义类 -->
         <div v-if="tagCloud.length" class="tag-cloud">
           <span class="ts-filter__label">场景标签</span>
-          <span v-for="t in tagCloud" :key="t.tag" class="ts-tag tag-cloud__item" :class="selectedTags.includes(t.tag) ? '' : 'ts-tag--grey'" @click="toggleTag(t.tag)">{{ t.tag }} <span class="tag-cloud__cnt">{{ t.count }}</span></span>
+          <div class="ts-tag-cloud">
+            <span v-for="t in tagCloud" :key="t.tag" class="ts-tag ts-tag--grey tag-cloud__item" :class="{ 'is-active': selectedTags.includes(t.tag) }" @click="toggleTag(t.tag)">{{ t.tag }}<span class="ts-tag-cloud__count">{{ t.count }}</span></span>
+          </div>
         </div>
         <div class="ts-table-toolbar table-toolbar">
           <div class="ts-table-toolbar__left">
@@ -258,9 +262,8 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .ts-filter__switch { display: flex; align-items: center; gap: 8px; height: 32px; font-size: 12px; color: var(--el-text-color-secondary); }
-.tag-cloud { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 12px; .ts-filter__label { margin-right: 4px; } }
-.tag-cloud__item { cursor: pointer; }
-.tag-cloud__cnt { opacity: 0.7; margin-left: 2px; }
+// R7 积木回收：标签项 / 计数 → ts-tag-cloud（本地 __item / __cnt 样式已删，仅保留行布局）
+.tag-cloud { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0 12px; .ts-filter__label { margin-right: 4px; } }
 .section-title { margin: 4px 0 8px; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }

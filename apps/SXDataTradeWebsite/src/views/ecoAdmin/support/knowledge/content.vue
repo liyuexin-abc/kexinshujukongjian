@@ -4,10 +4,11 @@
   说明：      富文本过滤 script / iframe / on* 后 v-html；附件下载按钮权限 ts:knowledge:download。
               【阶段 2 UI】按墨刀 087_P09-政策法规详情二级页：元信息 13px 灰一行（分类 ts-tag / 来源 / 发布 / 更新 / 阅读）→ 摘要 ts-tip-bar → 正文 → 附件列表；
               el-descriptions 去掉；颜色全部走 var(--el-*)。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
     - 2026-12-13：UI 改版 R6
+    - 2026-12-13：R7 积木回收：附件 → ts-file-card
 -->
 <template>
   <div class="k-content">
@@ -25,13 +26,17 @@
     <div class="rich" v-html="safeHtml(d.content)" />
     <div v-if="d.attachments?.length" class="k-files">
       <div class="ts-section-title">附件（{{ d.attachments.length }}）</div>
-      <ul class="files">
-        <li v-for="a in d.attachments" :key="a.attachmentId">
-          <el-icon><Document /></el-icon>
-          <a v-if="a.url" v-hasPermi="['ts:knowledge:download']" :href="a.url" target="_blank" rel="noopener" class="ts-link">{{ a.fileName }}</a>
-          <span v-else>{{ a.fileName }}</span>
-        </li>
-      </ul>
+      <!-- 积木 v3.1：ts-file-card -->
+      <div class="files">
+        <div v-for="a in d.attachments" :key="a.attachmentId" class="ts-file-card">
+          <el-icon class="ts-file-card__icon"><Document /></el-icon>
+          <div class="ts-file-card__body">
+            <div class="ts-file-card__name">{{ a.fileName }}</div>
+            <div class="ts-file-card__meta">{{ a.fileSize ? fmtSize(a.fileSize) : '知识附件' }}</div>
+          </div>
+          <div class="ts-file-card__ops"><a v-if="a.url" v-hasPermi="['ts:knowledge:download']" :href="a.url" target="_blank" rel="noopener" class="ts-link">下载</a></div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -42,6 +47,7 @@ import { fmtTime } from '@/utils/trustspace/format';
 
 const props = defineProps<{ d: TsKnowledgeVo }>();
 const tags = computed(() => (props.d.tags || '').split(/[,，;；\s]+/).filter(Boolean));
+const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const safeHtml = (html?: string) =>
   (html || '').replace(/<\s*(script|iframe|object|embed|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '');
 </script>
@@ -59,5 +65,6 @@ const safeHtml = (html?: string) =>
   :deep(table) { border-collapse: collapse; td, th { border: 1px solid var(--el-border-color-lighter); padding: 4px 8px; } }
 }
 .k-files { margin-top: 20px; }
-.files { list-style: none; padding: 0; margin: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px dashed var(--el-border-color-lighter); font-size: 13px; } }
+// R7 积木回收：附件行 → ts-file-card（本地 li 样式已删）
+.files { display: flex; flex-direction: column; gap: 8px; }
 </style>
