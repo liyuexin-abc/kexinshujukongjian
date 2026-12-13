@@ -70,6 +70,13 @@ def drawer_of(page, text):
     return d
 
 
+def dialog_of(page, text):
+    """阶段 2 UI：详情抽屉改为居中 el-dialog.ts-dialog，按内容定位可见弹窗"""
+    d = page.locator('.el-dialog:visible').filter(has_text=text).first
+    d.wait_for(state='visible', timeout=10000)
+    return d
+
+
 def select_option(page, container, label, option_text):
     container.locator('.el-form-item', has_text=label).locator('.el-select').first.click()
     page.wait_for_timeout(300)
@@ -115,7 +122,7 @@ def main():
             dlg = page.locator('.el-dialog').last
             dlg.locator('.el-form-item', has_text='线索名称').locator('input').fill(clue_name)
             dlg.locator('.el-form-item', has_text='客户名称').locator('input').fill('晋能控股集团')
-            select_option(page, dlg, '线索来源', '展会')
+            select_option(page, dlg, '来源渠道', '展会')
             select_option(page, dlg, '所属行业', '工业能源')
             dlg.locator('.el-form-item', has_text='线索等级').locator('.el-radio-button', has_text='A').click()
             dlg.locator('.el-form-item', has_text='联系人').first.locator('input').fill('王处长')
@@ -155,23 +162,27 @@ def main():
             PHASE[0] = 'clue-follow'
             print('== 4. 详情抽屉：查看完整电话 + 跟进')
             row.locator('b.link').click()
-            drawer = drawer_of(page, '线索编号')
+            drawer = dialog_of(page, '线索详情')
             page.wait_for_timeout(800)
             assert '****' in drawer.inner_text(), '详情电话未脱敏'
             drawer.locator('button', has_text='查看完整').click()
             page.wait_for_timeout(800)
             assert '13912345678' in drawer.inner_text(), 'plain 查看未返回完整号码'
             shot(page, 'clue_detail_plain')
-            drawer.locator('.follow-card textarea').fill('E2E：电话沟通，客户明确有预算，约下周上门。')
-            drawer.locator('.follow-card button', has_text='提交跟进').click()
+            drawer.locator('button', has_text='添加跟进记录').click()
+            fdlg = page.locator('.el-dialog.follow-card:visible').first
+            fdlg.wait_for(state='visible', timeout=10000)
+            fdlg.locator('.follow-card textarea, textarea').first.fill('E2E：电话沟通，客户明确有预算，约下周上门。')
+            fdlg.locator('button', has_text='保存跟进记录').click()
             page.wait_for_timeout(1200)
             shot(page, 'clue_followed')
+            drawer = dialog_of(page, '线索详情')
             assert '跟进中' in drawer.inner_text() and 'E2E：电话沟通' in drawer.inner_text(), '跟进后状态/记录未更新'
             passed += 1
 
             PHASE[0] = 'clue-convert'
             print('== 5. 转商机')
-            drawer.locator('.el-drawer__footer button', has_text='转为商机').click()
+            drawer.locator('.el-dialog__footer button', has_text='转为商机').click()
             page.wait_for_selector('.el-dialog', timeout=10000)
             cdlg = page.locator('.el-dialog').last
             amt = cdlg.locator('.el-form-item', has_text='预计金额').locator('input')

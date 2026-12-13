@@ -1,143 +1,175 @@
 <!--
   标题：      ecoAdmin/crm/clue/index.vue
-  功能：      P10 线索管理（生态管理端 · 商机管理）：快捷筛选 MINE/DEPT/OVERDUE + 查询区 + 列表（超期 7 天黄 / 15 天红、电话脱敏 + 查看完整留痕）
-              + 登记/编辑弹窗（searchUserOptions 选负责人；来源 PARTNER 时伙伴选择器）+ 详情抽屉（跟进时间线 + 跟进表单 + 转商机弹窗 + 标记失效 + 改派）。
+  功能：      P10 线索管理（生态管理端 · 商机管理）：页签 全部/我的/本部门/超期 + 竖排筛选 + 列表（超期 7 天黄 / 15 天红、电话脱敏 + 查看完整留痕）
+              + 登记/编辑弹窗（searchUserOptions 选负责人；来源 PARTNER 时伙伴选择器）+ 详情弹窗（步骤条 + 描述表 + 跟进时间线 + 快捷操作）
+              + 跟进弹窗 + 转商机弹窗（描述表 + 说明条）+ 标记失效 + 改派。
   说明：      数据来源 /trustspace/clue/**；状态值用 api/trustspace/clue/types 的 CLUE_STATUS 与字典 ts_clue_status / ts_clue_source / ts_clue_level / ts_follow_type。
-              ?clueId= 直接打开详情抽屉；?action=create 直接打开登记弹窗（工作台 / 待办跳转）。
-  当前版本：   2.0
+              ?clueId= 直接打开详情；?action=create 直接打开登记弹窗（工作台 / 待办跳转）。
+              【阶段 2 UI】按墨刀 _materials/ui/modao/eco/088_P10-线索管理.png + 089 登记 / 090 详情 / 091 跟进 / 092 转为商机：
+              ts-page → ts-page-head → 单张 ts-card--tabs（页签 → ts-filter 4 列 → 工具行 → ts-table → 分页）→ ts-tip-bar；
+              详情抽屉改 ts-dialog--lg（ts-steps + ts-desc + el-timeline + 快捷操作），跟进独立 ts-dialog--md（class follow-card）。
+              保留 .page-head / .query-card / .table-card / .follow-card / b.link / .row-od-* 供 e2e_w5_crm.py 与 AppMain 内滚。
+  当前版本：   3.0
   创建信息：   AI研发 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P10 版式；详情抽屉 → 居中弹窗；跟进 → 独立弹窗；el-tag → ts-tag；去写死颜色
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">线索管理</div>
-        <div class="page-head__desc">登记并跟进销售线索；7 天未跟进标黄、15 天标红；确认意向后转为商机，由商机看板继续推进。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">线索管理</div>
+        <div class="ts-page-head__desc page-head__desc">潜在商机线索统一归集登记；严格对线索按全局 / 业务部门权限隔离；7 天未跟进标黄、15 天标红；确认意向后转为商机。</div>
       </div>
-      <div class="flex gap-2">
-        <el-button v-hasPermi="['ts:clue:query']" icon="Download" @click="handleExport">导出</el-button>
-        <el-button v-hasPermi="['ts:clue:add']" type="primary" icon="Plus" @click="openForm()">登记线索</el-button>
+      <div class="ts-page-head__extra">
+        <el-button v-hasPermi="['ts:clue:query']" @click="handleExport">导出</el-button>
+        <el-button v-hasPermi="['ts:clue:add']" type="primary" @click="openForm()">+ 登记线索</el-button>
       </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <div class="quick-bar mb-3">
-        <el-check-tag v-for="q in QUICKS" :key="q.value" :checked="query.quick === q.value" class="mr-2" @change="toggleQuick(q.value)">{{ q.label }}</el-check-tag>
-      </div>
-      <el-form :model="query" inline label-width="70px" @submit.prevent="search">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="线索 / 客户 / 编号 / 联系人" clearable maxlength="50" style="width: 220px" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="全部" style="width: 180px">
-            <el-option v-for="d in ts_clue_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="来源">
-          <el-select v-model="query.sourceList" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="d in ts_clue_source" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="等级">
-          <el-select v-model="query.levelList" multiple clearable placeholder="全部" style="width: 120px">
-            <el-option v-for="d in ts_clue_level" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="行业">
-          <el-select v-model="query.industryCodes" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="登记时间"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="ts-card ts-card--tabs table-card">
+      <el-tabs v-model="quickTab">
+        <el-tab-pane label="全部线索" name="ALL" />
+        <el-tab-pane v-for="q in QUICKS" :key="q.value" :label="q.label" :name="q.value" />
+      </el-tabs>
 
-    <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <b>线索列表</b><span class="text-xs text-gray-400 ml-2">共 {{ total }} 条</span>
-        <span class="ml-auto text-xs text-gray-400"><span class="od-dot od-dot--warn" /> 7 天未跟进 <span class="od-dot od-dot--danger ml-2" /> 15 天未跟进</span>
+      <div class="ts-filter query-card" style="--ts-filter-cols: 4">
+        <div class="scope-bar">
+          <span class="ts-tag">数据范围：{{ scopeText }}</span>
+          <span class="scope-bar__hint">部门账号仅见本部门线索；客户经理仅见本人负责线索</span>
+        </div>
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">关键字</label>
+            <el-input v-model="query.keyword" placeholder="搜索线索名称 / 客户 / 编号 / 联系人" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">状态</label>
+            <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_clue_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">来源渠道</label>
+            <el-select v-model="query.sourceList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_clue_source" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">可靠度（等级）</label>
+            <el-select v-model="query.levelList" multiple clearable placeholder="全部">
+              <el-option v-for="d in ts_clue_level" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">所属行业</label>
+            <el-select v-model="query.industryCodes" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">登记时间</label>
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+          </div>
+          <div class="ts-table-toolbar__right">
+            <span class="od-legend"><i class="od-dot od-dot--warn" />7 天未跟进</span>
+            <span class="od-legend"><i class="od-dot od-dot--danger" />15 天未跟进</span>
+            共 {{ total }} 条
+          </div>
+        </div>
       </div>
-      <el-table v-loading="loading" :data="rows" border :row-class-name="rowClass" @sort-change="onSortChange">
-        <el-table-column label="线索" min-width="240" fixed="left">
+
+      <el-table v-loading="loading" :data="rows" class="ts-table" :row-class-name="rowClass" @sort-change="onSortChange">
+        <el-table-column prop="clueNo" label="线索编号" width="160" />
+        <el-table-column label="线索名称" min-width="220">
           <template #default="{ row }">
-            <b class="link" @click="openDetail(row)">{{ row.clueName }}</b>
-            <div class="text-xs text-gray-400">{{ row.clueNo }}</div>
+            <b class="link ts-cell-title" @click="openDetail(row)">{{ row.clueName }}</b>
+            <span class="ts-cell-sub">{{ row.customerName }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="customerName" label="客户" min-width="160" show-overflow-tooltip />
         <el-table-column label="行业" width="100">
-          <template #default="{ row }"><span class="flex items-center gap-1"><span class="dotc" :style="{ background: industryOf(row.industryCode)?.color }" />{{ row.industryName }}</span></template>
+          <template #default="{ row }"><span class="ts-tag ts-tag--grey">{{ row.industryName || '—' }}</span></template>
         </el-table-column>
-        <el-table-column label="来源" width="110">
+        <el-table-column label="来源渠道" width="120">
           <template #default="{ row }">
             {{ dictLabel(ts_clue_source, row.clueSource) }}
-            <div v-if="row.referrerPartnerName" class="text-xs text-gray-400">{{ row.referrerPartnerName }}</div>
+            <span v-if="row.referrerPartnerName" class="ts-cell-sub">{{ row.referrerPartnerName }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="联系人" width="150">
-          <template #default="{ row }">{{ row.contactName }}<div class="text-xs text-gray-400">{{ row.contactPhone }}</div></template>
+        <el-table-column label="联系人" width="130">
+          <template #default="{ row }">{{ row.contactName }}<span class="ts-cell-sub">{{ row.contactPhone }}</span></template>
         </el-table-column>
-        <el-table-column prop="budget" label="预算(元)" width="110" align="right" sortable="custom"><template #default="{ row }">{{ fmtAmount(row.budget) }}</template></el-table-column>
-        <el-table-column prop="clueLevel" label="等级" width="70" align="center" sortable="custom">
-          <template #default="{ row }"><el-tag size="small" :type="levelType(row.clueLevel)" effect="plain">{{ row.clueLevel }}</el-tag></template>
+        <el-table-column label="负责人" width="110">
+          <template #default="{ row }">{{ row.ownerName }}<span class="ts-cell-sub">{{ row.ownerDeptName || '' }}</span></template>
         </el-table-column>
         <el-table-column prop="clueStatus" label="状态" width="100" sortable="custom">
           <template #default="{ row }"><span :class="pillClass(row.clueStatus)">{{ dictLabel(ts_clue_status, row.clueStatus) }}</span></template>
         </el-table-column>
-        <el-table-column prop="lastFollowTime" label="跟进" width="150" sortable="custom">
+        <el-table-column prop="clueLevel" label="可靠度" width="80" align="center" sortable="custom">
+          <template #default="{ row }"><span class="ts-tag" :class="levelClass(row.clueLevel)">{{ row.clueLevel }}</span></template>
+        </el-table-column>
+        <el-table-column prop="budget" label="预算(元)" width="110" align="right" sortable="custom"><template #default="{ row }">{{ fmtAmount(row.budget) }}</template></el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="110" sortable="custom"><template #default="{ row }">{{ fmtDate(row.createTime) }}</template></el-table-column>
+        <el-table-column prop="lastFollowTime" label="最近动态" min-width="170" sortable="custom">
           <template #default="{ row }">
-            <span :class="overdueClass(row.overdueLevel)">{{ row.followCount }} 次 · {{ row.idleDays }} 天未跟进</span>
-            <div class="text-xs text-gray-400">{{ fmtTime(row.lastFollowTime) }}</div>
+            <span :class="overdueClass(row.overdueLevel)">{{ row.followCount }} 次跟进 · {{ row.idleDays }} 天未跟进</span>
+            <span class="ts-cell-sub">{{ fmtTime(row.lastFollowTime) || '尚未跟进' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="负责人" width="110"><template #default="{ row }">{{ row.ownerName }}<div class="text-xs text-gray-400">{{ row.ownerDeptName || '' }}</div></template></el-table-column>
-        <el-table-column prop="createTime" label="登记时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.createTime) }}</template></el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:clue:follow']" link type="primary" @click="openDetail(row, 'follow')">跟进</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:clue:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:clue:toOpportunity']" link type="success" @click="openConvert(row)">转商机</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:clue:invalid']" link type="danger" @click="openInvalid(row)">失效</el-button>
+            <div class="ts-ops">
+              <el-button v-if="row.canEdit && hasPermi('ts:clue:follow')" link type="primary" @click="openDetail(row, 'follow')">跟进</el-button>
+              <el-button v-if="row.canEdit && hasPermi('ts:clue:toOpportunity')" link type="primary" @click="openConvert(row)">转商机</el-button>
+              <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    </div>
 
-    <!-- 登记 / 编辑 -->
-    <el-dialog v-model="form.visible" :title="form.data.clueId ? '编辑线索' : '登记线索'" width="760px" destroy-on-close append-to-body>
-      <el-form ref="formRef" :model="form.data" :rules="rules" label-width="100px">
+    <div class="ts-tip-bar">
+      设计说明：线索（来源渠道、行业标签、可靠度评级、状态流）+ 跟进记录。数据权限复用部门数据范围：<b>普通业务员 = 本部门 / 本人，管理员 = 全局</b>。线索转化商机 = 生成商机并回写线索状态，全程留痕。
+    </div>
+
+    <!-- 登记 / 编辑（089） -->
+    <el-dialog v-model="form.visible" :title="form.data.clueId ? '编辑线索' : '登记线索'" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="formRef" :model="form.data" :rules="rules" label-position="top">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="线索名称" prop="clueName"><el-input v-model="form.data.clueName" maxlength="60" show-word-limit placeholder="如：某集团-供应链金融数据服务" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="客户名称" prop="customerName"><el-input v-model="form.data.customerName" maxlength="100" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="线索来源" prop="clueSource">
+          <el-col :span="12"><el-form-item label="线索名称" prop="clueName"><el-input v-model="form.data.clueName" maxlength="60" placeholder="如：煤炭产量运销数据平台建设需求" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="客户名称" prop="customerName"><el-input v-model="form.data.customerName" maxlength="100" placeholder="客户单位全称" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.data.contactName" maxlength="30" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.data.contactPhone" maxlength="11" placeholder="11 位手机号" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="所属行业" prop="industryCode">
+            <el-select v-model="form.data.industryCode" placeholder="请选择"><el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" /></el-select>
+          </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="职务" prop="contactTitle"><el-input v-model="form.data.contactTitle" maxlength="30" placeholder="选填" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="来源渠道" prop="clueSource">
             <el-select v-model="form.data.clueSource" placeholder="请选择" @change="onSourceChange"><el-option v-for="d in ts_clue_source" :key="d.value" :label="d.label" :value="d.value" /></el-select>
           </el-form-item></el-col>
-          <el-col v-if="form.data.clueSource === 'PARTNER'" :span="12"><el-form-item label="推荐伙伴" prop="referrerPartnerId">
-            <el-select v-model="form.data.referrerPartnerId" filterable remote :remote-method="searchPartners" :loading="partnerLoading" placeholder="输入伙伴名称搜索" @change="onPartnerChange">
+          <el-col :span="12"><el-form-item label="可靠度初评（线索等级）" prop="clueLevel">
+            <el-radio-group v-model="form.data.clueLevel"><el-radio-button v-for="d in ts_clue_level" :key="d.value" :value="d.value">{{ d.label }}</el-radio-button></el-radio-group>
+          </el-form-item></el-col>
+          <el-col v-if="form.data.clueSource === 'PARTNER'" :span="24"><el-form-item label="推荐伙伴" prop="referrerPartnerId">
+            <el-select v-model="form.data.referrerPartnerId" filterable remote :remote-method="searchPartners" :loading="partnerLoading" placeholder="输入伙伴名称搜索（仅合作中的伙伴）" @change="onPartnerChange">
               <el-option v-for="p in partnerOptions" :key="p.partnerId" :label="p.partnerName" :value="p.partnerId" />
             </el-select>
           </el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="所属行业" prop="industryCode">
-            <el-select v-model="form.data.industryCode" placeholder="请选择"><el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code"><span class="flex items-center gap-2"><span class="dotc" :style="{ background: i.color }" />{{ i.name }}</span></el-option></el-select>
-          </el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="线索等级" prop="clueLevel">
-            <el-radio-group v-model="form.data.clueLevel"><el-radio-button v-for="d in ts_clue_level" :key="d.value" :value="d.value">{{ d.label }}</el-radio-button></el-radio-group>
-          </el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.data.contactName" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="职务" prop="contactTitle"><el-input v-model="form.data.contactTitle" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.data.contactPhone" maxlength="11" placeholder="11 位手机号" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="预算(元)" prop="budget"><el-input-number v-model="form.data.budget" :min="0" :precision="2" :controls="false" style="width: 100%" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="预计成交" prop="expectedDealDate"><el-date-picker v-model="form.data.expectedDealDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="预期价值（预算，元）" prop="budget"><el-input-number v-model="form.data.budget" :min="0" :precision="2" :controls="false" placeholder="预算 / 带动上架预期等" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="预计成交" prop="expectedDealDate"><el-date-picker v-model="form.data.expectedDealDate" type="date" value-format="YYYY-MM-DD" placeholder="选填" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="线索说明（需求意向）" prop="intention"><el-input v-model="form.data.intention" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="客户需求详情、决策链、时间要求…" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="form.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" :disabled="!!form.data.clueId && !canReassign" placeholder="默认本人">
               <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="需求意向" prop="intention"><el-input v-model="form.data.intention" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="客户的数据需求、应用场景、决策链等" /></el-form-item></el-col>
         </el-row>
       </el-form>
       <template #footer>
@@ -146,115 +178,136 @@
       </template>
     </el-dialog>
 
-    <!-- 详情抽屉 -->
-    <el-drawer v-model="detail.visible" size="820px" destroy-on-close>
+    <!-- 详情（090） -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg clue-detail-dialog" align-center destroy-on-close>
       <template #header>
-        <div class="flex items-center gap-2">
-          <b class="text-base">{{ detail.data?.clueName || '线索详情' }}</b>
-          <span v-if="detail.data" :class="pillClass(detail.data.clueStatus)">{{ dictLabel(ts_clue_status, detail.data.clueStatus) }}</span>
-          <el-tag v-if="detail.data" size="small" :type="levelType(detail.data.clueLevel)" effect="plain">{{ detail.data.clueLevel }} 级</el-tag>
-          <span v-if="detail.data && detail.data.overdueLevel !== 'NONE'" :class="overdueClass(detail.data.overdueLevel)">{{ detail.data.idleDays }} 天未跟进</span>
-        </div>
+        <span class="el-dialog__title">线索详情<template v-if="detail.data"> · {{ detail.data.clueName }} · {{ detail.data.clueNo }}</template></span>
       </template>
-      <div v-loading="detail.loading">
+      <div v-loading="detail.loading" class="clue-detail">
         <template v-if="detail.data">
-          <el-alert v-if="detail.data.clueStatus === CLUE_STATUS.CONVERTED" type="success" show-icon :closable="false" class="mb-3"
-            :title="`已转为商机 ${detail.data.opportunityNo || ''}`">
-            <template #default><el-link type="primary" @click="goOpportunity(detail.data!)">前往商机管理查看</el-link></template>
-          </el-alert>
-          <el-alert v-if="detail.data.clueStatus === CLUE_STATUS.INVALID" type="info" show-icon :closable="false" class="mb-3" :title="`已失效：${detail.data.invalidReason || ''}`" />
-          <el-descriptions :column="3" border size="small" class="mb-4">
-            <el-descriptions-item label="线索编号">{{ detail.data.clueNo }}</el-descriptions-item>
-            <el-descriptions-item label="客户" :span="2">{{ detail.data.customerName }}</el-descriptions-item>
-            <el-descriptions-item label="行业"><span class="flex items-center gap-1"><span class="dotc" :style="{ background: industryOf(detail.data.industryCode)?.color }" />{{ detail.data.industryName }}</span></el-descriptions-item>
-            <el-descriptions-item label="来源">{{ dictLabel(ts_clue_source, detail.data.clueSource) }}{{ detail.data.referrerPartnerName ? ` · ${detail.data.referrerPartnerName}` : '' }}</el-descriptions-item>
-            <el-descriptions-item label="负责人">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</el-descriptions-item>
-            <el-descriptions-item label="联系人">{{ detail.data.contactName }} {{ detail.data.contactTitle || '' }}</el-descriptions-item>
-            <el-descriptions-item label="联系电话" :span="2">
-              {{ detail.data.contactPhone }}
-              <el-button v-if="!detail.plain" link type="primary" size="small" class="ml-2" @click="viewPlain">查看完整</el-button>
-              <span v-else class="text-xs text-gray-400 ml-2">（已留痕）</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="预算">{{ fmtAmount(detail.data.budget) }} 元</el-descriptions-item>
-            <el-descriptions-item label="预计成交">{{ detail.data.expectedDealDate || '—' }}</el-descriptions-item>
-            <el-descriptions-item label="下次跟进">{{ fmtTime(detail.data.nextFollowTime) }}</el-descriptions-item>
-            <el-descriptions-item label="登记">{{ detail.data.createByName || '—' }} · {{ fmtTime(detail.data.createTime) }}</el-descriptions-item>
-            <el-descriptions-item label="最近跟进" :span="2">{{ fmtTime(detail.data.lastFollowTime) }}（共 {{ detail.data.followCount }} 次）</el-descriptions-item>
-            <el-descriptions-item label="需求意向" :span="3"><div class="pre-wrap">{{ detail.data.intention }}</div></el-descriptions-item>
-          </el-descriptions>
+          <el-steps :active="stepActive" :process-status="detail.data.clueStatus === CLUE_STATUS.INVALID ? 'error' : 'process'" finish-status="success" align-center class="ts-steps">
+            <el-step title="线索登记" :description="fmtDate(detail.data.createTime)" />
+            <el-step title="跟进培育" :description="detail.data.followCount ? `${detail.data.followCount} 次跟进` : '待跟进'" />
+            <el-step title="转为商机" :description="detail.data.opportunityNo || (detail.data.clueStatus === CLUE_STATUS.INVALID ? '已失效' : '')" />
+          </el-steps>
 
-          <el-card v-if="detail.data.canEdit && hasPermi('ts:clue:follow')" shadow="never" class="mb-4 follow-card">
-            <template #header><b>新增跟进</b></template>
-            <el-form ref="followRef" :model="follow.data" :rules="followRules" label-width="80px">
-              <el-row :gutter="16">
-                <el-col :span="8"><el-form-item label="方式" prop="followType">
-                  <el-select v-model="follow.data.followType"><el-option v-for="d in ts_follow_type" :key="d.value" :label="d.label" :value="d.value" /></el-select>
-                </el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="下次跟进" prop="nextFollowTime"><el-date-picker v-model="follow.data.nextFollowTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%" /></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="调整等级" prop="clueLevel">
-                  <el-radio-group v-model="follow.data.clueLevel"><el-radio-button v-for="d in ts_clue_level" :key="d.value" :value="d.value">{{ d.label }}</el-radio-button></el-radio-group>
-                </el-form-item></el-col>
-                <el-col :span="24"><el-form-item label="内容" prop="content"><el-input v-model="follow.data.content" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="沟通要点 / 客户反馈 / 下一步" /></el-form-item></el-col>
-              </el-row>
-              <div class="text-right"><el-button type="primary" :loading="follow.saving" @click="saveFollow">提交跟进</el-button></div>
-            </el-form>
-          </el-card>
+          <div v-if="detail.data.clueStatus === CLUE_STATUS.CONVERTED" class="ts-tip-bar mb-3">
+            已转为商机 <b>{{ detail.data.opportunityNo || '' }}</b>，线索不可再编辑。<el-link type="primary" :underline="false" class="ml-2" @click="goOpportunity(detail.data!)">前往商机管理查看 →</el-link>
+          </div>
+          <div v-if="detail.data.clueStatus === CLUE_STATUS.INVALID" class="ts-tip-bar ts-tip-bar--warning mb-3">已失效：{{ detail.data.invalidReason || '—' }}</div>
 
-          <div class="mb-2 font-600">跟进记录</div>
-          <el-timeline v-if="detail.data.follows?.length">
+          <div class="ts-desc">
+            <div class="ts-desc__item"><div class="ts-desc__label">线索名称</div><div class="ts-desc__value">{{ detail.data.clueName }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ detail.data.customerName }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ detail.data.contactName }} <span class="text-gray-400">{{ detail.data.contactTitle || '' }}</span></div></div>
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">联系电话</div>
+              <div class="ts-desc__value">
+                {{ detail.data.contactPhone }}
+                <el-button v-if="!detail.plain" link type="primary" size="small" class="ml-2" @click="viewPlain">查看完整</el-button>
+                <span v-else class="text-gray-400 ml-2">（已留痕）</span>
+              </div>
+            </div>
+            <div class="ts-desc__item"><div class="ts-desc__label">所属行业</div><div class="ts-desc__value"><span class="ts-tag ts-tag--grey">{{ detail.data.industryName || '—' }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">来源渠道</div><div class="ts-desc__value">{{ dictLabel(ts_clue_source, detail.data.clueSource) }}{{ detail.data.referrerPartnerName ? ` · ${detail.data.referrerPartnerName}` : '' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">可靠度</div><div class="ts-desc__value"><span class="ts-tag" :class="levelClass(detail.data.clueLevel)">{{ detail.data.clueLevel }} 级</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">预期价值</div><div class="ts-desc__value">{{ fmtAmount(detail.data.budget) }} 元<span v-if="detail.data.expectedDealDate" class="text-gray-400 ml-2">预计成交 {{ detail.data.expectedDealDate }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.clueStatus)">{{ dictLabel(ts_clue_status, detail.data.clueStatus) }}</span><span v-if="detail.data.overdueLevel !== 'NONE'" :class="overdueClass(detail.data.overdueLevel)" class="ml-2">{{ detail.data.idleDays }} 天未跟进</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">下次跟进</div><div class="ts-desc__value">{{ fmtTime(detail.data.nextFollowTime) || '—' }}</div></div>
+            <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">线索描述</div><div class="ts-desc__value pre-wrap">{{ detail.data.intention }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）<el-link v-if="detail.data.canEdit && canReassign" v-hasPermi="['ts:clue:reassign']" type="primary" :underline="false" class="ml-2" @click="openReassign">改派</el-link></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">录入</div><div class="ts-desc__value">{{ detail.data.createByName || '—' }} · {{ fmtTime(detail.data.createTime) }}</div></div>
+          </div>
+
+          <div class="ts-section-title">跟进记录（可追溯）</div>
+          <el-timeline v-if="detail.data.follows?.length" class="ts-timeline">
             <el-timeline-item v-for="f in detail.data.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top">
-              <el-tag size="small" effect="plain" class="mr-2">{{ dictLabel(ts_follow_type, f.followType) }}</el-tag><b>{{ f.followUserName }}</b>
+              <b>{{ f.followUserName }}</b><span class="ts-tag ml-2">{{ dictLabel(ts_follow_type, f.followType) }}</span>
               <div class="pre-wrap text-gray-600 mt-1">{{ f.content }}</div>
-              <div v-if="f.nextFollowTime" class="text-xs text-gray-400">下次跟进：{{ fmtTime(f.nextFollowTime) }}</div>
+              <div v-if="f.nextFollowTime" class="text-xs text-gray-400">下次联系 {{ fmtTime(f.nextFollowTime) }}</div>
             </el-timeline-item>
           </el-timeline>
-          <div v-else class="empty-tip">暂无跟进记录</div>
+          <div v-else class="ts-empty" style="padding: 12px 0">暂无跟进记录</div>
+
+          <template v-if="detail.data.canEdit">
+            <div class="ts-section-title">快捷操作</div>
+            <div class="quick-ops">
+              <el-button v-hasPermi="['ts:clue:follow']" type="primary" plain @click="openFollow">+ 添加跟进记录</el-button>
+              <el-button v-hasPermi="['ts:clue:toOpportunity']" type="primary" plain @click="openConvert(detail.data!)">转为商机 →</el-button>
+            </div>
+          </template>
         </template>
       </div>
       <template #footer>
-        <div class="flex justify-between w-full">
-          <div>
-            <el-button v-if="detail.data?.canEdit && canReassign" v-hasPermi="['ts:clue:reassign']" @click="openReassign">改派</el-button>
-          </div>
-          <div>
-            <el-button @click="detail.visible = false">关闭</el-button>
-            <template v-if="detail.data?.canEdit">
-              <el-button v-hasPermi="['ts:clue:edit']" @click="openForm(detail.data!)">编辑</el-button>
-              <el-button v-hasPermi="['ts:clue:invalid']" type="danger" plain @click="openInvalid(detail.data!)">标记失效</el-button>
-              <el-button v-hasPermi="['ts:clue:toOpportunity']" type="success" @click="openConvert(detail.data!)">转为商机</el-button>
-            </template>
-          </div>
-        </div>
+        <el-button @click="detail.visible = false">关闭</el-button>
+        <template v-if="detail.data?.canEdit">
+          <el-button v-hasPermi="['ts:clue:edit']" @click="openForm(detail.data!)">编辑</el-button>
+          <el-button v-hasPermi="['ts:clue:invalid']" type="danger" @click="openInvalid(detail.data!)">标记失效</el-button>
+          <el-button v-hasPermi="['ts:clue:toOpportunity']" type="primary" @click="openConvert(detail.data!)">转为商机</el-button>
+        </template>
       </template>
-    </el-drawer>
+    </el-dialog>
 
-    <!-- 转商机 -->
-    <el-dialog v-model="convert.visible" title="转为商机" width="680px" destroy-on-close append-to-body>
-      <el-alert type="info" :closable="false" show-icon class="mb-4" title="转化后线索状态变为「已转商机」且不可再编辑；商机从「初步接触」阶段开始，客户 / 行业 / 负责人沿用线索。" />
-      <el-form ref="convertRef" :model="convert.data" :rules="convertRules" label-width="100px">
-        <el-form-item label="商机名称" prop="opportunityName"><el-input v-model="convert.data.opportunityName" maxlength="60" show-word-limit /></el-form-item>
+    <!-- 跟进（091） -->
+    <el-dialog v-model="follow.visible" class="ts-dialog ts-dialog--md follow-card" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">线索跟进<template v-if="detail.data"> · {{ detail.data.clueNo }}</template></span></template>
+      <div v-if="detail.data" class="ts-desc mb-4">
+        <div class="ts-desc__item"><div class="ts-desc__label">线索名称</div><div class="ts-desc__value">{{ detail.data.clueName }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.clueStatus)">{{ dictLabel(ts_clue_status, detail.data.clueStatus) }}</span></div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">可靠度</div><div class="ts-desc__value"><span class="ts-tag" :class="levelClass(detail.data.clueLevel)">{{ detail.data.clueLevel }} 级</span></div></div>
+      </div>
+      <el-form ref="followRef" :model="follow.data" :rules="followRules" label-position="top">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="预计金额(元)" prop="expectedAmount"><el-input-number v-model="convert.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="跟进方式" prop="followType">
+            <el-select v-model="follow.data.followType"><el-option v-for="d in ts_follow_type" :key="d.value" :label="d.label" :value="d.value" /></el-select>
+          </el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="调整可靠度" prop="clueLevel">
+            <el-radio-group v-model="follow.data.clueLevel"><el-radio-button v-for="d in ts_clue_level" :key="d.value" :value="d.value">{{ d.label }}</el-radio-button></el-radio-group>
+          </el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="跟进内容" prop="content"><el-input v-model="follow.data.content" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="本次沟通要点、客户反馈、待办事项…" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="下次联系时间" prop="nextFollowTime"><el-date-picker v-model="follow.data.nextFollowTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="选填" style="width: 100%" /></el-form-item></el-col>
+        </el-row>
+      </el-form>
+      <template #footer>
+        <el-button @click="follow.visible = false">取消</el-button>
+        <el-button type="primary" :loading="follow.saving" @click="saveFollow">保存跟进记录</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 转商机（092） -->
+    <el-dialog v-model="convert.visible" title="转为商机" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <div class="ts-desc mb-4">
+        <div class="ts-desc__item"><div class="ts-desc__label">线索名称</div><div class="ts-desc__value">{{ convert.src?.clueName }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">提出方</div><div class="ts-desc__value">{{ convert.src?.customerName }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">转入模块</div><div class="ts-desc__value">商机管理 / 商机看板</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">预填信息</div><div class="ts-desc__value">来源 = 线索管理转化，关联线索 {{ convert.src?.clueNo }}</div></div>
+      </div>
+      <el-form ref="convertRef" :model="convert.data" :rules="convertRules" label-position="top">
+        <el-row :gutter="16">
+          <el-col :span="24"><el-form-item label="商机名称" prop="opportunityName"><el-input v-model="convert.data.opportunityName" maxlength="60" show-word-limit /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="预计金额（元）" prop="expectedAmount"><el-input-number v-model="convert.data.expectedAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="预计签约" prop="expectedSignDate"><el-date-picker v-model="convert.data.expectedSignDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="决策人" prop="decisionMaker"><el-input v-model="convert.data.decisionMaker" maxlength="30" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="决策人职务" prop="decisionTitle"><el-input v-model="convert.data.decisionTitle" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="竞争对手" prop="competitors"><el-input v-model="convert.data.competitors" maxlength="200" /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="协同人" prop="memberUserIds">
+          <el-col :span="12"><el-form-item label="竞争对手" prop="competitors"><el-input v-model="convert.data.competitors" maxlength="200" placeholder="选填" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="协同人" prop="memberUserIds">
             <el-select v-model="convert.data.memberUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索，最多 5 人" style="width: 100%">
               <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
         </el-row>
       </el-form>
+      <div class="ts-tip-bar">转化后线索状态将标记为「已转商机」，与商机双向关联，可在商机管理中继续推进；商机从「初步接触」阶段开始，客户 / 行业 / 负责人沿用线索。</div>
       <template #footer>
         <el-button @click="convert.visible = false">取消</el-button>
-        <el-button type="success" :loading="convert.saving" @click="doConvert">确认转化</el-button>
+        <el-button type="primary" :loading="convert.saving" @click="doConvert">确认转化</el-button>
       </template>
     </el-dialog>
 
     <!-- 失效 -->
-    <el-dialog v-model="invalid.visible" title="标记失效" width="520px" destroy-on-close append-to-body>
-      <el-form ref="invalidRef" :model="invalid.data" :rules="{ invalidReason: [{ required: true, message: '请填写失效原因', trigger: 'blur' }] }" label-width="80px">
+    <el-dialog v-model="invalid.visible" title="标记失效" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form ref="invalidRef" :model="invalid.data" :rules="{ invalidReason: [{ required: true, message: '请填写失效原因', trigger: 'blur' }] }" label-position="top">
         <el-form-item label="失效原因" prop="invalidReason"><el-input v-model="invalid.data.invalidReason" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="如：客户预算取消 / 需求不匹配 / 联系不上" /></el-form-item>
       </el-form>
       <template #footer>
@@ -264,8 +317,8 @@
     </el-dialog>
 
     <!-- 改派 -->
-    <el-dialog v-model="reassign.visible" title="改派负责人" width="480px" destroy-on-close append-to-body>
-      <el-form label-width="80px">
+    <el-dialog v-model="reassign.visible" title="改派负责人" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form label-position="top">
         <el-form-item label="新负责人">
           <el-select v-model="reassign.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索" style="width: 100%">
             <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
@@ -286,7 +339,7 @@ import { CLUE_STATUS } from '@/api/trustspace/clue/types';
 import type { ClueQuick, PartnerOption, TsClueBo, TsClueConvertBo, TsClueFollowBo, TsClueQuery, TsClueVo } from '@/api/trustspace/clue/types';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
-import { INDUSTRIES, industryOf, pillClass } from '@/enums/trustspace';
+import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
 import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
@@ -301,13 +354,16 @@ const dictLabel = (dict: any[] | undefined, v?: string) => dict?.find((d) => d.v
 const hasPermi = (p: string) => !!proxy?.$auth.hasPermi(p);
 /** 改派仅管理员 / 部门负责人（与后端 CrmScope.isLeaderOrAbove 一致，按钮权限 ts:clue:reassign 收口） */
 const canReassign = computed(() => hasPermi('ts:clue:reassign'));
+const fmtDate = (t?: string) => (t ? String(t).slice(0, 10) : '—');
 
 const QUICKS: { label: string; value: ClueQuick }[] = [
   { label: '我的线索', value: 'MINE' },
   { label: '本部门', value: 'DEPT' },
   { label: '超期未跟进', value: 'OVERDUE' }
 ];
-const levelType = (l?: string) => (l === 'A' ? 'danger' : l === 'B' ? 'warning' : 'info');
+const scopeText = computed(() => (hasPermi('ts:clue:reassign') ? (userStore.roles.some((r) => ['ts_admin', 'ts_operator', 'admin', 'superadmin'].includes(r)) ? '全局（管理员视图）' : '本部门（部门负责人视图）') : '本人负责'));
+/** 可靠度：A 重点 danger / B warning / C grey（替代 el-tag type） */
+const levelClass = (l?: string) => (l === 'A' ? 'ts-tag--danger' : l === 'B' ? 'ts-tag--warning' : 'ts-tag--grey');
 const overdueClass = (lv?: string) => ['od-text', lv === 'DANGER' ? 'od-text--danger' : lv === 'WARN' ? 'od-text--warn' : ''];
 const rowClass = ({ row }: { row: TsClueVo }) => (row.overdueLevel === 'DANGER' ? 'row-od-danger' : row.overdueLevel === 'WARN' ? 'row-od-warn' : '');
 
@@ -327,7 +383,11 @@ const syncQuery = () => {
 const load = () => { syncQuery(); return rawLoad(); };
 const search = () => { syncQuery(); return rawSearch(); };
 const handleReset = () => { dateRange.value = null; return reset(); };
-const toggleQuick = (v: ClueQuick) => { query.quick = query.quick === v ? '' : v; search(); };
+/** 页签 = 快捷范围（ALL / MINE / DEPT / OVERDUE），与原 quick 参数一致 */
+const quickTab = computed<string>({
+  get: () => query.quick || 'ALL',
+  set: (v) => { query.quick = v === 'ALL' ? '' : (v as ClueQuick); search(); }
+});
 const handleExport = () => proxy?.download('/trustspace/clue/export', { ...query, pageNum: undefined, pageSize: undefined }, `线索_${new Date().getTime()}.xlsx`);
 void exportClue;
 
@@ -420,8 +480,14 @@ const saveForm = async () => {
 
 // ---------------------------------------------------------------- 详情 / 跟进
 const detail = reactive<{ visible: boolean; loading: boolean; plain: boolean; data?: TsClueVo }>({ visible: false, loading: false, plain: false });
+const stepActive = computed(() => {
+  const s = detail.data?.clueStatus;
+  if (s === CLUE_STATUS.CONVERTED) return 3;
+  if (s === CLUE_STATUS.FOLLOWING) return 2;
+  return 1;
+});
 const followRef = ref<FormInstance>();
-const follow = reactive<{ saving: boolean; data: TsClueFollowBo }>({ saving: false, data: { clueId: '', followType: 'PHONE', content: '', clueLevel: '' } });
+const follow = reactive<{ visible: boolean; saving: boolean; data: TsClueFollowBo }>({ visible: false, saving: false, data: { clueId: '', followType: 'PHONE', content: '', clueLevel: '' } });
 const followRules: FormRules = {
   followType: [{ required: true, message: '请选择跟进方式', trigger: 'change' }],
   content: [{ required: true, message: '请填写跟进内容', trigger: 'blur' }]
@@ -435,11 +501,16 @@ const loadDetail = async (clueId: number | string, plain = false) => {
     detail.loading = false;
   }
 };
+const openFollow = () => {
+  if (!detail.data) return;
+  follow.data = { clueId: detail.data.clueId, followType: 'PHONE', content: '', clueLevel: '' };
+  follow.visible = true;
+  nextTick(() => document.querySelector<HTMLTextAreaElement>('.follow-card textarea')?.focus());
+};
 const openDetail = async (row: TsClueVo, focus?: 'follow') => {
-  follow.data = { clueId: row.clueId, followType: 'PHONE', content: '', clueLevel: '' };
   detail.visible = true;
   await loadDetail(row.clueId);
-  if (focus === 'follow') nextTick(() => document.querySelector<HTMLTextAreaElement>('.follow-card textarea')?.focus());
+  if (focus === 'follow' && detail.data?.canEdit) openFollow();
 };
 const viewPlain = () => detail.data && loadDetail(detail.data.clueId, true);
 const saveFollow = async () => {
@@ -448,8 +519,7 @@ const saveFollow = async () => {
   try {
     await followClue({ ...follow.data, clueLevel: follow.data.clueLevel || undefined });
     ElMessage.success('跟进已记录');
-    follow.data.content = '';
-    follow.data.nextFollowTime = undefined;
+    follow.visible = false;
     await loadDetail(follow.data.clueId, detail.plain);
     load();
   } finally {
@@ -460,12 +530,13 @@ const goOpportunity = (d: TsClueVo) => router.push({ path: '/eco-admin/crm/oppor
 
 // ---------------------------------------------------------------- 转商机
 const convertRef = ref<FormInstance>();
-const convert = reactive<{ visible: boolean; saving: boolean; data: TsClueConvertBo }>({ visible: false, saving: false, data: { clueId: '' } });
+const convert = reactive<{ visible: boolean; saving: boolean; src?: TsClueVo; data: TsClueConvertBo }>({ visible: false, saving: false, data: { clueId: '' } });
 const convertRules: FormRules = {
   expectedAmount: [{ required: true, message: '请输入预计金额', trigger: 'blur' }],
   expectedSignDate: [{ required: true, message: '请选择预计签约日期', trigger: 'change' }]
 };
 const openConvert = (row: TsClueVo) => {
+  convert.src = row;
   convert.data = { clueId: row.clueId, opportunityName: row.clueName.slice(0, 60), expectedAmount: row.budget || undefined, expectedSignDate: row.expectedDealDate, decisionMaker: row.contactName, decisionTitle: row.contactTitle, memberUserIds: [] };
   convert.visible = true;
 };
@@ -523,15 +594,90 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.quick-bar { display: flex; align-items: center; }
-.font-600 { font-weight: 600; }
-.pre-wrap { white-space: pre-wrap; word-break: break-all; }
-.od-text { font-size: 13px; color: #595959; }
-.od-text--warn { color: #d48806; font-weight: 600; }
-.od-text--danger { color: #cf1322; font-weight: 600; }
-.od-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
-.od-dot--warn { background: #fffbe6; border: 1px solid #ffe58f; }
-.od-dot--danger { background: #fff1f0; border: 1px solid #ffa39e; }
-:deep(.el-table .row-od-warn) td { background: #fffbe6 !important; }
-:deep(.el-table .row-od-danger) td { background: #fff1f0 !important; }
+// 卡内：页签 / 筛选 / 分页不参与纵向收缩（配合 AppMain :has(.table-card) 内滚）
+.ts-card.table-card {
+  > .el-tabs,
+  > .ts-filter,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
+  > .el-tabs {
+    margin-bottom: 4px;
+  }
+}
+.scope-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  &__hint {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+.link {
+  cursor: pointer;
+  color: var(--el-text-color-primary);
+  &:hover {
+    color: var(--el-color-primary);
+  }
+}
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+// 超期提示文字 / 图例 / 行底色：全部走 Element 语义色 token
+.od-text {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  &--warn {
+    color: var(--el-color-warning-dark-2);
+    font-weight: 600;
+  }
+  &--danger {
+    color: var(--el-color-danger-dark-2);
+    font-weight: 600;
+  }
+}
+.od-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+}
+.od-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  &--warn {
+    background: var(--el-color-warning-light-9);
+    border: 1px solid var(--el-color-warning-light-5);
+  }
+  &--danger {
+    background: var(--el-color-danger-light-9);
+    border: 1px solid var(--el-color-danger-light-5);
+  }
+}
+:deep(.el-table .row-od-warn) td {
+  background: var(--el-color-warning-light-9) !important;
+}
+:deep(.el-table .row-od-danger) td {
+  background: var(--el-color-danger-light-9) !important;
+}
+.clue-detail {
+  min-height: 120px;
+}
+.quick-ops {
+  display: flex;
+  gap: 8px;
+}
+.ts-timeline {
+  padding-left: 4px;
+  :deep(.el-timeline-item) {
+    padding-bottom: 12px;
+  }
+  :deep(.el-timeline-item__timestamp) {
+    font-size: 12px;
+  }
+}
 </style>
