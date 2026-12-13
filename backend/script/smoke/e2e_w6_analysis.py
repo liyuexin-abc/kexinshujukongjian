@@ -161,7 +161,7 @@ def run(a, restore):
         page.locator('.cockpit-page .el-radio-button', has_text='近 90 天').click()
         page.wait_for_timeout(1200)
         first = page.locator('.cockpit-page .top-table .el-table__row').first
-        name = first.locator('b.link').inner_text().strip()
+        name = first.locator('.link').first.inner_text().strip()  # 阶段 2 UI：<b class="link"> → <span class="ts-cell-title link">，按类名定位
         first.click()
         page.wait_for_url(lambda u: '/space-admin/shelf/manage' in u, timeout=10000)
         page.wait_for_timeout(1500)
@@ -190,13 +190,13 @@ def run(a, restore):
         assert rows_ind == 7, f'交易×行业应 7 行，实际 {rows_ind}'
         page.locator('.topic-page .topic-group .el-radio-button', has_text='需求专题').click()
         page.wait_for_timeout(600)
-        page.locator('.topic-page .dim-group .el-radio-button', has_text='需求类型').click()
+        page.locator('.topic-page .dim-group .topic-chip', has_text='需求类型').click()
         page.wait_for_timeout(1200)
         shot(page, 'topic_demand_type')
         assert page.locator('.topic-page .topic-table .el-table__row').count() > 0, '需求×类型应有数据'
         page.locator('.topic-page .topic-group .el-radio-button', has_text='交易专题').click()
         page.wait_for_timeout(500)
-        page.locator('.topic-page .dim-group .el-radio-button', has_text='行业').click()
+        page.locator('.topic-page .dim-group .topic-chip', has_text='行业').click()
         page.wait_for_timeout(1000)
         # 第 3 轮：表头点击切换排序 → 订单数 / 环比
         first_amt = page.locator('.topic-page .topic-table .el-table__row').first.inner_text()
@@ -211,7 +211,7 @@ def run(a, restore):
         page.locator('.topic-page .topic-table th', has_text='交易额').click()
         page.wait_for_timeout(1000)
         assert page.locator('.topic-page .topic-table .el-table__row').first.inner_text().split('\n')[1] == first_amt.split('\n')[1], '切回交易额排序首行应恢复'
-        page.locator('.topic-page .dim-group .el-radio-button', has_text='区域').click()
+        page.locator('.topic-page .dim-group .topic-chip', has_text='区域').click()
         page.wait_for_timeout(500)
         page.locator('.topic-page .el-radio-button', has_text='Top 50').click()
         page.wait_for_timeout(1200)
