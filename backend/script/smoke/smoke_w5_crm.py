@@ -82,6 +82,9 @@ def cleanup():
     sql(f"delete from ts_demand_claim where demand_id in ({dm})")
     sql(f"delete from ts_demand_follow where demand_id in ({dm})")
     sql(f"delete from ts_todo where biz_type='DEMAND' and biz_id in ({dm})")
+    sql(f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id in (select shelf_id from ts_demand_shelf where demand_id in ({dm}))")
+    sql(f"delete from ts_todo where biz_type='DEMAND_SHELF' and biz_id in (select shelf_id from ts_demand_shelf where demand_id in ({dm}))")
+    sql(f"delete from ts_demand_shelf where demand_id in ({dm})")
     sql(f"delete from ts_demand where demand_id in ({dm}) or demand_name like 'SMKW5-%'")
     # 兜底：按前缀清理历史残留
     sql(f"delete from ts_project where project_name like 'SMKW5-%'")
@@ -445,6 +448,12 @@ def main():
     did = r.get('data')
     if did:
         CREATED['demand'].add(did)
+        # W4 R7 F-12：认领前置 = 创建人发布到需求超市 → ts_admin 审核通过（shelf ON）；录入即认领不再允许
+        r = mgr.post('/trustspace/demand/publish', {'demandId': did, 'shelfDesc': 'W5 冒烟发布（R7 认领前置）', 'validUntil': '2027-06-30'})
+        sid = r.get('data')
+        ok('跨包 W4：发布需求到超市（F-12 认领前置）', r.get('code') == 200 and sid, str(r)[:200])
+        r = admin.post('/trustspace/shelf/demand/approve', {'shelfId': sid, 'remark': 'W5 冒烟通过'})
+        ok('跨包 W4：ts_admin 审核通过 shelf', r.get('code') == 200, str(r)[:200])
         r = mgr.post('/trustspace/demand/claim', {'demandId': did})
         ok('跨包 W4：认领需求', r.get('code') == 200, str(r)[:200])
         r = mgr.post('/trustspace/demand/toClue', {'demandId': did, 'clueLevel': 'B', 'contactTitle': '采购总监'})
