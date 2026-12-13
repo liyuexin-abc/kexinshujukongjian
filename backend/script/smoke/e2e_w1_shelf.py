@@ -209,7 +209,13 @@ def main():
         page.wait_for_timeout(1000)
         shot(page, 'p05_opcenter')
         assert page.locator('.stat-grid .stat-card').count() == 7, '概览卡应为 7 张'
-        assert '负责人' in page.locator('.el-table').first.inner_text(), '成员表应标出空间负责人'
+        # R6 UI：成员表移入「空间成员管理」弹窗（.space-member-dialog，墨刀 009）
+        page.locator('.page-head button', has_text='空间成员管理').click()
+        page.wait_for_selector('.space-member-dialog', timeout=10000)
+        page.wait_for_timeout(800)
+        shot(page, 'p05_member_dialog')
+        assert '负责人' in page.locator('.space-member-dialog .el-table').first.inner_text(), '成员表应标出空间负责人'
+        page.locator('.space-member-dialog .el-dialog__footer button', has_text='关闭').click()
         print('   在架可见，运营中心渲染正常')
 
         # ------------------------------------------------------------ 4. 门户交易大厅（匿名）
@@ -509,9 +515,12 @@ def main():
         page.goto(a.base + '/space-admin/space/operation-center')
         page.wait_for_selector('.stat-grid .stat-card', timeout=20000)
         page.wait_for_timeout(800)
-        page.locator('button', has_text='新增成员').click()
-        page.wait_for_selector('.el-dialog:visible', timeout=5000)
-        dlg = page.locator('.el-dialog:visible').last
+        page.locator('.page-head button', has_text='空间成员管理').click()   # R6 UI：先打开成员管理弹窗
+        page.wait_for_selector('.space-member-dialog', timeout=10000)
+        page.wait_for_timeout(600)
+        page.locator('.space-member-dialog button', has_text='新增成员').click()
+        page.wait_for_selector('.el-dialog:visible:not(.space-member-dialog)', timeout=5000)
+        dlg = page.locator('.el-dialog:visible:not(.space-member-dialog)').last
         dlg.locator('.el-select').first.click(force=True)      # 占位 span 会拦截 input 点击，改点 select 容器后键盘输入
         page.wait_for_timeout(300)
         page.keyboard.type('郑')
@@ -521,15 +530,16 @@ def main():
         shot(page, 'p05_member_add')
         dlg.locator('button', has_text='确定').click()
         page.wait_for_timeout(1200)
-        assert '郑敏' in page.locator('.el-table').first.inner_text(), '新增后成员表应含 郑敏'
+        assert '郑敏' in page.locator('.space-member-dialog .el-table').first.inner_text(), '新增后成员表应含 郑敏'
         assert sql(f"select count(1) from ts_space_member where space_id={FIN} and user_id=1011 and status='0'") == '1' or sql(f"select count(1) from ts_space_member where space_id={FIN} and user_id=1011") == '1'
-        mrow = page.locator('.el-table').first.locator('.el-table__row', has_text='郑敏').first
+        mrow = page.locator('.space-member-dialog .el-table').first.locator('.el-table__row', has_text='郑敏').first
         mrow.locator('button', has_text='移除').click()
         page.wait_for_selector('.el-message-box', timeout=5000)
         page.locator('.el-message-box button', has_text='移除').click()
         page.wait_for_timeout(1200)
-        assert '郑敏' not in page.locator('.el-table').first.inner_text(), '移除后不应再见 郑敏'
+        assert '郑敏' not in page.locator('.space-member-dialog .el-table').first.inner_text(), '移除后不应再见 郑敏'
         shot(page, 'p05_member_removed')
+        page.locator('.space-member-dialog .el-dialog__footer button', has_text='关闭').click()
         print('   成员新增 / 移除完成')
 
         # ------------------------------------------------------------ 11. P03 ?applyId 直达详情弹窗（黄金样板遗留项）

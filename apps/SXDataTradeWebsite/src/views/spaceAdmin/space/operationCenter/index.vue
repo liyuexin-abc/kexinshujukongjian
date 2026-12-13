@@ -3,173 +3,237 @@
   功能：      P05 子空间运营中心：顶部空间切换器（useSpaceStore.setCurrentSpace）；空间概览卡（成员 / 资源 / 产品 / 伙伴 / 需求 / 待审批 / 我的待办，可跳转）；
               成员管理（新增 = searchUserOptions 选人 + 角色；停用 / 启用 / 移除；负责人行按钮禁用）；行业预置模板只读浏览。
   说明：      数据来源 GET /trustspace/space/opcenter/overview、/trustspace/space/member/*、/trustspace/space/templates；空间列表由 permission.ts 登录后自动加载，页面不再自行加载。
-  当前版本：   2.0
+  说明（UI）：【阶段 2 UI】按墨刀 _materials/ui/modao/space/010_P05-子空间运营中心.png + 008（切换空间下拉）+ 009（成员管理弹窗）：
+              ts-page-head「子空间运营中心 · 空间名」+ 右侧 el-dropdown 切换空间 / 空间成员管理 / 门户配置 → ts-stat-grid 7 张指标卡（保留 .stat-grid .stat-card）
+              → ts-two-col（左 ts-card--tabs：咨询/订购意向 + 行业预置模板；右 快捷入口 + 空间信息）→ ts-tip-bar。成员管理移入 .space-member-dialog（ts-dialog--lg + ts-table，
+              保留「负责人」文案与「新增成员」按钮），回复弹窗 ts-dialog--sm。e2e_w1_shelf.py 第 3 / 10 步同步为先打开成员弹窗。
+              TODO(UI)：稿中「待我审批 / 空间运营动态 / 近 6 个月概览」需待办与统计接口（W6），本轮未做 → 回报【需架构师】。
+  当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">子空间运营中心</div>
-        <div class="page-head__desc">查看当前空间建设概况，维护空间成员与角色，浏览行业预置模板。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">子空间运营中心<template v-if="ov?.space"> · <span class="opc-title-space">{{ ov.space.spaceName }}</span></template></div>
+        <div class="ts-page-head__desc page-head__desc">子空间运营管理员的工作台：开展本空间日常运营（上下架审核、内容维护、成员管理、空间数据一览）。可在此切换管理其他授权空间。</div>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="text-sm text-gray-500">当前空间</span>
-        <el-select :model-value="spaceStore.currentSpaceId" placeholder="选择空间" style="width: 220px" @change="onSwitch">
-          <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)">
-            <span class="flex items-center gap-2"><span class="dotc" :style="{ background: industryOf(s.industryCode)?.color }" />{{ s.spaceName }}<span class="text-xs text-gray-400 ml-auto">{{ s.spaceCode }}</span></span>
-          </el-option>
-        </el-select>
-        <el-button v-if="ov?.space?.portalUrl" icon="Link" @click="openPortal">访问门户</el-button>
-        <el-button v-hasPermi="['ts:portalConfig:list']" icon="Edit" @click="router.push('/space-admin/space/portal-config')">门户配置</el-button>
+      <div class="ts-page-head__extra">
+        <!-- 切换空间下拉（墨刀 008）：行业色点 + 空间名 + 状态 -->
+        <el-dropdown trigger="click" class="opc-switch" @command="onSwitch">
+          <el-button>切换空间（{{ spaceStore.currentSpace?.spaceName || '未选择' }}）<el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+          <template #dropdown>
+            <el-dropdown-menu class="opc-switch__menu">
+              <el-dropdown-item v-for="s in spaceStore.mySpaces" :key="s.spaceId" :command="String(s.spaceId)" :class="{ 'is-current': String(s.spaceId) === String(spaceStore.currentSpaceId) }">
+                <span class="dotc mr-2" :style="{ background: s.themeColor || industryOf(s.industryCode)?.color }" />
+                <span class="opc-switch__name">{{ s.spaceName }}</span>
+                <span class="opc-switch__status">{{ dictLabel(ts_space_status, s.status) }}</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-button v-hasPermi="['ts:opCenter:member']" @click="memberDlg.visible = true">空间成员管理</el-button>
+        <el-button v-if="ov?.space?.portalUrl" @click="openPortal">访问门户</el-button>
+        <el-button v-hasPermi="['ts:portalConfig:list']" type="primary" @click="router.push('/space-admin/space/portal-config')">门户配置</el-button>
       </div>
     </div>
 
-    <div v-loading="loading">
-      <!-- 空间概览 -->
-      <el-card v-if="ov" shadow="never" class="mb-4">
-        <div class="flex items-center gap-3 mb-3">
-          <span class="dotc" style="width: 14px; height: 14px" :style="{ background: ov.space.themeColor || industryOf(ov.space.industryCode)?.color }" />
-          <b class="text-lg">{{ ov.space.spaceName }}</b>
-          <el-tag size="small" effect="plain">{{ ov.space.spaceCode }}</el-tag>
-          <span :class="pillClass(ov.space.status)">{{ dictLabel(ts_space_status, ov.space.status) }}</span>
-          <span class="text-sm text-gray-500">负责人：{{ ov.space.ownerName || '—' }} {{ ov.space.ownerPhone || '' }}</span>
-          <span class="text-sm text-gray-500">生效：{{ fmtDate(ov.space.effectiveTime) }}</span>
-          <span class="flex-1" />
-          <span class="text-sm text-gray-500">建设进度</span>
-          <el-progress :percentage="Math.round(((ov.space.progressCount || 0) / 3) * 100)" :stroke-width="10" style="width: 160px" />
+    <div v-loading="loading" class="opc-body">
+      <!-- 指标卡（保留 .stat-grid .stat-card 供 e2e；7 张） -->
+      <div v-if="ov" class="ts-stat-grid stat-grid" style="--ts-stat-cols: 7">
+        <div v-for="c in cards" :key="c.key" class="stat-card" :class="{ 'stat-card--clickable': !!c.to }" @click="c.to && router.push(c.to)">
+          <div class="stat-card__label">{{ c.label }}</div>
+          <div class="stat-card__value">{{ c.value }}<span class="stat-card__unit">{{ c.unit }}</span></div>
+          <div class="stat-card__hint">{{ c.hint }}</div>
         </div>
-        <div class="stat-grid">
-          <div v-for="c in cards" :key="c.key" class="stat-card stat-card--clickable" @click="c.to && router.push(c.to)">
-            <div class="stat-card__label">{{ c.label }}</div>
-            <div class="stat-card__value">{{ c.value }}<span class="stat-card__unit">{{ c.unit }}</span></div>
-            <div class="stat-card__hint">{{ c.hint }}</div>
-          </div>
-        </div>
-      </el-card>
+      </div>
 
-      <el-tabs v-model="tab">
-        <!-- 成员管理 -->
-        <el-tab-pane :label="`空间成员 (${members.length})`" name="members">
-          <el-card shadow="never">
-            <div class="table-toolbar">
-              <el-input v-model="mq.keyword" placeholder="按姓名搜索" clearable maxlength="30" style="width: 180px" @keyup.enter="loadMembers" @clear="loadMembers" />
-              <el-select v-model="mq.memberRole" clearable placeholder="全部角色" style="width: 140px" class="ml-2" @change="loadMembers">
-                <el-option v-for="r in ts_member_role" :key="r.value" :label="r.label" :value="r.value" />
-              </el-select>
-              <el-button class="ml-2" icon="Search" @click="loadMembers">查询</el-button>
-              <span class="flex-1" />
-              <el-button v-hasPermi="['ts:opCenter:member']" type="primary" icon="Plus" :disabled="!editable" @click="openAdd">新增成员</el-button>
-            </div>
-            <el-table v-loading="mLoading" :data="members" border row-key="memberId">
-              <el-table-column prop="userName" label="姓名" min-width="140">
-                <template #default="{ row }">{{ row.userName }}<el-tag v-if="row.owner" size="small" type="warning" effect="plain" class="ml-2">空间负责人</el-tag></template>
-              </el-table-column>
-              <el-table-column prop="deptName" label="部门" min-width="140"><template #default="{ row }">{{ row.deptName || '—' }}</template></el-table-column>
-              <el-table-column prop="phone" label="手机号" width="130"><template #default="{ row }">{{ row.phone || '—' }}</template></el-table-column>
-              <el-table-column prop="memberRole" label="成员角色" width="120">
-                <template #default="{ row }"><el-tag size="small" :type="roleTagType(row.memberRole)">{{ dictLabel(ts_member_role, row.memberRole) }}</el-tag></template>
-              </el-table-column>
-              <el-table-column prop="status" label="状态" width="90">
-                <template #default="{ row }"><span :class="row.status === '0' ? 'status-pill status-pill--processing' : 'status-pill status-pill--canceled'">{{ row.status === '0' ? '正常' : '已停用' }}</span></template>
-              </el-table-column>
-              <el-table-column prop="joinTime" label="加入时间" width="150"><template #default="{ row }">{{ fmtTime(row.joinTime) }}</template></el-table-column>
-              <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip><template #default="{ row }">{{ row.remark || '—' }}</template></el-table-column>
-              <el-table-column label="操作" width="150" fixed="right">
-                <template #default="{ row }">
-                  <el-tooltip :disabled="!row.owner" content="空间负责人不可停用 / 移除" placement="top">
-                    <span>
-                      <el-button v-hasPermi="['ts:opCenter:member']" link :type="row.status === '0' ? 'warning' : 'success'" :disabled="row.owner || !editable" @click="handleToggle(row)">
-                        {{ row.status === '0' ? '停用' : '启用' }}
-                      </el-button>
-                      <el-button v-hasPermi="['ts:opCenter:member']" link type="danger" :disabled="row.owner || !editable" @click="handleRemove(row)">移除</el-button>
+      <div class="ts-two-col" style="--ts-aside-w: 400px">
+        <!-- 左：页签区 -->
+        <div class="ts-card ts-card--tabs table-card">
+          <el-tabs v-model="tab">
+            <!-- 咨询 / 订购意向（R5 台账 W2-R4-6：只读 W2 的 ts_portal_consult，运营回复仅写 reply_content / reply_time / status） -->
+            <el-tab-pane v-if="checkPermi(['ts:opCenter:consult'])" name="consults">
+              <template #label>咨询 / 订购意向<el-badge v-if="cPending" :value="cPending" class="ml-1" type="warning" /></template>
+              <div class="ts-filter consult-toolbar" style="--ts-filter-cols: 3">
+                <div class="ts-filter__grid">
+                  <div class="ts-filter__row">
+                    <label class="ts-filter__label">类型</label>
+                    <el-select v-model="cq.consultType" placeholder="全部" clearable @change="cSearch">
+                      <el-option v-for="o in ts_consult_type" :key="o.value" :label="o.label" :value="o.value" />
+                    </el-select>
+                  </div>
+                  <div class="ts-filter__row">
+                    <label class="ts-filter__label">状态</label>
+                    <el-select v-model="cq.status" placeholder="全部" clearable @change="cSearch">
+                      <el-option v-for="o in ts_consult_status" :key="o.value" :label="o.label" :value="o.value" />
+                    </el-select>
+                  </div>
+                  <div class="ts-filter__row">
+                    <label class="ts-filter__label">关键字</label>
+                    <el-input v-model="cq.keyword" placeholder="对象名称 / 内容" clearable maxlength="50" @keyup.enter="cSearch" @clear="cSearch" />
+                  </div>
+                </div>
+                <div class="ts-table-toolbar table-toolbar">
+                  <div class="ts-table-toolbar__left">
+                    <el-button type="primary" @click="cSearch">查询</el-button>
+                    <el-button @click="cReset">重置</el-button>
+                  </div>
+                  <div class="ts-table-toolbar__right">共 {{ cTotal }} 条</div>
+                </div>
+              </div>
+              <el-table v-loading="cLoading" :data="cRows" class="ts-table consult-table" row-key="consultId" @sort-change="cSort">
+                <el-table-column prop="consultType" label="类型" width="130">
+                  <template #default="{ row }"><span class="ts-tag" :class="row.consultType === 'ORDER' ? 'ts-tag--warning' : 'ts-tag--grey'">{{ dictLabel(ts_consult_type, row.consultType) }}</span></template>
+                </el-table-column>
+                <el-table-column prop="objName" label="对象" min-width="180" show-overflow-tooltip>
+                  <template #default="{ row }"><span class="ts-cell-title">{{ row.objName || '—' }}</span><span class="ts-cell-sub">{{ objTypeLabel(row.objType) }}</span></template>
+                </el-table-column>
+                <el-table-column label="联系人" width="170">
+                  <template #default="{ row }">{{ row.consultName || '—' }}<span v-if="row.consultPhone" class="text-xs text-gray-400 ml-1">{{ row.consultPhone }}</span></template>
+                </el-table-column>
+                <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
+                <el-table-column prop="status" label="状态" width="100" sortable="custom">
+                  <template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_consult_status, row.status) }}</span></template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.createTime) }}</template></el-table-column>
+                <el-table-column label="操作" width="90" fixed="right">
+                  <template #default="{ row }">
+                    <div class="ts-ops">
+                      <el-button v-if="row.status === 'PENDING'" link type="primary" @click="openReply(row)">回复</el-button>
+                      <el-button v-else link type="primary" @click="openReply(row)">查看</el-button>
+                    </div>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <pagination v-show="cTotal > 0" v-model:page="cPageNum" v-model:limit="cPageSize" :total="cTotal" @pagination="cLoad" />
+            </el-tab-pane>
+
+            <!-- 预置模板（只读） -->
+            <el-tab-pane label="行业预置模板" name="templates">
+              <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))">
+                <div v-for="t in templates" :key="t.templateCode" class="obj-card" :class="{ 'obj-card--current': t.templateCode === ov?.space?.templateCode }" style="cursor: default">
+                  <div class="obj-card__title">
+                    <span class="dotc" :style="{ background: t.themeColor }" />
+                    <span>{{ t.industryName }}</span>
+                    <span class="ts-tag ts-tag--grey">{{ t.templateCode }}</span>
+                    <span v-if="t.templateCode === ov?.space?.templateCode" class="ts-tag ts-tag--success">当前空间</span>
+                  </div>
+                  <div class="obj-card__desc">默认标题：{{ t.defaultTitle || '—' }}</div>
+                  <div class="obj-card__meta">
+                    <span>主题色 {{ t.themeColor }}</span>
+                    <span>栏目 {{ parseColumns(t.defaultColumns).length }} 个</span>
+                  </div>
+                  <div class="obj-card__foot">
+                    <span class="flex flex-wrap gap-1">
+                      <span v-for="c in parseColumns(t.defaultColumns)" :key="c" class="ts-tag ts-tag--grey">{{ c }}</span>
                     </span>
-                  </el-tooltip>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-card>
-        </el-tab-pane>
+                  </div>
+                  <div v-if="t.industryTags" class="text-xs text-gray-400 mt-2">标签：{{ t.industryTags }}</div>
+                </div>
+              </div>
+            </el-tab-pane>
+          </el-tabs>
+        </div>
 
-        <!-- 预置模板（只读） -->
-        <el-tab-pane label="行业预置模板" name="templates">
-          <div class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))">
-            <div v-for="t in templates" :key="t.templateCode" class="obj-card" :class="{ 'obj-card--current': t.templateCode === ov?.space?.templateCode }" style="cursor: default">
-              <div class="obj-card__title">
-                <span class="dotc" :style="{ background: t.themeColor }" />
-                <span>{{ t.industryName }}</span>
-                <el-tag size="small" effect="plain">{{ t.templateCode }}</el-tag>
-                <el-tag v-if="t.templateCode === ov?.space?.templateCode" size="small" type="success">当前空间</el-tag>
+        <!-- 右：空间运营快捷入口 + 空间信息 -->
+        <div class="opc-aside">
+          <div class="ts-card">
+            <div class="ts-card__title">空间运营快捷入口</div>
+            <div class="quick-grid">
+              <div v-for="q in quickLinks" :key="q.to" class="quick-card" @click="router.push(q.to)">
+                <div class="quick-card__title">{{ q.title }}</div>
+                <div class="quick-card__desc">{{ q.desc }}</div>
               </div>
-              <div class="obj-card__desc">默认标题：{{ t.defaultTitle || '—' }}</div>
-              <div class="obj-card__meta">
-                <span>主题色 {{ t.themeColor }}</span>
-                <span>栏目 {{ parseColumns(t.defaultColumns).length }} 个</span>
-              </div>
-              <div class="obj-card__foot">
-                <span class="flex flex-wrap gap-1">
-                  <el-tag v-for="c in parseColumns(t.defaultColumns)" :key="c" size="small" type="info" effect="plain">{{ c }}</el-tag>
-                </span>
-              </div>
-              <div v-if="t.industryTags" class="text-xs text-gray-400 mt-2">标签：{{ t.industryTags }}</div>
             </div>
           </div>
-        </el-tab-pane>
-
-        <!-- 咨询 / 订购意向（R5 台账 W2-R4-6：只读 W2 的 ts_portal_consult，运营回复仅写 reply_content / reply_time / status） -->
-        <el-tab-pane v-if="checkPermi(['ts:opCenter:consult'])" name="consults">
-          <template #label>咨询 / 订购意向<el-badge v-if="cPending" :value="cPending" class="ml-1" type="warning" /></template>
-          <div class="table-toolbar consult-toolbar">
-            <el-select v-model="cq.consultType" placeholder="类型" clearable style="width: 150px" @change="cSearch">
-              <el-option v-for="o in ts_consult_type" :key="o.value" :label="o.label" :value="o.value" />
-            </el-select>
-            <el-select v-model="cq.status" placeholder="状态" clearable style="width: 130px" @change="cSearch">
-              <el-option v-for="o in ts_consult_status" :key="o.value" :label="o.label" :value="o.value" />
-            </el-select>
-            <el-input v-model="cq.keyword" placeholder="对象名称 / 内容" clearable maxlength="50" style="width: 220px" @keyup.enter="cSearch" @clear="cSearch" />
-            <el-button icon="Search" @click="cSearch">查询</el-button>
-            <el-button icon="Refresh" @click="cReset">重置</el-button>
+          <div v-if="ov" class="ts-card">
+            <div class="ts-card__title">空间信息</div>
+            <div class="ts-desc ts-desc--cols-1" style="--ts-desc-label-w: 88px">
+              <div class="ts-desc__item"><div class="ts-desc__label">空间编码</div><div class="ts-desc__value">{{ ov.space.spaceCode }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">状态</div><div class="ts-desc__value"><span :class="pillClass(ov.space.status)">{{ dictLabel(ts_space_status, ov.space.status) }}</span></div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ ov.space.ownerName || '—' }} <span class="text-gray-400">{{ ov.space.ownerPhone || '' }}</span></div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">生效时间</div><div class="ts-desc__value">{{ fmtDate(ov.space.effectiveTime) }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">建设进度</div><div class="ts-desc__value"><el-progress :percentage="Math.round(((ov.space.progressCount || 0) / 3) * 100)" :stroke-width="8" /></div></div>
+            </div>
           </div>
-          <el-table v-loading="cLoading" :data="cRows" border row-key="consultId" class="consult-table" @sort-change="cSort">
-            <el-table-column prop="consultType" label="类型" width="130">
-              <template #default="{ row }"><el-tag size="small" :type="row.consultType === 'ORDER' ? 'warning' : 'info'">{{ dictLabel(ts_consult_type, row.consultType) }}</el-tag></template>
-            </el-table-column>
-            <el-table-column prop="objName" label="对象" min-width="180" show-overflow-tooltip>
-              <template #default="{ row }"><span class="text-xs text-gray-400 mr-1">{{ objTypeLabel(row.objType) }}</span>{{ row.objName || '—' }}</template>
-            </el-table-column>
-            <el-table-column label="联系人" width="170">
-              <template #default="{ row }">{{ row.consultName || '—' }}<span v-if="row.consultPhone" class="text-xs text-gray-400 ml-1">{{ row.consultPhone }}</span></template>
-            </el-table-column>
-            <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
-            <el-table-column prop="status" label="状态" width="100" sortable="custom">
-              <template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_consult_status, row.status) }}</span></template>
-            </el-table-column>
-            <el-table-column prop="createTime" label="时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.createTime) }}</template></el-table-column>
-            <el-table-column label="操作" width="110" fixed="right">
-              <template #default="{ row }">
-                <el-button v-if="row.status === 'PENDING'" link type="primary" icon="ChatLineSquare" @click="openReply(row)">回复</el-button>
-                <el-button v-else link type="info" icon="View" @click="openReply(row)">查看</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-          <pagination v-show="cTotal > 0" v-model:page="cPageNum" v-model:limit="cPageSize" :total="cTotal" @pagination="cLoad" />
-        </el-tab-pane>
-      </el-tabs>
+        </div>
+      </div>
     </div>
 
-    <!-- 新增成员 -->
+    <div class="ts-tip-bar">角色说明：子空间运营管理员可审批上下架、维护门户配置；运营专员仅可查看。成员来自平台账号体系（一期 sys_user），此处仅做空间级授权。</div>
+
+    <!-- 空间成员管理（墨刀 009）：ts-dialog--lg + ts-table；保留「负责人」文案与「新增成员」按钮供 e2e -->
+    <el-dialog v-model="memberDlg.visible" class="ts-dialog ts-dialog--lg space-member-dialog" align-center destroy-on-close @open="loadMembers">
+      <template #header><span class="el-dialog__title">空间成员管理 · {{ ov?.space?.spaceName || '' }}</span></template>
+      <div class="ts-filter" style="--ts-filter-cols: 3">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">姓名</label>
+            <el-input v-model="mq.keyword" placeholder="按姓名搜索" clearable maxlength="30" @keyup.enter="loadMembers" @clear="loadMembers" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">角色</label>
+            <el-select v-model="mq.memberRole" clearable placeholder="全部角色" @change="loadMembers">
+              <el-option v-for="r in ts_member_role" :key="r.value" :label="r.label" :value="r.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">&nbsp;</label>
+            <div><el-button type="primary" @click="loadMembers">查询</el-button></div>
+          </div>
+        </div>
+      </div>
+      <el-table v-loading="mLoading" :data="members" class="ts-table member-table" row-key="memberId">
+        <el-table-column prop="userName" label="成员" min-width="150">
+          <template #default="{ row }">
+            <span class="member-avatar" :style="{ background: avatarColor(row.userName) }">{{ (row.userName || '?').slice(0, 1) }}</span>
+            <span class="ts-cell-title inline">{{ row.userName }}</span>
+            <span v-if="row.owner" class="ts-tag ts-tag--warning ml-2">空间负责人</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="deptName" label="部门" min-width="130"><template #default="{ row }">{{ row.deptName || '—' }}</template></el-table-column>
+        <el-table-column prop="phone" label="手机号" width="130"><template #default="{ row }">{{ row.phone || '—' }}</template></el-table-column>
+        <el-table-column prop="memberRole" label="角色" width="140">
+          <template #default="{ row }"><span class="ts-tag" :class="roleTagClass(row.memberRole)">{{ dictLabel(ts_member_role, row.memberRole) }}</span></template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }"><span :class="row.status === '0' ? 'status-pill status-pill--processing' : 'status-pill status-pill--canceled'">{{ row.status === '0' ? '正常' : '已停用' }}</span></template>
+        </el-table-column>
+        <el-table-column prop="joinTime" label="加入时间" width="120"><template #default="{ row }">{{ fmtDate(row.joinTime) }}</template></el-table-column>
+        <el-table-column label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-tooltip :disabled="!row.owner" content="空间负责人不可停用 / 移除" placement="top">
+              <div class="ts-ops">
+                <el-button v-hasPermi="['ts:opCenter:member']" link type="primary" :disabled="row.owner || !editable" @click="handleToggle(row)">{{ row.status === '0' ? '停用' : '启用' }}</el-button>
+                <el-button v-hasPermi="['ts:opCenter:member']" link type="danger" :disabled="row.owner || !editable" @click="handleRemove(row)">移除</el-button>
+              </div>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="ts-tip-bar mt-3">角色说明：子空间运营管理员可审批上下架、维护门户配置；运营专员仅可查看。成员来自平台账号体系（一期 sys_user），此处仅做空间级授权。</div>
+      <template #footer>
+        <el-button @click="memberDlg.visible = false">关闭</el-button>
+        <el-button v-hasPermi="['ts:opCenter:member']" type="primary" :disabled="!editable" @click="openAdd">+ 新增成员</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 回复咨询 / 订购意向 -->
-    <el-dialog v-model="reply.visible" :title="reply.row?.status === 'PENDING' ? '回复咨询 / 订购意向' : '咨询详情'" width="560px" destroy-on-close append-to-body class="consult-reply-dialog">
-      <el-descriptions v-if="reply.row" :column="1" border size="small" class="mb-3">
-        <el-descriptions-item label="类型">{{ dictLabel(ts_consult_type, reply.row.consultType) }}</el-descriptions-item>
-        <el-descriptions-item label="对象">{{ objTypeLabel(reply.row.objType) }} · {{ reply.row.objName || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="联系人">{{ reply.row.consultName || '—' }} {{ reply.row.consultPhone || '' }}</el-descriptions-item>
-        <el-descriptions-item label="内容">{{ reply.row.content }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间">{{ fmtTime(reply.row.createTime) }}</el-descriptions-item>
-        <el-descriptions-item v-if="reply.row.status !== 'PENDING'" label="回复">{{ reply.row.replyContent || '—' }}<span class="text-xs text-gray-400 ml-2">{{ fmtTime(reply.row.replyTime) }}</span></el-descriptions-item>
-      </el-descriptions>
-      <el-form v-if="reply.row?.status === 'PENDING'" ref="replyFormRef" :model="reply" :rules="replyRules" label-width="70px">
-        <el-form-item label="回复" prop="content">
+    <el-dialog v-model="reply.visible" class="ts-dialog ts-dialog--sm consult-reply-dialog" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">{{ reply.row?.status === 'PENDING' ? '回复咨询 / 订购意向' : '咨询详情' }}</span></template>
+      <div v-if="reply.row" class="ts-desc ts-desc--cols-1" style="--ts-desc-label-w: 80px">
+        <div class="ts-desc__item"><div class="ts-desc__label">类型</div><div class="ts-desc__value"><span class="ts-tag" :class="reply.row.consultType === 'ORDER' ? 'ts-tag--warning' : 'ts-tag--grey'">{{ dictLabel(ts_consult_type, reply.row.consultType) }}</span></div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">对象</div><div class="ts-desc__value">{{ objTypeLabel(reply.row.objType) }} · {{ reply.row.objName || '—' }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ reply.row.consultName || '—' }} {{ reply.row.consultPhone || '' }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">内容</div><div class="ts-desc__value">{{ reply.row.content }}</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">提交时间</div><div class="ts-desc__value">{{ fmtTime(reply.row.createTime) }}</div></div>
+        <div v-if="reply.row.status !== 'PENDING'" class="ts-desc__item"><div class="ts-desc__label">回复</div><div class="ts-desc__value">{{ reply.row.replyContent || '—' }}<span class="text-xs text-gray-400 ml-2">{{ fmtTime(reply.row.replyTime) }}</span></div></div>
+      </div>
+      <el-form v-if="reply.row?.status === 'PENDING'" ref="replyFormRef" :model="reply" :rules="replyRules" label-position="top" class="mt-3">
+        <el-form-item label="回复内容" prop="content">
           <el-input v-model="reply.content" type="textarea" :rows="4" maxlength="1000" show-word-limit placeholder="跟进结果 / 联系方式说明等（≤1000 字）" />
         </el-form-item>
       </el-form>
@@ -179,8 +243,10 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="add.visible" title="新增空间成员" width="520px" destroy-on-close append-to-body>
-      <el-form ref="addFormRef" :model="add.form" :rules="addRules" label-width="90px">
+    <!-- 新增成员 -->
+    <el-dialog v-model="add.visible" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">新增空间成员</span></template>
+      <el-form ref="addFormRef" :model="add.form" :rules="addRules" label-position="top">
         <el-form-item label="选择用户" prop="userId">
           <el-select v-model="add.form.userId" filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索" style="width: 100%">
             <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || '—'}）`" :value="u.userId" />
@@ -227,7 +293,20 @@ const { run } = useConfirmAction();
 
 const loading = ref(false);
 const ov = ref<TsOpCenterOverviewVo | null>(null);
-const tab = ref('members');
+const tab = ref(checkPermi(['ts:opCenter:consult']) ? 'consults' : 'templates');
+const memberDlg = reactive({ visible: false });
+/** 空间运营快捷入口（墨刀 010 右侧 6 格；只做路由跳转） */
+const quickLinks = [
+  { title: '上架审批', desc: '审核本空间上下架申请', to: '/space-admin/shelf/audit' },
+  { title: '上架管理', desc: '在架资源 / 产品维护', to: '/space-admin/shelf/manage' },
+  { title: '门户配置', desc: '标题 / Banner / 栏目 / 推荐', to: '/space-admin/space/portal-config' },
+  { title: '空间总览', desc: '子空间建设进度一览', to: '/space-admin/space/overview' },
+  { title: '生态伙伴', desc: '入驻伙伴与能力目录', to: '/space-admin/eco/partner' },
+  { title: '我的工作台', desc: '待办 / 消息 / 快捷操作', to: '/space-admin/workbench' }
+];
+/** 成员首字头像底色：按姓名哈希取主色阶（仅视觉，无业务含义） */
+const AVATAR_VARS = ['var(--el-color-primary)', 'var(--el-color-success)', 'var(--el-color-warning)', 'var(--el-color-danger)', 'var(--el-color-primary-light-3)'];
+const avatarColor = (name?: string) => AVATAR_VARS[(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_VARS.length];
 const editable = computed(() => ov.value?.space?.status === SpaceStatus.EFFECTIVE);
 
 const cards = computed(() => {
@@ -267,7 +346,7 @@ const loadMembers = async () => {
     mLoading.value = false;
   }
 };
-const roleTagType = (r: MemberRole) => (r === 'SPACE_ADMIN' ? 'danger' : r === 'OPERATOR' ? 'primary' : 'info');
+const roleTagClass = (r: MemberRole) => (r === 'SPACE_ADMIN' ? 'ts-tag--danger' : r === 'OPERATOR' ? '' : 'ts-tag--grey');
 const refreshAll = async () => { await Promise.all([loadOverview(), loadMembers(), loadConsultPending(), tab.value === 'consults' ? cLoad() : Promise.resolve()]); };
 
 const handleToggle = (row: TsSpaceMemberVo) => {
@@ -352,7 +431,7 @@ const submitReply = async () => {
     reply.saving = false;
   }
 };
-watch(tab, (t) => { if (t === 'consults' && !cRows.value.length) cLoad(); });
+watch(tab, (t) => { if (t === 'consults' && !cRows.value.length) cLoad(); }, { immediate: true });
 
 // ---------------------------------------------------------------- 模板 / 切换 / 门户
 const templates = ref<TsSpaceTemplateVo[]>([]);
@@ -377,7 +456,33 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.stat-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+.opc-title-space { color: var(--el-color-primary); }
+.opc-body { display: flex; flex-direction: column; gap: 16px; }
+.opc-aside { display: flex; flex-direction: column; gap: 16px; }
+.opc-switch__menu {
+  min-width: 220px;
+  .is-current { color: var(--el-color-primary); font-weight: 600; }
+}
+.opc-switch__name { flex: 1; }
+.opc-switch__status { margin-left: 16px; font-size: 12px; color: var(--el-text-color-secondary); }
+/* TODO(UI)：快捷入口小卡可沉淀为积木 ts-quick-grid / ts-quick-card（建议：2 列、浅灰底 --el-fill-color-light、1px --el-border-color-lighter、4px 圆角） */
+.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.quick-card {
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
+  background: var(--el-fill-color-light);
+  cursor: pointer;
+  transition: border-color 0.2s;
+  &:hover { border-color: var(--el-color-primary-light-5); }
+  &__title { font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); }
+  &__desc { font-size: 12px; color: var(--el-text-color-secondary); margin-top: 4px; }
+}
+.member-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%; margin-right: 8px; vertical-align: middle;
+  color: var(--el-color-white); font-size: 12px;
+}
+.ts-cell-title.inline { display: inline; }
 .obj-card--current { box-shadow: 0 0 0 2px var(--el-color-success) inset; }
-.consult-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 </style>
