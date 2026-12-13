@@ -45,7 +45,7 @@ import java.util.*;
  * 上下架申请实现
  * <p>
  * 状态机：submit → PENDING（日志 + 待办 + item 置 AUDITING）→ approve（item ON/OFF + 办结 + 刷新进度）/ reject（意见必填，item 回滚）/ withdraw（仅本人）。
- * 兼容 {@code ShelfPresetSupport.preset()} 写入的「PENDING 申请 + AUDITING 在架」记录。
+ * 上架申请唯一入口为 P07 候选挑选（F-7 后运营资源库不再提供预置上架）。
  * 版本：v2.0.0-m1  创建：AI研发（W1）  日期：2026-12-11
  *
  * @author AI研发

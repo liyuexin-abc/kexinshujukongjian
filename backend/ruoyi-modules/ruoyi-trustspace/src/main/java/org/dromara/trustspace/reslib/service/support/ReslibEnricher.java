@@ -86,14 +86,13 @@ public class ReslibEnricher {
     }
 
     /** 当前空间带某热度标签（或任意绑定）的产品 ID */
-    public List<Long> productIdsByRel(Long spaceId, String heatTag, boolean presetOnly) {
+    public List<Long> productIdsByRel(Long spaceId, String heatTag) {
         if (spaceId == null) {
             return Collections.emptyList();
         }
         return prdSpaceRelMapper.selectList(Wrappers.<TsPrdSpaceRel>lambdaQuery().select(TsPrdSpaceRel::getProductId)
                 .eq(TsPrdSpaceRel::getSpaceId, spaceId)
-                .eq(heatTag != null && !heatTag.isBlank(), TsPrdSpaceRel::getHeatTag, heatTag)
-                .eq(presetOnly, TsPrdSpaceRel::getPresetFlag, "1"))
+                .eq(heatTag != null && !heatTag.isBlank(), TsPrdSpaceRel::getHeatTag, heatTag))
             .stream().map(TsPrdSpaceRel::getProductId).collect(Collectors.toList());
     }
 }

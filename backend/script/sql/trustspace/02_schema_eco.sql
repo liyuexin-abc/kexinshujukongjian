@@ -368,44 +368,15 @@ comment on column ts_task_log.action is 'ASSIGN 分派 / TRANSFER 转交 / ACCEP
 -- 7. 运营资源库（二期补充表；资源 / 产品主数据走一期适配层）
 -- ---------------------------------------------------------------------
 
--- 7.1 资源便捷申请（2.2 数据资源详情与便捷申请）
-drop table if exists ts_res_apply;
-create table ts_res_apply (
-    apply_id        int8          not null,
-    apply_no        varchar(30)   not null,
-    space_id        int8,
-    resource_id     int8          not null,
-    resource_name   varchar(200),
-    purpose         varchar(500)  not null,
-    period_from     date          not null,
-    period_to       date          not null,
-    use_scope       varchar(20)   not null,
-    contact_name    varchar(30)   not null,
-    contact_phone   varchar(20)   not null,
-    need_consult    char(1)       default '0',
-    apply_status    varchar(10)   not null default 'PENDING',
-    audit_remark    varchar(500),
-    apply_time      timestamp,
-    create_dept     int8,
-    create_by       int8,
-    create_time     timestamp,
-    update_by       int8,
-    update_time     timestamp,
-    primary key (apply_id)
-);
-create unique index uk_ts_res_apply_no on ts_res_apply (apply_no);
-create index idx_ts_res_apply_res on ts_res_apply (resource_id, apply_time);
-comment on table  ts_res_apply           is '资源便捷申请';
-comment on column ts_res_apply.use_scope is 'DEPT 本部门内部 / CROSS_DEPT 跨部门 / EXTERNAL 对外服务';
+-- 7.1 资源便捷申请：已于 2026-12-13（F-7）移除，运营资源库目录只展示在架对象，不再提供便捷申请 / 预置上架
 
--- 7.2 产品空间绑定（热度标签 / 预置到本空间）
+-- 7.2 产品空间绑定（热度标签）
 drop table if exists ts_prd_space_rel;
 create table ts_prd_space_rel (
     rel_id        int8          not null,
     space_id      int8          not null,
     product_id    int8          not null,
     heat_tag      varchar(20),
-    preset_flag   char(1)       default '0',
     create_by     int8,
     create_time   timestamp,
     primary key (rel_id)

@@ -164,14 +164,12 @@ page(2201, '数据资源目录', 2200, 'resource', 'spaceAdmin/reslib/resource/i
      ALL_STAFF, [
          (1, '检索资源', 'query', ALL_STAFF),
          (2, '查看资源详情', 'detail', ALL_STAFF),
-         (3, '预置资源到本空间', 'preset', ADMIN_LIKE | {14}),
-         (4, '便捷申请', 'apply', ALL_STAFF),
      ])
 page(2202, '数据产品目录', 2200, 'product', 'spaceAdmin/reslib/product/index', 'ts:product:list', 'component', 2,
      ALL_STAFF, [
          (1, '检索产品', 'query', ALL_STAFF),
          (2, '查看产品详情', 'detail', ALL_STAFF),
-         (3, '预置产品到本空间', 'preset', ADMIN_LIKE | {14}),
+         (3, '维护热度标签', 'heatTag', ADMIN_LIKE | {14}),
      ])
 page(2203, '场景解决方案', 2200, 'solution', 'spaceAdmin/reslib/solution/index', 'ts:solution:list', 'star', 3,
      ALL_STAFF, [
@@ -439,7 +437,6 @@ DICTS = [
                                      ('REPORT', '报告', 'warning'), ('SERVICE', '服务', 'info')]),
     ('ts_price_type', '定价方式', [('FIXED', '固定价格', ''), ('NEGOTIABLE', '面议', '')]),
     ('ts_heat_tag', '热度标签', [('HOT', '高频使用', 'danger'), ('ACTIVE', '近期活跃', 'warning'), ('NEW', '新品', 'success')]),
-    ('ts_use_scope', '使用范围', [('DEPT', '本部门内部', ''), ('CROSS_DEPT', '跨部门', ''), ('EXTERNAL', '对外服务', '')]),
     ('ts_solution_status', '方案状态', [('DRAFT', '草稿', 'info'), ('PUBLISHED', '已发布', 'success'), ('OFFLINE', '已下架', 'danger')]),
     ('ts_subject_type', '主体类型', [('DATA_SERVICE', '数据服务商', 'primary'), ('DATA_TRADER', '数据商', 'success'),
                                     ('THIRD_PARTY', '第三方机构', 'warning'), ('EXPERT', '专家', 'info')]),

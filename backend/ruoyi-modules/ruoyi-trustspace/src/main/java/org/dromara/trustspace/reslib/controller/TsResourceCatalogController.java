@@ -4,15 +4,10 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
-import org.dromara.common.idempotent.annotation.RepeatSubmit;
-import org.dromara.common.log.annotation.Log;
-import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
-import org.dromara.trustspace.reslib.domain.bo.TsResApplyBo;
 import org.dromara.trustspace.reslib.domain.bo.TsResourceQueryBo;
-import org.dromara.trustspace.reslib.domain.vo.TsResApplyVo;
 import org.dromara.trustspace.reslib.domain.vo.TsResourceCardVo;
 import org.dromara.trustspace.reslib.domain.vo.TsResourceDetailVo;
 import org.dromara.trustspace.reslib.service.ITsResourceCatalogService;
@@ -23,9 +18,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 运营资源库 · 数据资源目录（P08 目录 / P09 详情与便捷申请）
+ * 运营资源库 · 数据资源目录（P08 目录 / P09 详情）
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
+ * 目录 = 当前空间（X-Space-Id）在架 ON 的一期数据资源；一期全量只在 P07 上架候选中出现。
+ * 版本：v2.1.0  创建：AI研发  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-7：目录只展示在架 ON；移除便捷申请 / 申请记录 / 预置上架端点
  *
  * @author AI研发
  */
@@ -56,31 +53,5 @@ public class TsResourceCatalogController extends BaseController {
     @GetMapping("/{resourceId}")
     public R<TsResourceDetailVo> detail(@PathVariable @NotNull Long resourceId) {
         return R.ok(service.detail(resourceId));
-    }
-
-    /** 便捷申请，返回申请单号 ZY+日期+序号 */
-    @SaCheckPermission("ts:resource:apply")
-    @Log(title = "资源便捷申请", businessType = BusinessType.INSERT)
-    @RepeatSubmit
-    @PostMapping("/apply")
-    public R<String> apply(@Validated @RequestBody TsResApplyBo bo) {
-        return R.ok("申请已提交", service.apply(bo));
-    }
-
-    /** 申请记录（管理员全部 / 其他仅本人） */
-    @SaCheckPermission("ts:resource:apply")
-    @GetMapping("/apply/list")
-    public TableDataInfo<TsResApplyVo> applyList(@RequestParam(required = false) Long resourceId,
-                                                 @RequestParam(required = false) String applyStatus, PageQuery pageQuery) {
-        return service.applyPage(resourceId, applyStatus, pageQuery);
-    }
-
-    /** 预置资源到本空间（X-Space-Id）→ 生成上架申请待审 */
-    @SaCheckPermission("ts:resource:preset")
-    @Log(title = "预置资源到空间", businessType = BusinessType.INSERT)
-    @RepeatSubmit
-    @PostMapping("/{resourceId}/preset")
-    public R<Long> preset(@PathVariable @NotNull Long resourceId, @RequestParam(required = false) String shelfDesc) {
-        return R.ok("已发起上架申请", service.preset(resourceId, shelfDesc));
     }
 }

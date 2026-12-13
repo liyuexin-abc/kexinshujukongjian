@@ -4,7 +4,7 @@
 山西（太原）可信数据空间 · 二期 — 运营资源库 P08–P13 浏览器级联调（Playwright / Chromium headless）
 用途：
   ts_admin 登录 →
-    P08 /space-admin/reslib/resource（分类树 + 卡片 ≥1）→ 点卡片进 P09 抽屉（字段/样例/关联产品/申请记录 tab）→ 填便捷申请并提交
+    P08 /space-admin/reslib/resource（分类树 + 卡片 ≥1，仅本空间在架）→ 点卡片进 P09 抽屉（字段/样例/关联产品 tab；F-7 后无申请/预置）
     P10 /space-admin/reslib/product（卡片 ≥1）→ P11 抽屉（场景/案例 tab）→ 切换热度标签 HOT → 还原
     P12 /space-admin/reslib/solution（表格）→ 新建草稿 → P13 详情抽屉 → 发布 → 下架 → 关闭
   每步截图到 shots/，收集 console error / 页面异常 / 失败请求（4xx/5xx），任一出现即判失败。
@@ -54,28 +54,17 @@ def main():
         page.get_by_placeholder('资源名称 / 业务含义').fill('数据'); page.keyboard.press('Enter'); page.wait_for_timeout(1200)
         g.shot(page, 'reslib_p08_search'); steps += 1
 
-        # ---------------- P09 详情 + 便捷申请
+        # ---------------- P09 详情（F-7：只读，无便捷申请 / 预置）
         g.PHASE[0] = 'P09-resource-detail'
         page.locator('.obj-card').first.click()
         d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
         assert d.locator('.el-descriptions').count() >= 1, '资源详情描述未渲染'
-        for tab in ['样例数据', '关联产品', '申请记录']:
+        for tab in ['样例数据', '关联产品']:
             d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(400)
+        assert d.get_by_role('tab', name='申请记录').count() == 0, 'F-7 后不应再有申请记录 tab'
+        assert d.get_by_role('button', name='提交申请').count() == 0, 'F-7 后不应再有提交申请按钮'
+        assert d.get_by_role('button', name='预置到本空间').count() == 0, 'F-7 后不应再有预置按钮'
         g.shot(page, 'reslib_p09_detail'); steps += 1
-        # 便捷申请表单
-        d.get_by_placeholder('说明业务场景与使用方式（10–500 字）').fill(f'E2E 联调自动申请 {stamp}：用于资源库便捷申请链路验证。')
-        d.get_by_placeholder('开始').first.click(); page.wait_for_timeout(300)
-        # 选择日期：选当月任意两天（今天 + 下一个可用日）
-        panel = page.locator('.el-picker-panel').last
-        days = panel.locator('.el-date-table td.available')
-        days.nth(0).click(); days.nth(min(5, days.count() - 1)).click(); page.wait_for_timeout(300)
-        d.locator('.el-form-item', has_text='联系人').locator('input').fill('联调机器人')
-        d.locator('.el-form-item', has_text='联系电话').locator('input').fill('13800000000')
-        d.get_by_role('button', name='提交申请').click(); page.wait_for_timeout(1500)
-        assert page.locator('.el-message--success').count() >= 1, '提交申请未提示成功'
-        d.get_by_role('tab', name='申请记录').click(); page.wait_for_timeout(500)
-        assert d.locator('.el-table__row').count() >= 1, '申请记录应 ≥1'
-        g.shot(page, 'reslib_p09_applied'); steps += 1
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
 
         # ---------------- P10 产品目录
@@ -94,6 +83,8 @@ def main():
         heat_sel = d.locator('.el-drawer__footer .el-select')
         if heat_sel.count():
             before = heat_sel.inner_text().strip()
+            if before in ('', '请选择'):  # 无标签时下拉显示占位符，还原应选「无」
+                before = '无'
             heat_sel.click(); page.wait_for_timeout(300)
             target = '新品' if before == '高频使用' else '高频使用'
             page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=target).first.click(); page.wait_for_timeout(1200)

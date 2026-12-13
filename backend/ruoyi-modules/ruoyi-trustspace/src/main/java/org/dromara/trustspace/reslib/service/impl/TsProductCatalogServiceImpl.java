@@ -22,17 +22,16 @@ import org.dromara.trustspace.reslib.domain.vo.TsProductDetailVo;
 import org.dromara.trustspace.reslib.mapper.TsPrdSpaceRelMapper;
 import org.dromara.trustspace.reslib.service.ITsProductCatalogService;
 import org.dromara.trustspace.reslib.service.support.ReslibEnricher;
-import org.dromara.trustspace.reslib.service.support.ShelfPresetSupport;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 数据产品目录实现
+ * 数据产品目录实现：目录 = 当前空间 ts_shelf_item(PRODUCT, ON) 的对象，一期字段经 Gateway 读取，二期叠加访问量 / 热度标签
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
+ * 版本：v2.1.0  创建：AI研发  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-7：列表 / 详情 / 热度标签强制限定当前空间在架 ON；移除预置上架与 preset 字段
  *
  * @author AI研发
  */
@@ -46,14 +45,19 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
 
     private final Phase1ProductGateway productGateway;
     private final ReslibEnricher enricher;
-    private final ShelfPresetSupport presetSupport;
     private final TsPrdSpaceRelMapper prdSpaceRelMapper;
     private final SensitiveLogService sensitiveLogService;
 
     @Override
     public TableDataInfo<TsProductCardVo> page(TsProductQueryBo bo, PageQuery pageQuery) {
-        Long spaceId = SpaceContext.current();
+        Long spaceId = SpaceContext.require();
+        // F-7：目录只展示当前空间在架 ON 的产品
+        Set<Long> onIds = enricher.onShelfIds(spaceId, ShelfObjTypeEnum.PRODUCT);
+        if (onIds.isEmpty()) {
+            return TableDataInfo.build(Collections.emptyList());
+        }
         P1PageQuery q = new P1PageQuery();
+        q.setIds(new ArrayList<>(onIds));
         q.setPageNum(pageQuery.getPageNum() == null ? 1 : pageQuery.getPageNum());
         q.setPageSize(Math.min(pageQuery.getPageSize() == null ? 12 : pageQuery.getPageSize(), TsConstants.MAX_PAGE_SIZE));
         if (bo != null) {
@@ -67,9 +71,9 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
             q.setUpdateTo(bo.getUpdateTo());
             q.setOrderBy(bo.getOrderBy() == null ? null : ORDER_WHITELIST.get(bo.getOrderBy()));
             q.setAsc(bo.getAsc());
-            boolean needRel = StringUtils.isNotBlank(bo.getHeatTag()) || Boolean.TRUE.equals(bo.getPresetOnly());
-            if (needRel) {
-                List<Long> ids = enricher.productIdsByRel(spaceId, bo.getHeatTag(), Boolean.TRUE.equals(bo.getPresetOnly()));
+            if (StringUtils.isNotBlank(bo.getHeatTag())) {
+                List<Long> ids = enricher.productIdsByRel(spaceId, bo.getHeatTag()).stream()
+                    .filter(onIds::contains).collect(Collectors.toList());
                 if (ids.isEmpty()) {
                     return TableDataInfo.build(Collections.emptyList());
                 }
@@ -86,7 +90,10 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
         if (dto == null) {
             throw new ServiceException("产品不存在或已下架");
         }
-        Long spaceId = SpaceContext.current();
+        Long spaceId = SpaceContext.require();
+        if (!"ON".equals(enricher.shelfStatusMap(spaceId, ShelfObjTypeEnum.PRODUCT, List.of(productId)).get(productId))) {
+            throw new ServiceException("该产品未在本空间上架");
+        }
         TsProductDetailVo vo = new TsProductDetailVo();
         copyCard(dto, vo);
         enrichOne(vo, spaceId);
@@ -97,8 +104,10 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
         vo.setScenesJson(dto.getScenesJson());
         vo.setCasesJson(dto.getCasesJson());
         if (dto.getSubjectId() != null) {
+            Set<Long> onIds = enricher.onShelfIds(spaceId, ShelfObjTypeEnum.PRODUCT);
             List<P1ProductDTO> others = productGateway.listBySubject(dto.getSubjectId()).stream()
-                .filter(x -> !Objects.equals(x.getProductId(), productId)).limit(6).collect(Collectors.toList());
+                .filter(x -> !Objects.equals(x.getProductId(), productId) && onIds.contains(x.getProductId()))
+                .limit(6).collect(Collectors.toList());
             vo.setRelatedProducts(toCards(others, spaceId));
         } else {
             vo.setRelatedProducts(Collections.emptyList());
@@ -118,48 +127,20 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Long preset(Long productId, String shelfDesc) {
-        P1ProductDTO dto = productGateway.getById(productId);
-        if (dto == null) {
-            throw new ServiceException("产品不存在或已下架");
-        }
-        Long spaceId = SpaceContext.require();
-        Long applyId = presetSupport.preset(spaceId, ShelfObjTypeEnum.PRODUCT, dto.getProductId(), dto.getProductCode(),
-            dto.getProductName(), dto.getProductType(), null, dto.getSubjectId(), dto.getSubjectName(), dto.getVersion(), shelfDesc);
-        TsPrdSpaceRel rel = prdSpaceRelMapper.selectOne(Wrappers.<TsPrdSpaceRel>lambdaQuery()
-            .eq(TsPrdSpaceRel::getSpaceId, spaceId).eq(TsPrdSpaceRel::getProductId, productId));
-        if (rel == null) {
-            rel = new TsPrdSpaceRel();
-            rel.setSpaceId(spaceId);
-            rel.setProductId(productId);
-            rel.setPresetFlag(TsConstants.YES);
-            rel.setCreateBy(LoginHelper.getUserId());
-            rel.setCreateTime(new Date());
-            prdSpaceRelMapper.insert(rel);
-        } else if (!TsConstants.YES.equals(rel.getPresetFlag())) {
-            rel.setPresetFlag(TsConstants.YES);
-            prdSpaceRelMapper.updateById(rel);
-        }
-        return applyId;
-    }
-
-    @Override
     public void setHeatTag(Long productId, String heatTag) {
         if (StringUtils.isNotBlank(heatTag) && !HEAT_TAGS.contains(heatTag)) {
             throw new ServiceException("热度标签取值非法");
         }
         Long spaceId = SpaceContext.require();
+        if (!"ON".equals(enricher.shelfStatusMap(spaceId, ShelfObjTypeEnum.PRODUCT, List.of(productId)).get(productId))) {
+            throw new ServiceException("仅可为本空间在架产品维护热度标签");
+        }
         TsPrdSpaceRel rel = prdSpaceRelMapper.selectOne(Wrappers.<TsPrdSpaceRel>lambdaQuery()
             .eq(TsPrdSpaceRel::getSpaceId, spaceId).eq(TsPrdSpaceRel::getProductId, productId));
         if (rel == null) {
-            if (productGateway.getById(productId) == null) {
-                throw new ServiceException("产品不存在或已下架");
-            }
             rel = new TsPrdSpaceRel();
             rel.setSpaceId(spaceId);
             rel.setProductId(productId);
-            rel.setPresetFlag(TsConstants.NO);
             rel.setHeatTag(StringUtils.trimToNull(heatTag));
             rel.setCreateBy(LoginHelper.getUserId());
             rel.setCreateTime(new Date());
@@ -188,7 +169,6 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
             v.setSpaceShelfStatus(shelf.get(d.getProductId()));
             TsPrdSpaceRel r = rels.get(d.getProductId());
             v.setHeatTag(r == null ? null : r.getHeatTag());
-            v.setPreset(r != null && TsConstants.YES.equals(r.getPresetFlag()));
             out.add(v);
         }
         return out;
@@ -200,7 +180,6 @@ public class TsProductCatalogServiceImpl implements ITsProductCatalogService {
         v.setSpaceShelfStatus(enricher.shelfStatusMap(spaceId, ShelfObjTypeEnum.PRODUCT, one).get(v.getProductId()));
         TsPrdSpaceRel r = enricher.productRelMap(spaceId, one).get(v.getProductId());
         v.setHeatTag(r == null ? null : r.getHeatTag());
-        v.setPreset(r != null && TsConstants.YES.equals(r.getPresetFlag()));
     }
 
     private void copyCard(P1ProductDTO d, TsProductCardVo v) {

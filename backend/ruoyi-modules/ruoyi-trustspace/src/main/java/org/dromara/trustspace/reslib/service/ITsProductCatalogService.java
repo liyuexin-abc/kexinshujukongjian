@@ -11,7 +11,8 @@ import java.util.List;
 /**
  * 数据产品目录（P10/P11）
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
+ * 版本：v2.1.0  创建：AI研发  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-7：移除 preset；目录只展示在架 ON
  *
  * @author AI研发
  */
@@ -23,9 +24,6 @@ public interface ITsProductCatalogService {
 
     /** 按 ID 批量取卡片（方案关联 / 门户推荐复用） */
     List<TsProductCardVo> cardsByIds(List<Long> productIds);
-
-    /** 预置产品到本空间（写 ts_prd_space_rel.preset_flag=1 + 上架申请） */
-    Long preset(Long productId, String shelfDesc);
 
     /** 维护热度标签（HOT/ACTIVE/NEW/null） */
     void setHeatTag(Long productId, String heatTag);

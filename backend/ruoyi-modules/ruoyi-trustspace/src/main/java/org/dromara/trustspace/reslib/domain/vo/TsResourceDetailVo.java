@@ -28,6 +28,4 @@ public class TsResourceDetailVo extends TsResourceCardVo {
     private List<P1ResourceFieldDTO> fields;
     /** 关联产品（同主体在架产品，按交易额倒序，≤6） */
     private List<TsProductCardVo> relatedProducts;
-    /** 本资源的申请记录（登录人可见范围） */
-    private List<TsResApplyVo> applyRecords;
 }

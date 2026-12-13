@@ -32,6 +32,4 @@ public class TsResourceQueryBo {
     /** visitCount / updateTime / resourceName */
     private String orderBy;
     private Boolean asc;
-    /** 仅看已在当前空间上架 */
-    private Boolean onShelfOnly;
 }

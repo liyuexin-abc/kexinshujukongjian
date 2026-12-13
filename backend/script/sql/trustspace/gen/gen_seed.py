@@ -517,8 +517,7 @@ def gen_shelf():
                 off_time=t + timedelta(hours=4) if atype == 'OFF' else None, shelf_user_id=admin if st == 'APPROVED' else None,
                 shelf_user_name='李明' if st == 'APPROVED' else None, last_apply_id=aid, **audit(applicant, UDEPT[applicant], t))
             if j < 4:
-                ins('ts_prd_space_rel', rel_id=IDS.next('rel', 82000), space_id=sp, product_id=pid, heat_tag=['HOT', 'ACTIVE', 'NEW', None][j],
-                    preset_flag='1' if j < 2 else '0', create_by=admin, create_time=t)
+                ins('ts_prd_space_rel', rel_id=IDS.next('rel', 82000), space_id=sp, product_id=pid, heat_tag=['HOT', 'ACTIVE', 'NEW', None][j])
 
 
 # ----------------------------------------------------------------------------- 4. 生态伙伴 / 资质 / 能力 / 推荐
@@ -769,24 +768,10 @@ SOLUTIONS = {}
 
 
 def gen_reslib():
-    section('8. 资源使用申请 / 解决方案库')
-    for t in ['ts_solution_ref', 'ts_solution_rel', 'ts_solution', 'ts_res_apply']:
+    section('8. 解决方案库')
+    for t in ['ts_solution_ref', 'ts_solution_rel', 'ts_solution']:
         LINES.append(f"delete from {t};")
-    for code in IND_CODES:
-        sp = SPACES[code]
-        for j, st in enumerate(['APPROVED', 'PENDING', 'REJECTED'] if code in ('FIN', 'IND') else ['APPROVED', 'PENDING']):
-            rid, rname, sid, sname, sec = RESOURCES[code][j]
-            t = days_ago(R.randint(1, 30))
-            u = pick(MANAGERS)
-            aid = IDS.next('resapply', 100000)
-            ins('ts_res_apply', apply_id=aid, apply_no=biz_no('ZY', t.date()), space_id=sp, resource_id=rid, resource_name=rname,
-                purpose=f'用于{IND_NAME[code]}客户「{pick(SUBJECTS["BUYER"])[1]}」需求方案验证与样例分析。', period_from=t.date(), period_to=(t + timedelta(days=90)).date(),
-                use_scope=['DEPT', 'CROSS_DEPT', 'EXTERNAL'][j], contact_name=UNAME[u], contact_phone='1380100' + str(u)[-4:], need_consult='1' if j == 1 else '0',
-                apply_status=st, audit_remark={'APPROVED': '同意，注意敏感字段脱敏使用', 'REJECTED': '对外服务需签署数据使用协议后再申请', 'PENDING': None}[st], apply_time=t, **audit(u, UDEPT[u], t))
-            if st == 'PENDING':
-                ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='SPACE', todo_type='RES_APPLY', title=f'资源「{rname}」使用申请待审批', biz_type='RES_APPLY', biz_id=aid,
-                    biz_no=None, route_path='/space-admin/reslib/resource', perms='ts:resource:detail', assignee_type='ROLE', assignee_id='ts_admin', submitter_id=u,
-                    priority='MEDIUM', status='PENDING', done_by=None, done_time=None, **audit(u, UDEPT[u], t))
+    # 资源便捷申请种子已于 2026-12-13（F-7）移除：运营资源库只展示在架对象
 
     sol_topics = {
         'FIN': ['小微企业信贷风控数据解决方案', '供应链金融应收账款确权方案', '普惠金融客群画像方案'],

@@ -4,7 +4,6 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
-import org.dromara.common.idempotent.annotation.RepeatSubmit;
 import org.dromara.common.log.annotation.Log;
 import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -22,7 +21,9 @@ import java.util.List;
 /**
  * 运营资源库 · 数据产品目录（P10 目录 / P11 详情）
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
+ * 目录 = 当前空间在架 ON 的一期数据产品；热度标签仅对在架产品维护。
+ * 版本：v2.1.0  创建：AI研发  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-7：目录只展示在架 ON；移除预置上架端点；heatTag 权限改 ts:product:heatTag
  *
  * @author AI研发
  */
@@ -34,7 +35,7 @@ public class TsProductCatalogController extends BaseController {
 
     private final ITsProductCatalogService service;
 
-    /** 产品目录（卡片分页；heatTag / presetOnly 基于当前空间绑定） */
+    /** 产品目录（卡片分页，仅当前空间在架 ON；heatTag 快捷筛选基于当前空间绑定） */
     @SaCheckPermission("ts:product:query")
     @GetMapping("/list")
     public TableDataInfo<TsProductCardVo> list(TsProductQueryBo bo, PageQuery pageQuery) {
@@ -55,17 +56,8 @@ public class TsProductCatalogController extends BaseController {
         return R.ok(service.cardsByIds(ids.size() > 50 ? ids.subList(0, 50) : ids));
     }
 
-    /** 预置产品到本空间 → 生成上架申请待审 */
-    @SaCheckPermission("ts:product:preset")
-    @Log(title = "预置产品到空间", businessType = BusinessType.INSERT)
-    @RepeatSubmit
-    @PostMapping("/{productId}/preset")
-    public R<Long> preset(@PathVariable @NotNull Long productId, @RequestParam(required = false) String shelfDesc) {
-        return R.ok("已发起上架申请", service.preset(productId, shelfDesc));
-    }
-
     /** 设置热度标签（HOT/ACTIVE/NEW，空=清除） */
-    @SaCheckPermission("ts:product:preset")
+    @SaCheckPermission("ts:product:heatTag")
     @Log(title = "产品热度标签", businessType = BusinessType.UPDATE)
     @PutMapping("/{productId}/heatTag")
     public R<Void> heatTag(@PathVariable @NotNull Long productId, @RequestParam(required = false) String heatTag) {

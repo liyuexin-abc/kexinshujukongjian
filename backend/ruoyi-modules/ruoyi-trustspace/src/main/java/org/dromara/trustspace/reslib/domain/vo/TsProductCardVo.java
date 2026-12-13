@@ -39,8 +39,6 @@ public class TsProductCardVo implements Serializable {
     private BigDecimal tradeAmount;
     /** 字典 ts_heat_tag：HOT / ACTIVE / NEW */
     private String heatTag;
-    /** 是否已预置到当前空间 */
-    private Boolean preset;
     private Long visitCount;
     private String spaceShelfStatus;
     private Date updateTime;

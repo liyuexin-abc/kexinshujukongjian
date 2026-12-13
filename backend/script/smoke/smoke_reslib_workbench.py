@@ -2,11 +2,12 @@
 # -*- coding: utf-8 -*-
 """
 山西（太原）可信数据空间 · 二期 — 接口冒烟：运营资源库（P08–P13）+ 两端工作台 + 通用待办
-版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
+版本：v2.1.0  创建：AI研发  日期：2026-12-11
+修改记录：2026-12-13 v2.1.0 架构师 F-7：目录 = 本空间在架 ON；移除便捷申请 / 申请列表 / 预置上架 / preset 字段相关断言
 
 覆盖：
-  资源目录分页/分类树/详情(字段/关联产品/申请记录)/排序白名单/便捷申请(校验+成功)/申请列表数据权限/预置上架(生成申请+待办+重复拦截)
-  产品目录分页/热度筛选/预置筛选/详情/批量卡片/预置/热度标签
+  资源目录(仅本空间在架 ON)分页/分类树/详情(字段/关联产品)/排序白名单/未上架资源详情被拒/未选空间被拒/旧端点 apply & preset 已下线
+  产品目录(仅本空间在架 ON)分页/热度筛选/详情/批量卡片/热度标签(仅在架可维护)/旧端点 preset 已下线
   方案列表(非管理员不见他人草稿)/已发布/详情/新建(校验)/编辑/发布/下架/删除/引用
   空间端工作台(指标/趋势/待办/周期校验/跨空间越权)、生态端工作台(ALL/SELF 范围)、待办 list/count
 
@@ -18,12 +19,21 @@ import datetime as dt
 import os
 import random
 import string
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from smoke_space_flow import Client  # noqa: E402
 
 PASS = FAIL = 0
+
+
+def sql(q):
+    """psql -tAc 单值查询（对账用）"""
+    env = dict(os.environ, PGPASSWORD=os.environ.get('TS_DB_PASSWORD', 'trustspace123'))
+    r = subprocess.run(['psql', '-h', os.environ.get('TS_DB_HOST', 'localhost'), '-U', os.environ.get('TS_DB_USER', 'trustspace'),
+                        '-d', os.environ.get('TS_DB_NAME', 'trustspace'), '-tAc', q], capture_output=True, text=True, env=env)
+    return r.stdout.strip()
 
 
 def check(name, cond, detail=''):
@@ -52,6 +62,7 @@ def main():
     SP = {'X-Space-Id': '1001'}
     for c in (admin, mgr, op):
         c.s.headers.update(SP)
+    r2 = Client(a.base, a.redis_pwd); r2.login('ts_manager3', 'admin123'); r2.s.headers.update(SP)  # 二部客户经理，同空间（方案草稿可见性断言用）
 
     print('== 1. 数据资源目录')
     r = mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=12)
@@ -67,8 +78,11 @@ def main():
     check('非白名单排序被忽略不报错', r['code'] == 200, r)
     r = mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=200)
     check('分页上限 100', r['code'] == 200 and len(r['rows']) <= 100, len(r['rows']))
-    r = mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=5, onShelfOnly='true')
-    check('仅看本空间在架', r['code'] == 200 and all(x['spaceShelfStatus'] == 'ON' for x in r['rows']), r)
+    check('目录全部为本空间在架 ON（F-7）', all(x['spaceShelfStatus'] == 'ON' for x in mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=100)['rows']))
+    on_cnt = int(sql("select count(*) from ts_shelf_item where space_id=1001 and obj_type='RESOURCE' and shelf_status='ON'"))
+    check('目录 total 与 ts_shelf_item ON 对账一致', mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=1)['total'] == on_cnt, on_cnt)
+    r = mgr.s.get(a.base + '/trustspace/reslib/resource/list', headers={**mgr._h(), 'X-Space-Id': None}, params={'pageNum': 1, 'pageSize': 5}).json()
+    check('未选空间（无 X-Space-Id）被拒', r['code'] != 200, r)
     r = mgr.get('/trustspace/reslib/resource/categoryTree')
     check('分类树', r['code'] == 200 and isinstance(r['data'], list) and len(r['data']) > 0, r)
     rid = row0['resourceId']
@@ -82,63 +96,29 @@ def main():
     r = mgr.get('/trustspace/reslib/resource/999999999')
     check('不存在资源返回业务错误', r['code'] != 200, r)
 
-    print('== 2. 便捷申请')
-    today = dt.date.today()
-    body = {'resourceId': rid, 'purpose': '冒烟' + suffix + '：用于客户经理风控画像建模验证，核对字段口径', 'periodFrom': str(today),
-            'periodTo': str(today + dt.timedelta(days=30)), 'useScope': 'DEPT', 'contactName': '赵强', 'contactPhone': '13800000001', 'needConsult': True}
-    r = mgr.post('/trustspace/reslib/resource/apply', dict(body, purpose='太短'))
-    check('申请用途 <10 字被拦截', r['code'] != 200, r)
-    r = mgr.post('/trustspace/reslib/resource/apply', dict(body, contactPhone='123'))
-    check('手机号非 11 位被拦截', r['code'] != 200, r)
-    r = mgr.post('/trustspace/reslib/resource/apply', dict(body, periodTo=str(today - dt.timedelta(days=1))))
-    check('结束早于开始被拦截', r['code'] != 200, r)
-    r = mgr.post('/trustspace/reslib/resource/apply', dict(body, periodTo=str(today + dt.timedelta(days=400))))
-    check('期限 >12 个月被拦截', r['code'] != 200, r)
-    r = mgr.post('/trustspace/reslib/resource/apply', body)
-    check('便捷申请成功返回 ZY 单号', r['code'] == 200 and str(r['data']).startswith('ZY'), r)
-    apply_no = r.get('data')
+    print('== 2. F-7 下线端点 / 未上架对象不可见')
+    off_rid = sql("select obj_id from ts_shelf_item where space_id=1001 and obj_type='RESOURCE' and shelf_status<>'ON' limit 1") \
+        or sql("select resource_id from ts_p1_data_resource where resource_id not in (select obj_id from ts_shelf_item where space_id=1001 and obj_type='RESOURCE') limit 1")
+    if off_rid:
+        r = mgr.get(f'/trustspace/reslib/resource/{off_rid}')
+        check('非本空间在架资源详情被拒', r['code'] != 200, r)
+    r = mgr.post('/trustspace/reslib/resource/apply', {'resourceId': rid, 'purpose': 'x' * 20})
+    check('便捷申请端点已下线（404/405/403）', r.get('code') != 200, r)
     r = mgr.get('/trustspace/reslib/resource/apply/list', resourceId=rid, pageNum=1, pageSize=10)
-    check('本人可见刚提交申请且手机号脱敏', any(x['applyNo'] == apply_no and '*' in x['contactPhone'] for x in r['rows']), r)
-    r2 = Client(a.base, a.redis_pwd); r2.login('ts_manager3', 'admin123'); r2.s.headers.update(SP)
-    r = r2.get('/trustspace/reslib/resource/apply/list', resourceId=rid, pageNum=1, pageSize=50)
-    check('其他客户经理看不到该申请（数据权限）', all(x['applyNo'] != apply_no for x in r['rows']), r)
-    r = admin.get('/trustspace/reslib/resource/apply/list', resourceId=rid, pageNum=1, pageSize=50)
-    check('管理员可见全部申请', any(x['applyNo'] == apply_no for x in r['rows']), r)
-    r = op.get('/trustspace/todo/list', endType='SPACE', limit=50)
-    check('操作员收到便捷申请待办', r['code'] == 200 and any(t['bizNo'] == apply_no for t in r['data']), r)
-
-    print('== 3. 预置资源到本空间')
-    r = pure.post(f'/trustspace/reslib/resource/{rid}/preset')
-    check('纯客户经理无 preset 权限', r['code'] != 200, r)
-    # 找一个本空间未上架的资源
-    cand = None
-    for x in mgr.get('/trustspace/reslib/resource/list', pageNum=1, pageSize=100)['rows']:
-        if not x['spaceShelfStatus']:
-            cand = x['resourceId']; break
-    check('找到未上架资源用于预置', cand is not None)
-    before = admin.get('/trustspace/workbench/space')['data']
-    pend_before = next(m['value'] for m in before['metrics'] if m['key'] == 'pendingShelf')
-    r = admin.post(f'/trustspace/reslib/resource/{cand}/preset', shelfDesc='冒烟预置' + suffix)
-    check('管理员预置成功返回 applyId', r['code'] == 200 and r['data'], r)
-    r = admin.get(f'/trustspace/reslib/resource/{cand}')
-    check('预置后资源在本空间状态 AUDITING', r['data']['spaceShelfStatus'] == 'AUDITING', r['data'].get('spaceShelfStatus'))
-    r = admin.post(f'/trustspace/reslib/resource/{cand}/preset')
-    check('重复预置被拦截', r['code'] != 200, r)
-    after = admin.get('/trustspace/workbench/space')['data']
-    pend_after = next(m['value'] for m in after['metrics'] if m['key'] == 'pendingShelf')
-    check('工作台待处理上架申请 +1', float(pend_after) == float(pend_before) + 1, (pend_before, pend_after))
-    r = admin.s.post(a.base + f'/trustspace/reslib/resource/{cand}/preset', headers=admin._h({'X-Space-Id': '1008'})).json()
-    check('停用空间不可预置', r['code'] != 200, r)
+    check('申请列表端点已下线', r.get('code') != 200, r)
+    r = admin.post(f'/trustspace/reslib/resource/{rid}/preset')
+    check('资源预置端点已下线', r.get('code') != 200, r)
+    check('菜单不再含 preset / apply 按钮', sql("select count(*) from sys_menu where perms in ('ts:resource:preset','ts:resource:apply','ts:product:preset')") == '0')
+    check('ts_res_apply 表已移除', sql("select count(*) from information_schema.tables where table_name='ts_res_apply'") == '0')
 
     print('== 4. 数据产品目录')
     r = mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=12)
     check('产品目录分页', r['code'] == 200 and r['total'] > 0, r)
     p0 = r['rows'][0]
-    check('产品卡片含 heatTag/preset/visitCount', all(k in p0 for k in ('heatTag', 'preset', 'visitCount')), p0)
+    check('产品卡片含 heatTag/visitCount 且不再下发 preset', all(k in p0 for k in ('heatTag', 'visitCount')) and 'preset' not in p0, p0)
+    check('产品目录全部为本空间在架 ON（F-7）', all(x['spaceShelfStatus'] == 'ON' for x in mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=100)['rows']))
     r = mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=50, heatTag='HOT')
     check('热度 HOT 快捷筛选', r['code'] == 200 and len(r['rows']) > 0 and all(x['heatTag'] == 'HOT' for x in r['rows']), r)
-    r = mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=50, presetOnly='true')
-    check('仅预置筛选', r['code'] == 200 and all(x['preset'] for x in r['rows']), r)
     r = mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=5, orderBy='tradeAmount', asc='false')
     ta = [float(x['tradeAmount'] or 0) for x in r['rows']]
     check('按交易额倒序', ta == sorted(ta, reverse=True), ta)
@@ -150,17 +130,24 @@ def main():
     ids = ','.join(str(x['productId']) for x in mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=3)['rows'])
     r = mgr.get('/trustspace/reslib/product/cards', ids=ids)
     check('批量卡片按入参顺序', r['code'] == 200 and [str(x['productId']) for x in r['data']] == ids.split(','), r)
-    candp = next((x['productId'] for x in mgr.get('/trustspace/reslib/product/list', pageNum=1, pageSize=100)['rows'] if not x['spaceShelfStatus']), None)
-    check('找到未上架产品', candp is not None)
+    candp = pid
     r = admin.post(f'/trustspace/reslib/product/{candp}/preset')
-    check('预置产品成功', r['code'] == 200, r)
-    r = admin.get(f'/trustspace/reslib/product/{candp}')
-    check('预置后 preset=true 且 AUDITING', r['data']['preset'] is True and r['data']['spaceShelfStatus'] == 'AUDITING', r['data'])
+    check('产品预置端点已下线', r.get('code') != 200, r)
+    r = pure.put(f'/trustspace/reslib/product/{candp}/heatTag', heatTag='NEW')
+    check('纯客户经理无 ts:product:heatTag 权限', r['code'] != 200, r)
+    old_heat = admin.get(f'/trustspace/reslib/product/{candp}')['data'].get('heatTag')
     r = admin.put(f'/trustspace/reslib/product/{candp}/heatTag', heatTag='NEW')
     check('设置热度标签', r['code'] == 200, r)
     check('热度标签回显 NEW', admin.get(f'/trustspace/reslib/product/{candp}')['data']['heatTag'] == 'NEW')
     r = admin.put(f'/trustspace/reslib/product/{candp}/heatTag', heatTag='BAD')
     check('非法热度标签被拦截', r['code'] != 200, r)
+    admin.put(f'/trustspace/reslib/product/{candp}/heatTag', heatTag=old_heat or None)  # 还原
+    off_pid = sql("select product_id from ts_p1_data_product where product_id not in (select obj_id from ts_shelf_item where space_id=1001 and obj_type='PRODUCT' and shelf_status='ON') limit 1")
+    if off_pid:
+        r = admin.put(f'/trustspace/reslib/product/{off_pid}/heatTag', heatTag='HOT')
+        check('未在架产品不可维护热度标签', r['code'] != 200, r)
+        r = mgr.get(f'/trustspace/reslib/product/{off_pid}')
+        check('非本空间在架产品详情被拒', r['code'] != 200, r)
 
     print('== 5. 场景解决方案')
     r = mgr.get('/trustspace/reslib/solution/list', pageNum=1, pageSize=20)

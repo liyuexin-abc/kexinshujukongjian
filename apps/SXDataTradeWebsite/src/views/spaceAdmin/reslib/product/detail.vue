@@ -1,10 +1,11 @@
 <!--
   标题：      spaceAdmin/reslib/product/detail.vue
   功能：      P11 数据产品详情抽屉：产品信息 / 定价与交付 / 产品说明（富文本过滤脚本）/ 应用场景（≤6）/ 落地案例 / 样例与 API 文档 / 同主体关联产品（≤6）；
-              管理员操作：预置到本空间、维护热度标签（HOT / ACTIVE / NEW / 清除）。
+              管理员操作：维护热度标签（HOT / ACTIVE / NEW / 清除）。
   说明：      数据来源 GET /trustspace/reslib/product/{id}（后端埋访问点）；scenesJson / casesJson 为一期 JSON 原文，前端解析。
-  当前版本：   2.0
+  当前版本：   2.1
   创建信息：   AI研发 2026-12-11
+  修改记录：   2026-12-13 v2.1 架构师 F-7：移除预置到本空间（上架申请统一走 P07 候选）；热度标签权限改 ts:product:heatTag
 -->
 <template>
   <el-drawer :model-value="modelValue" size="860px" destroy-on-close @update:model-value="emit('update:modelValue', $event)">
@@ -12,7 +13,6 @@
       <div class="flex items-center gap-2">
         <el-tag v-if="d?.heatTag" size="small" :type="heatType(d.heatTag)" effect="dark">{{ dictLabel(ts_heat_tag, d.heatTag) }}</el-tag>
         <b class="text-base">{{ d?.productName || '产品详情' }}</b>
-        <el-tag v-if="d?.preset" size="small" type="info" effect="plain">已预置</el-tag>
         <span v-if="d?.spaceShelfStatus" :class="pillClass(d.spaceShelfStatus)">{{ shelfLabel(d.spaceShelfStatus) }}</span>
       </div>
     </template>
@@ -79,7 +79,7 @@
     <template #footer>
       <div class="flex items-center">
         <template v-if="d">
-          <span v-hasPermi="['ts:product:preset']" class="flex items-center gap-2 mr-auto">
+          <span v-hasPermi="['ts:product:heatTag']" class="flex items-center gap-2 mr-auto">
             <span class="text-xs text-gray-400">热度标签</span>
             <el-select :model-value="d.heatTag || ''" size="small" style="width: 120px" @change="changeHeat">
               <el-option label="无" value="" />
@@ -89,15 +89,14 @@
         </template>
         <span class="flex-1" />
         <el-button @click="emit('update:modelValue', false)">关闭</el-button>
-        <el-button v-if="d && !d.spaceShelfStatus" v-hasPermi="['ts:product:preset']" type="primary" :loading="presetting" @click="doPreset">预置到本空间</el-button>
       </div>
     </template>
   </el-drawer>
 </template>
 
 <script setup lang="ts">
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { getProductDetail, presetProduct, setProductHeatTag } from '@/api/trustspace/reslib';
+import { ElMessage } from 'element-plus';
+import { getProductDetail, setProductHeatTag } from '@/api/trustspace/reslib';
 import type { TsProductDetailVo } from '@/api/trustspace/reslib/types';
 import { industryOf, pillClass } from '@/enums/trustspace';
 import { fmtAmount, fmtPrice, fmtTime } from '@/utils/trustspace/format';
@@ -140,22 +139,6 @@ const safeHtml = (s?: string) => (s || '—')
   .replace(/javascript:/gi, '');
 const prettyJson = (s?: string) => { if (!s) return '—'; try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s; } };
 
-const presetting = ref(false);
-const doPreset = async () => {
-  if (!d.value) return;
-  const { value } = await ElMessageBox.prompt('预置后将生成上架申请，待空间管理员审批通过后在门户展示。可填写上架说明：', '预置到本空间', {
-    inputType: 'textarea', inputPlaceholder: '≤300 字，可留空', inputValidator: (v) => !v || v.length <= 300 || '不超过 300 字', confirmButtonText: '发起上架申请'
-  });
-  presetting.value = true;
-  try {
-    await presetProduct(d.value.productId, value || undefined);
-    ElMessage.success('已发起上架申请');
-    await load();
-    emit('changed');
-  } finally {
-    presetting.value = false;
-  }
-};
 const changeHeat = async (v: string) => {
   if (!d.value) return;
   await setProductHeatTag(d.value.productId, v || undefined);

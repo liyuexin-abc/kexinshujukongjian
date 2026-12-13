@@ -32,5 +32,4 @@ public class TsProductQueryBo {
     /** tradeCount / price / updateTime */
     private String orderBy;
     private Boolean asc;
-    private Boolean presetOnly;
 }

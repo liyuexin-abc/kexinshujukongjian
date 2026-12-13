@@ -11,6 +11,7 @@ import java.util.Date;
 /**
  * 产品-空间绑定 ts_prd_space_rel（热度标签 / 预置）
  * <p>
+ * 修改记录：2026-12-13 架构师 F-7：移除 preset_flag（不再有预置概念）
  * 版本：v2.0.0-m1  创建：AI研发  日期：2026-12-11
  *
  * @author AI研发
@@ -28,7 +29,6 @@ public class TsPrdSpaceRel implements Serializable {
     private Long productId;
     /** HOT / ACTIVE / NEW */
     private String heatTag;
-    private String presetFlag;
     private Long createBy;
     private Date createTime;
 }

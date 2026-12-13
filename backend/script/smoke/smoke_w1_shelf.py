@@ -419,27 +419,29 @@ def main():
         sql(f"delete from ts_demand_follow where demand_id={did_}")
         sql(f"delete from ts_demand where demand_id={did_}")
 
-    # 7.2 reslib P09 便捷申请预置（ShelfPresetSupport：PENDING 申请 + AUDITING 在架）→ P06 通过 → item ON → 门户 trade 可见
-    # 预置由 ts_operator 发起（ts_admin 发起会触发「提交人≠审核人」），空间上下文 FIN
+    # 7.2 P07 候选 → 提交上架申请（PENDING 申请 + AUDITING 在架）→ 审核通过 → item ON → 门户 trade 可见
+    # F-7（2026-12-13）后运营资源库不再提供预置端点，上架申请唯一入口为 P07 候选；
+    # 由 ts_operator 发起（ts_admin 发起会触发「提交人≠审核人」），空间上下文 FIN
     opr = SpaceClient(a.base, a.redis_pwd, FIN)
     opr.login('ts_operator', 'admin123')
     cand = opr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=50, selectableOnly='true')
     cands = [x for x in cand.get('rows') or [] if x.get('selectable')]
-    ok('7.2 FIN 存在可预置资源候选', len(cands) >= 1, str(cand)[:200])
+    ok('7.2 FIN 存在可上架资源候选', len(cands) >= 1, str(cand)[:200])
     res_id = cands[0]['objId']
-    r = opr.post(f'/trustspace/reslib/resource/{res_id}/preset', shelfDesc='W1 集成预置')
-    preset_apply = r.get('data')
-    ok('7.2 reslib preset 返回 applyId，写入 PENDING 申请 + AUDITING 在架', r.get('code') == 200 and preset_apply
+    r = opr.post('/trustspace/shelf/apply/submit', {'objType': 'RESOURCE', 'objIds': [res_id], 'applyType': 'ON', 'shelfDesc': 'W1 集成上架'})
+    preset_apply = (r.get('data') or [None])[0]
+    ok('7.2 reslib 旧预置端点已下线（F-7）', opr.post(f'/trustspace/reslib/resource/{res_id}/preset').get('code') != 200)
+    ok('7.2 P07 候选提交返回 applyId，写入 PENDING 申请 + AUDITING 在架', r.get('code') == 200 and preset_apply
        and sql(f"select audit_status from ts_shelf_apply where apply_id={preset_apply}") == 'PENDING'
        and sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={res_id}") == 'AUDITING', str(r)[:200])
     before_trade = portal('/trade', pageNum=1, pageSize=100, objType='RESOURCE')
     ok('7.2 审核前门户交易大厅不含 AUDITING 资源', not any(str(x.get('objId')) == str(res_id) for x in before_trade.get('rows') or []))
     r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=100, auditStatusList='PENDING', objType='RESOURCE')
-    ok('7.2 P06 资源审批队列可见预置申请', any(str(x.get('applyId')) == str(preset_apply) for x in r.get('rows') or []))
+    ok('7.2 P07 资源审批队列可见该申请', any(str(x.get('applyId')) == str(preset_apply) for x in r.get('rows') or []))
     p_before = sql(f"select progress_shelf from ts_space where space_id={FIN}")
     sql(f"update ts_space set progress_shelf='0' where space_id={FIN}")   # 制造进度变化以验证 refreshShelfProgress
     r = admin.post('/trustspace/shelf/apply/batchApprove', {'applyIds': [preset_apply], 'remark': '集成通过'})
-    ok('7.2 P06 批量通过预置申请', r.get('code') == 200, str(r)[:200])
+    ok('7.2 P07 批量通过该申请', r.get('code') == 200, str(r)[:200])
     ok('7.2 ts_shelf_item 置 ON + 申请 APPROVED + 待办办结',
        sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={res_id}") == 'ON'
        and sql(f"select audit_status from ts_shelf_apply where apply_id={preset_apply}") == 'APPROVED'

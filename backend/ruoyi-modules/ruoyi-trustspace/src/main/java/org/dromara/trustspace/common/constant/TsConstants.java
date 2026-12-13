@@ -38,8 +38,6 @@ public final class TsConstants {
         public static final String SOLUTION = "FA";
         /** 能力 */
         public static final String CAPABILITY = "NL";
-        /** 资源便捷申请 */
-        public static final String RES_APPLY = "ZY";
         /** 报告任务 */
         public static final String REPORT = "BG";
     }
@@ -57,7 +55,6 @@ public final class TsConstants {
         public static final String PROJECT = "PROJECT";
         public static final String KNOWLEDGE = "KNOWLEDGE";
         public static final String CAPABILITY = "CAPABILITY";
-        public static final String RES_APPLY = "RES_APPLY";
     }
 
     /** 审批日志业务类型（ts_approve_log.biz_type） */
@@ -75,7 +72,6 @@ public final class TsConstants {
         public static final String SHELF_APPLY = "SHELF_APPLY";
         public static final String DEMAND_SHELF = "DEMAND_SHELF";
         public static final String PARTNER_APPLY = "PARTNER_APPLY";
-        public static final String RES_APPLY = "RES_APPLY";
         public static final String DEMAND = "DEMAND";
         public static final String CLUE = "CLUE";
         public static final String OPPORTUNITY = "OPPORTUNITY";

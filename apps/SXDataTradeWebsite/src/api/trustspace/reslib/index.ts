@@ -8,7 +8,7 @@
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
 import type {
-  CategoryNode, TsProductCardVo, TsProductDetailVo, TsProductQuery, TsResApplyBo, TsResApplyVo, TsResourceCardVo,
+  CategoryNode, TsProductCardVo, TsProductDetailVo, TsProductQuery, TsResourceCardVo,
   TsResourceDetailVo, TsResourceQuery, TsSolutionBo, TsSolutionQuery, TsSolutionVo
 } from './types';
 
@@ -28,11 +28,6 @@ export const listResources = (query: TsResourceQuery): AxiosPromise<TsResourceCa
 export const getResourceCategoryTree = (): AxiosPromise<CategoryNode[]> => request({ url: `${BASE}/resource/categoryTree`, method: 'get' });
 export const getResourceDetail = (resourceId: number | string): AxiosPromise<TsResourceDetailVo> =>
   request({ url: `${BASE}/resource/${resourceId}`, method: 'get' });
-export const applyResource = (data: TsResApplyBo): AxiosPromise<string> => request({ url: `${BASE}/resource/apply`, method: 'post', data });
-export const listResApplies = (params: { resourceId?: number | string; applyStatus?: string; pageNum: number; pageSize: number }): AxiosPromise<TsResApplyVo[]> =>
-  request({ url: `${BASE}/resource/apply/list`, method: 'get', params });
-export const presetResource = (resourceId: number | string, shelfDesc?: string): AxiosPromise<number | string> =>
-  request({ url: `${BASE}/resource/${resourceId}/preset`, method: 'post', params: { shelfDesc } });
 
 // ---------------------------------------------------------------- 产品目录 P10/P11
 export const listProducts = (query: TsProductQuery): AxiosPromise<TsProductCardVo[]> =>
@@ -41,8 +36,6 @@ export const getProductDetail = (productId: number | string): AxiosPromise<TsPro
   request({ url: `${BASE}/product/${productId}`, method: 'get' });
 export const listProductCards = (ids: (number | string)[]): AxiosPromise<TsProductCardVo[]> =>
   request({ url: `${BASE}/product/cards`, method: 'get', params: { ids: ids.join(',') } });
-export const presetProduct = (productId: number | string, shelfDesc?: string): AxiosPromise<number | string> =>
-  request({ url: `${BASE}/product/${productId}/preset`, method: 'post', params: { shelfDesc } });
 export const setProductHeatTag = (productId: number | string, heatTag?: string): AxiosPromise<void> =>
   request({ url: `${BASE}/product/${productId}/heatTag`, method: 'put', params: { heatTag } });
 

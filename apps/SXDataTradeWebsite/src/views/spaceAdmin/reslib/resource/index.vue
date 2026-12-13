@@ -1,19 +1,19 @@
 <!--
   标题：      spaceAdmin/reslib/resource/index.vue
   功能：      P08 数据资源目录：左侧分类树 + 顶部检索/筛选 + 卡片分页（12/24/48）+ 排序（访问量/更新时间/名称）；
-              卡片显示二期叠加字段（近 30 天访问量 / 本空间在架状态）；点击进入 P09 详情；管理员可直接「预置到本空间」。
-  说明：      数据来源 GET /trustspace/reslib/resource/list（一期资源经 Gateway），X-Space-Id 自动附加。
-  当前版本：   2.0
+              卡片显示二期叠加字段（近 30 天访问量 / 本空间在架状态）；点击进入 P09 详情。
+  说明：      数据来源 GET /trustspace/reslib/resource/list（仅当前空间在架 ON 的一期资源，经 Gateway 读字段），X-Space-Id 自动附加。
+  当前版本：   2.1
   创建信息：   AI研发 2026-12-11
+  修改记录：   2026-12-13 v2.1 架构师 F-7：目录只展示本空间在架对象；移除「仅看本空间已上架」开关与预置 / 便捷申请入口
 -->
 <template>
   <div class="list-page p-4">
     <div class="page-head">
       <div>
         <div class="page-head__title">数据资源目录</div>
-        <div class="page-head__desc">检索一期已上架数据资源，查看详情、便捷申请，或预置到当前空间（进入上架审批）。</div>
+        <div class="page-head__desc">本空间已上架的数据资源目录；需新增上架对象请到「上架管理 · 上架申请」挑选候选。</div>
       </div>
-      <el-checkbox v-model="query.onShelfOnly" border @change="search">仅看本空间已上架</el-checkbox>
     </div>
 
     <el-row :gutter="16">
@@ -99,7 +99,7 @@
       </el-col>
     </el-row>
 
-    <resource-detail-drawer v-model="detail.visible" :resource-id="detail.id" @changed="load" />
+    <resource-detail-drawer v-model="detail.visible" :resource-id="detail.id" />
   </div>
 </template>
 
@@ -123,7 +123,7 @@ const dateRange = ref<[string, string] | null>(null);
 
 const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: rawSearch, reset } = usePageList<TsResourceQuery, TsResourceCardVo>({
   fetcher: listResources,
-  initialQuery: () => ({ keyword: '', types: [], securityLevels: [], dataScale: undefined, sourceDept: '', onShelfOnly: false, asc: false, orderBy: 'updateTime' }),
+  initialQuery: () => ({ keyword: '', types: [], securityLevels: [], dataScale: undefined, sourceDept: '', asc: false, orderBy: 'updateTime' }),
   pageSize: 12,
   immediate: false
 });

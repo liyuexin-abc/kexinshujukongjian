@@ -37,7 +37,6 @@ export interface TsResourceDetailVo extends TsResourceCardVo {
   sampleJson?: string;
   fields: P1ResourceFieldDTO[];
   relatedProducts: TsProductCardVo[];
-  applyRecords: TsResApplyVo[];
 }
 
 export interface TsResourceQuery extends PageQuery {
@@ -52,42 +51,9 @@ export interface TsResourceQuery extends PageQuery {
   updateTo?: string;
   orderBy?: 'visitCount' | 'updateTime' | 'resourceName';
   asc?: boolean;
-  onShelfOnly?: boolean;
 }
 
-export interface TsResApplyBo {
-  resourceId: number | string;
-  spaceId?: number | string;
-  purpose: string;
-  periodFrom: string;
-  periodTo: string;
-  useScope: 'DEPT' | 'CROSS_DEPT' | 'EXTERNAL';
-  contactName: string;
-  contactPhone: string;
-  needConsult?: boolean;
-  attachmentIds?: (number | string)[];
-}
 
-export interface TsResApplyVo {
-  applyId: number | string;
-  applyNo: string;
-  spaceId?: number | string;
-  resourceId: number | string;
-  resourceName?: string;
-  purpose: string;
-  periodFrom: string;
-  periodTo: string;
-  useScope: string;
-  contactName: string;
-  contactPhone: string;
-  needConsult?: string;
-  applyStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
-  auditRemark?: string;
-  applyTime?: string;
-  createBy?: number | string;
-  createTime?: string;
-  attachments?: AttachmentVo[];
-}
 
 export interface CategoryNode {
   label: string;
@@ -112,7 +78,6 @@ export interface TsProductCardVo {
   tradeCount?: number;
   tradeAmount?: number;
   heatTag?: 'HOT' | 'ACTIVE' | 'NEW' | null;
-  preset?: boolean;
   visitCount: number;
   spaceShelfStatus: ShelfState;
   updateTime?: string;
@@ -140,7 +105,6 @@ export interface TsProductQuery extends PageQuery {
   heatTag?: string;
   orderBy?: 'tradeCount' | 'tradeAmount' | 'price' | 'updateTime';
   asc?: boolean;
-  presetOnly?: boolean;
 }
 
 // ---------------------------------------------------------------- 方案
