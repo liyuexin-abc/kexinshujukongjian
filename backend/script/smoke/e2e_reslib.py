@@ -105,13 +105,14 @@ def main():
 
         # ---------------- P12 场景方案列表 → 新建
         g.PHASE[0] = 'P12-solution-list'
+        # v3.0（阶段 C 墨刀 021/022/023）：表格 → 卡片网格 .sol-card；新建弹窗 ts-dialog--lg；详情抽屉 → 同页二级页 .solution-detail
         page.goto(a.base + '/space-admin/reslib/solution')
-        page.wait_for_selector('.el-table', timeout=15000); page.wait_for_timeout(1000)
+        page.wait_for_selector('.sol-grid', timeout=15000); page.wait_for_timeout(1000)
         g.shot(page, 'reslib_p12_list'); steps += 1
         page.get_by_role('button', name='新建场景方案').click()
-        dlg = page.locator('.el-dialog').last; dlg.wait_for(state='visible'); page.wait_for_timeout(600)
+        dlg = page.locator('.solution-form-dialog').last; dlg.wait_for(state='visible'); page.wait_for_timeout(600)
         name = f'E2E 联调方案 {stamp}'
-        dlg.locator('.el-form-item', has_text='方案名称').locator('input').fill(name)
+        dlg.locator('.el-form-item', has_text='方案标题').locator('input').fill(name)
         dlg.locator('.el-form-item', has_text='所属行业').locator('.el-select').click(); page.wait_for_timeout(300)
         page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first.click(); page.wait_for_timeout(200)
         dlg.get_by_placeholder('20–1000 字').fill('面向中小企业的信贷风控联合建模场景：聚合税务、工商、司法数据，输出企业信用评分，用于银行授信审批。')
@@ -121,17 +122,17 @@ def main():
         assert page.locator('.el-message--success').count() >= 1, '创建草稿未提示成功'
         page.get_by_placeholder('方案名称 / 编号').fill(name) if page.get_by_placeholder('方案名称 / 编号').count() else None
         page.get_by_role('button', name='查询').click(); page.wait_for_timeout(1200)
-        row = page.locator('.el-table__row', has_text=name).first
+        row = page.locator('.sol-card', has_text=name).first
         assert row.count() == 1, '新建方案未出现在列表'
         g.shot(page, 'reslib_p12_created'); steps += 1
 
-        # ---------------- P13 详情抽屉 → 发布 → 下线
+        # ---------------- P13 详情二级页 → 发布 → 下线
         g.PHASE[0] = 'P13-solution-detail'
         row.locator('b.link').click()
-        d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
+        d = page.locator('.solution-detail'); d.wait_for(state='visible'); page.wait_for_timeout(1200)
         assert name in d.inner_text()
-        for tab in ['架构图', '关联产品', '关联资源', '落地案例', '附件']:
-            d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(250)
+        for sec in ['场景概述', '解决思路', '技术架构', '所用数据产品 / 资源', '落地案例简介', '方案附件']:
+            assert d.locator('.ts-card__title', has_text=sec).count() >= 1, f'P13 缺少分区 {sec}'
         g.shot(page, 'reslib_p13_detail'); steps += 1
         d.get_by_role('button', name='发布到门户').click(); page.wait_for_timeout(500)
         page.locator('.el-message-box__btns .el-button--primary').click(); page.wait_for_timeout(1500)
@@ -141,7 +142,8 @@ def main():
         page.locator('.el-message-box__btns .el-button--primary').click(); page.wait_for_timeout(1500)
         assert '已下架' in d.inner_text(), '下架后状态应为已下架'
         g.shot(page, 'reslib_p13_offline'); steps += 1
-        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        d.get_by_role('button', name='返回目录').first.click(); page.wait_for_timeout(800)
+        assert page.locator('.sol-grid').count() >= 1, '返回目录后方案列表未恢复'
 
         br.close()
 
