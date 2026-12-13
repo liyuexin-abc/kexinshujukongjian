@@ -1,0 +1,175 @@
+# ------------------------------------------------------------------
+# 标题：      10-backend.yaml
+# 功能：      二期后端 ruoyi-admin（Spring Boot 3.5 / Undertow :8080）无状态 Deployment + Service + HPA + PDB
+# 说明：      无状态依据：会话 / 验证码 / 字典缓存在 Redis，附件与报告文件在 S3 对象存储（TS_REPORT_STORE=oss），
+#             本地仅写日志（emptyDir）。镜像由 backend/ruoyi-admin/Dockerfile 构建：
+#               cd backend && mvn -B -DskipTests -pl ruoyi-admin -am package
+#               docker build -t <registry>/trustspace/backend:2.0.0 ruoyi-admin/
+#             探针使用 /actuator/health（application.yml security.excludes 已放行，仅返回状态）；对外由 Ingress 屏蔽 /actuator。
+# 当前版本：   1.0
+# 创建信息：   AI研发（架构师） 2026-12-13
+# 修改记录：   -
+# ------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trustspace-backend
+  namespace: trustspace
+  labels:
+    app: trustspace-backend
+    app.kubernetes.io/part-of: trustspace-phase2
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: trustspace-backend
+  template:
+    metadata:
+      labels:
+        app: trustspace-backend
+        app.kubernetes.io/part-of: trustspace-phase2
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8080"
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: false            # 基础镜像 bellsoft/liberica-openjdk-rocky 以 root 启动；如需非 root 请在 Dockerfile 加 USER
+        fsGroup: 1000
+      affinity:
+        podAntiAffinity:               # 两副本尽量分布到不同节点
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: trustspace-backend
+      containers:
+        - name: backend
+          image: registry.example.com/trustspace/backend:2.0.0     # 替换为实际镜像
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: trustspace-backend-config
+            - secretRef:
+                name: trustspace-backend-secret
+          env:
+            # Spring 支持松绑定：TRUSTSPACE_PHASE1_MODE → trustspace.phase1.mode；下面两项把 ConfigMap 的键映射到 yml 占位符名
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1.5Gi"
+            limits:
+              cpu: "2"
+              memory: "2.5Gi"            # 与 JAVA_OPTS -Xmx2g 匹配，预留 Metaspace / 直接内存
+          startupProbe:                   # 冷启动约 20–40 s（沙箱 21 s）
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 24          # 最长 2 分钟
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:                      # 让 Service 先摘流量，再优雅停机
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+          volumeMounts:
+            - name: logs
+              mountPath: /ruoyi/server/logs
+            - name: temp
+              mountPath: /ruoyi/server/temp
+      volumes:
+        - name: logs
+          emptyDir: {}                    # 日志建议由 sidecar / DaemonSet（Filebeat、Loki）采集 stdout；sys-*.log 仅临时
+        - name: temp
+          emptyDir:
+            sizeLimit: 2Gi                # 导出 Excel / 报告临时文件
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trustspace-backend
+  namespace: trustspace
+  labels:
+    app: trustspace-backend
+spec:
+  type: ClusterIP
+  selector:
+    app: trustspace-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+  sessionAffinity: None                   # 无状态：不做会话粘滞（Sa-Token 在 Redis）
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: trustspace-backend
+  namespace: trustspace
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: trustspace-backend
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: trustspace-backend
+  namespace: trustspace
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: trustspace-backend

@@ -1,0 +1,36 @@
+# ------------------------------------------------------------------
+# 标题：      30-ingress.yaml
+# 功能：      对外入口（nginx-ingress）：全部流量 → 前端 Service（其内 Nginx 再把 /prod-api/ 反代到后端）
+# 说明：      单入口便于同源（无 CORS、Cookie 简单）。如需 Ingress 直达后端，可追加 path /prod-api → trustspace-backend:8080 并配 rewrite。
+#             TLS：cert-manager 自动签发或手工 Secret；分域方案（docs/12 06 §五 方案 B）只需改 host。
+# 当前版本：   1.0
+# 创建信息：   AI研发（架构师） 2026-12-13
+# 修改记录：   -
+# ------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: trustspace
+  namespace: trustspace
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"     # SSE 长连接
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  tls:
+    - hosts: [space.example.com]
+      secretName: trustspace-tls
+  rules:
+    - host: space.example.com                                 # 替换为实际域名
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: trustspace-frontend
+                port:
+                  number: 80
