@@ -2,10 +2,11 @@
  * 标题：      api/trustspace/portal/types.ts
  * 功能：      子空间门户（免登录）接口类型，与后端 org.dromara.trustspace.portal.domain.{vo,bo} 严格一致
  * 说明：      slug = fin/cul/med/ind/geo/met/log（空间编码小写）；所有联系方式字段后端已脱敏。
- * 当前版本：   2.1
+ * 当前版本：   2.2
  * 创建信息：   AI研发（W2） 2026-12-11
  * 修改记录：   2026-12-12 AI研发（W2）PortalConsultBo.consultType（ORDER）；PortalAboutVo 联系人脱敏字段
  *             2026-12-12 AI研发（W2）第 5 轮：PortalVisitBo COLUMN / objName；PortalKnowledgeVo（W4 公开知识）
+ *             2026-12-13 AI研发（W2）R7：PortalNewsVo / PortalNewsQuery（F-3 新闻中心）；PortalDemandPublishBo / PortalDemandMineVo（F-15 门户发布需求）
  */
 import type { PageQuery, ApproveLogVo, AttachmentVo } from '../types';
 
@@ -363,4 +364,60 @@ export interface PortalJoinVo {
   applyTime?: string;
   qualifications: AttachmentVo[];
   logs: ApproveLogVo[];
+}
+
+/** 子空间新闻（F-3，TsPortalNewsVo；列表 / top 不含 content，详情含） */
+export interface PortalNewsVo {
+  newsId: number | string;
+  title: string;
+  summary?: string;
+  coverUrl?: string;
+  content?: string;
+  source?: string;
+  author?: string;
+  publishTime?: string;
+  topFlag?: string;
+  readCount?: number;
+}
+
+export interface PortalNewsQuery extends PageQuery {
+  keyword?: string;
+}
+
+/** 门户发布需求（F-15）：TsDemandBo 子集，spaceId / ownerDeptId / saveAsDraft 由后端按 slug 处理 */
+export interface PortalDemandPublishBo {
+  demandName: string;
+  proposerType?: string;
+  proposerName: string;
+  industryCode: string;
+  demandType: string;
+  urgency?: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  expectedDate?: string;
+  description: string;
+  tags?: string;
+  contactName?: string;
+  contactPhone?: string;
+  attachmentOssIds?: Array<number | string>;
+}
+
+/** 我发布的需求（TsDemandMineVo） */
+export interface PortalDemandMineVo {
+  demandId: number | string;
+  demandNo: string;
+  demandName: string;
+  industryCode?: string;
+  demandType?: string;
+  urgency?: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  description?: string;
+  demandStatus?: string;
+  followCount?: number;
+  shelfStatus?: string;
+  auditStatus?: string;
+  auditRemark?: string;
+  publishTime?: string;
+  createTime?: string;
 }

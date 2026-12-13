@@ -92,7 +92,7 @@ export const usePortal = () => {
   };
 
   /** 栏目开关联动：config 已过滤 enabled=false 的栏目；访问已关闭栏目 URL → 跳回 home 并提示（home 恒开放；配置为空时不拦截） */
-  const COLUMN_OF_ROUTE: Record<string, string> = { SpacePortalTrade: 'trade', SpacePortalProduct: 'trade', SpacePortalResource: 'trade', SpacePortalDemand: 'demand', SpacePortalDemandDetail: 'demand', SpacePortalMerchant: 'merchant', SpacePortalAbout: 'about', SpacePortalJoin: 'join' };
+  const COLUMN_OF_ROUTE: Record<string, string> = { SpacePortalTrade: 'trade', SpacePortalProduct: 'trade', SpacePortalResource: 'trade', SpacePortalDemand: 'demand', SpacePortalDemandDetail: 'demand', SpacePortalMerchant: 'merchant', SpacePortalNews: 'news', SpacePortalNewsDetail: 'news', SpacePortalAbout: 'about', SpacePortalJoin: 'join' };
   watch(
     [() => route.name, () => spaceStore.portalColumns],
     ([name, cols]) => {

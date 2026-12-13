@@ -1,11 +1,12 @@
 <!--
   标题：      spacePortal/home/index.vue
-  功能：      子空间门户首页：Hero + Banner 轮播（≤5）/ 统计条 / 热门产品 8 / 最新需求 6 / 推荐数商 / 场景方案 / 核心优势
+  功能：      子空间门户首页：Hero + Banner 轮播（≤5）/ 统计条 / 热门产品 8 / 最新需求 6 / 推荐数商 / 空间资讯 3（F-3）/ 场景方案 / 核心优势
   说明：      数据来源 GET /trustspace/portal/{slug}/home（匿名）；7 个行业仅靠 var(--sp-*) 主题变量区分，不写任何行业分支；
               空间停用 / 不存在时渲染 PortalError。
-  当前版本：   2.0
+  当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
+              2026-12-13 AI研发（W2）R7 F-3：新增「空间资讯」区块（GET /news/top?limit=3 三卡横排，无数据隐藏）
 -->
 <template>
   <div v-loading="loading" class="sp-home">
@@ -57,7 +58,24 @@
         </div>
       </portal-section>
 
-      <portal-section v-if="data.solutions.length" title="场景解决方案" subtitle="面向行业典型场景的数据产品组合方案" tint>
+      <portal-section v-if="news.length" title="空间资讯" subtitle="空间动态、政策解读与生态活动" :more="to('news')" tint>
+        <div class="grid grid--3">
+          <article v-for="n in news" :key="n.newsId" class="news" :class="{ 'is-top': n.topFlag === '1' }" @click="go(`news/${n.newsId}`)">
+            <div class="news__cover">
+              <img v-if="n.coverUrl" :src="n.coverUrl" :alt="n.title" />
+              <div v-else class="news__cover-ph"><el-icon :size="28"><document /></el-icon></div>
+              <span v-if="n.topFlag === '1'" class="sp-tag sp-tag--orange news__top">置顶</span>
+            </div>
+            <div class="news__body">
+              <div class="news__title">{{ n.title }}</div>
+              <div class="news__summary">{{ n.summary }}</div>
+              <div class="news__meta"><span>{{ n.source || n.author || '空间运营' }}</span><span>{{ fmtDate(n.publishTime) }}</span></div>
+            </div>
+          </article>
+        </div>
+      </portal-section>
+
+      <portal-section v-if="data.solutions.length" title="场景解决方案" subtitle="面向行业典型场景的数据产品组合方案">
         <div class="grid grid--2">
           <div v-for="s in data.solutions" :key="s.solutionId" class="sol">
             <img v-if="s.archUrl" :src="s.archUrl" class="sol__img" alt="" />
@@ -87,8 +105,8 @@
 <script setup lang="ts">
 import { Lock, Connection, Medal, Service, Star } from '@element-plus/icons-vue';
 import type { Component } from 'vue';
-import { getPortalHome } from '@/api/trustspace/portal';
-import type { PortalHomeVo, PortalPartnerVo } from '@/api/trustspace/portal/types';
+import { getPortalHome, getPortalNewsTop } from '@/api/trustspace/portal';
+import type { PortalHomeVo, PortalNewsVo, PortalPartnerVo } from '@/api/trustspace/portal/types';
 import { fmtAmount, fmtDate } from '@/utils/trustspace/format';
 import { usePortal } from '../components/usePortal';
 import PortalPreviewBar from '../components/PortalPreviewBar.vue';
@@ -119,7 +137,19 @@ const ICONS: Record<string, Component> = { Lock, Connection, Medal, Service };
 const iconOf = (name: string) => ICONS[name] || Star;
 const openPartner = (p: PortalPartnerVo) => router.push({ path: to('merchant'), query: { id: String(p.partnerId) } });
 
-const fetch = () => load(async () => (data.value = (await getPortalHome(slug.value)).data));
+/** F-3 空间资讯：置顶 / 最新 3 条；接口失败或无数据时隐藏区块（不影响首页主数据加载态） */
+const news = ref<PortalNewsVo[]>([]);
+const fetchNews = async () => {
+  try {
+    news.value = ((await getPortalNewsTop(slug.value, 3)).data || []).slice(0, 3);
+  } catch {
+    news.value = [];
+  }
+};
+const fetch = () => {
+  fetchNews();
+  return load(async () => (data.value = (await getPortalHome(slug.value)).data));
+};
 watch(slug, fetch, { immediate: true });
 </script>
 
@@ -156,6 +186,16 @@ watch(slug, fetch, { immediate: true });
   &__icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); }
   &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 8px; }
   &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.7; } }
+.news { display: flex; flex-direction: column; background: var(--sp-card-bg); border-radius: 12px; border: 1px solid var(--sp-border-light); overflow: hidden; cursor: pointer; transition: border-color 0.2s, transform 0.2s;
+  &:hover { border-color: var(--sp-brand-light); transform: translateY(-2px); .news__title { color: var(--sp-brand); } }
+  &.is-top { border-color: var(--sp-recommend-border); }
+  &__cover { position: relative; height: 150px; background: var(--sp-brand-lighter); img { width: 100%; height: 100%; object-fit: cover; display: block; } }
+  &__cover-ph { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--sp-brand); opacity: 0.6; }
+  &__top { position: absolute; top: 10px; left: 10px; }
+  &__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: color 0.2s; }
+  &__summary { font-size: 13px; line-height: 1.7; color: var(--sp-text-regular); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  &__meta { margin-top: auto; display: flex; justify-content: space-between; font-size: 12px; color: var(--sp-text-secondary); } }
 @media (max-width: 1024px) {
   .hero__inner { grid-template-columns: 1fr; }
   .hero__stats { grid-template-columns: repeat(3, 1fr); }
