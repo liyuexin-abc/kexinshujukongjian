@@ -34,8 +34,8 @@
   --tags-view-active-bg: var(--el-color-primary);
   --tags-view-active-border-color: var(--el-color-primary);
 
-  // Modern rounded style + soft shadows
-  --app-radius-base: 8px;
+  // 阶段 2（2026-12-13）：墨刀稿为 Element 默认小圆角 4px（与 themes/light.scss 一致）
+  --app-radius-base: 4px;
   --app-radius-sm: calc(var(--app-radius-base) * 0.6);
   --app-radius-md: var(--app-radius-base);
   --app-radius-lg: calc(var(--app-radius-base) * 1.4);

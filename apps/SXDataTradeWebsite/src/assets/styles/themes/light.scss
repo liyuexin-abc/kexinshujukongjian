@@ -18,6 +18,8 @@ html.theme-dark {
   --ts-menu-item-height: 44px;
   --ts-page-bg: #f0f2f5;
   --ts-content-padding: 16px;
+  --ts-table-header-bg: #f8f9fb;
+  --ts-tip-text: #4a82cc;
   --fixed-header-bg: #ffffff;
   --navbar-brand-title: #177fff;
   --navbar-logo-placeholder: #8bb8e8;
@@ -36,7 +38,8 @@ html.theme-dark {
   --tags-view-active-bg: var(--el-color-primary);
   --tags-view-active-border-color: var(--el-color-primary);
 
-  --app-radius-base: 8px;
+  // 阶段 2：墨刀稿为 Element 默认小圆角（4px）
+  --app-radius-base: 4px;
   --app-radius-sm: calc(var(--app-radius-base) * 0.6);
   --app-radius-md: var(--app-radius-base);
   --app-radius-lg: calc(var(--app-radius-base) * 1.4);

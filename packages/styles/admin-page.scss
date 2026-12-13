@@ -1,51 +1,623 @@
 /**
  * 标题：      admin-page.scss
- * 功能：      管理端页面公共骨架样式（页头 / 统计卡 / 表格工具栏 / 色点 / 链接 / 指标环比）
+ * 功能：      管理端页面公共骨架样式（页头 / 内容卡 / 竖排筛选区 / 表格 / 说明条 / 描述表 / 弹窗 / 统计卡 / 对象卡）
  * 说明：      由 apps 的 assets/styles/index.scss 全局引入；页面不要再局部复制这些类。
- * 当前版本：   2.0
+ *             阶段 2 改版（2026-12-13）：按墨刀稿（行业空间端 / 生态管理端）重做为 `ts-*` 积木，老类名
+ *             （page-head / stat-card / table-toolbar / card-grid / obj-card / empty-tip）保留并统一到新视觉，
+ *             便于各 Worker 渐进迁移；E2E 依赖的 `.page-head__title`、`.stat-card` 选择器不变。
+ *             颜色/尺寸全部取 themes/light.scss 的 CSS 变量，可整体换肤。
+ *             用法示例见 docs/11-UI设计规范与改版指引.md。
+ * 当前版本：   3.0
  * 创建信息：   AI研发 2026-12-11
+ * 修改记录：
+ *   - 2026-12-13：阶段 2 UI 改版，新增 ts-page / ts-card / ts-filter / ts-table / ts-tip-bar / ts-desc / ts-dialog 等积木（架构师）
  */
+
+// ------------------------------------------------------------------
+// 0. 页面容器：管理端页面根节点（AppMain 内）。统一 16px 内边距、页面底色。
+// ------------------------------------------------------------------
+.ts-page {
+  padding: var(--ts-content-padding, 16px);
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// ------------------------------------------------------------------
+// 1. 页头：标题 18px 600 + 说明 13px 灰；右侧可放操作（按钮 / 空间标识）
+// ------------------------------------------------------------------
+.ts-page-head,
 .page-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 16px;
+  &__main {
+    min-width: 0;
+  }
+  &__title {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+    color: var(--el-text-color-primary, #262626);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__desc {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--el-text-color-secondary, #8c8c8c);
+  }
+  &__extra {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+// 兼容：老页面 .page-head 自带 margin-bottom；放进 .ts-page 后由 gap 控制
+.page-head:not(.ts-page > .page-head) {
   margin-bottom: 16px;
-  &__title { font-size: 18px; font-weight: 600; color: #262626; }
-  &__desc { margin-top: 4px; font-size: 13px; color: #8c8c8c; }
 }
-.stat-card {
+
+// ------------------------------------------------------------------
+// 2. 内容卡：白底、1px 浅边、无阴影、20px 内边距；带 tabs 时 tabs 贴卡顶
+// ------------------------------------------------------------------
+.ts-card {
+  background: var(--el-bg-color, #fff);
+  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-radius: var(--app-radius-md, 4px);
+  padding: 20px;
+  box-sizing: border-box;
+  &--flush {
+    padding: 0;
+  }
+  &--tabs {
+    padding-top: 4px;
+    > .el-tabs .el-tabs__header {
+      margin-bottom: 16px;
+    }
+  }
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    line-height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  &__sub {
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+  & + & {
+    margin-top: 16px;
+  }
+}
+// 卡内 el-tabs：下划线式，字号 14
+.ts-card .el-tabs__item {
+  font-size: 14px;
+  height: 44px;
+  line-height: 44px;
+}
+
+// ------------------------------------------------------------------
+// 3. 筛选区（墨刀稿：标签在上、控件通栏、竖排；按钮行左对齐）
+//    结构：.ts-filter > .ts-filter__row*N（label + 控件）+ .ts-filter__actions
+//    行内横排变体：.ts-filter--inline（多个条件一行，等分）
+// ------------------------------------------------------------------
+.ts-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(var(--ts-filter-cols, 3), minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+  &__row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  &__label {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--el-text-color-regular, #606266);
+  }
+  &__row .el-select,
+  &__row .el-input,
+  &__row .el-date-editor,
+  &__row .el-cascader {
+    width: 100% !important;
+  }
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  // el-form 直接作筛选表单时的兜底：标签置顶
+  .el-form--label-top .el-form-item__label {
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    padding-bottom: 6px;
+    line-height: 18px;
+  }
+  .el-form-item {
+    margin-bottom: 0;
+  }
+}
+
+// ------------------------------------------------------------------
+// 4. 表格区：工具栏（左按钮 / 右统计）+ el-table 统一视觉 + 右对齐分页
+// ------------------------------------------------------------------
+.ts-table-toolbar,
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  &__left,
+  &__right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__right {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.ts-table,
+.ts-card .el-table,
+.table-card .el-table {
+  --el-table-header-bg-color: var(--ts-table-header-bg, #f8f9fb);
+  --el-table-header-text-color: var(--el-text-color-primary, #262626);
+  --el-table-row-hover-bg-color: var(--el-color-primary-light-9);
+  --el-table-border-color: var(--el-border-color-lighter);
+  font-size: 14px;
+  th.el-table__cell {
+    font-size: 13px;
+    font-weight: 600;
+    height: 44px;
+    padding: 0;
+  }
+  td.el-table__cell {
+    padding: 10px 0;
+  }
+  .cell {
+    line-height: 22px;
+  }
+  // 表内主标题 / 副标题
+  .ts-cell-title {
+    color: var(--el-text-color-primary);
+    font-weight: 500;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ts-cell-sub {
+    display: block;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    line-height: 18px;
+  }
+}
+
+// 操作列文字链：默认蓝、危险红、禁用灰；多项间距 12
+.ts-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  .el-button.is-link,
+  .el-button--text {
+    padding: 0;
+    height: auto;
+    font-size: 14px;
+    margin-left: 0 !important;
+  }
+}
+.ts-link {
+  color: var(--el-color-primary);
+  cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+  &--danger {
+    color: var(--el-color-danger);
+  }
+}
+
+.ts-pagination {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16px;
+  .el-pagination {
+    --el-pagination-button-bg-color: #fff;
+  }
+}
+
+// ------------------------------------------------------------------
+// 5. 说明条（墨刀稿底部浅蓝「设计说明 / 规则说明」条）
+// ------------------------------------------------------------------
+.ts-tip-bar {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  color: var(--ts-tip-text, #4a82cc);
+  border-radius: var(--app-radius-md, 4px);
+  padding: 10px 16px;
+  font-size: 13px;
+  line-height: 20px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  b,
+  strong {
+    font-weight: 600;
+  }
+  &--warning {
+    background: var(--el-color-warning-light-9);
+    color: #a26b00;
+  }
+  &--plain {
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
+  }
+}
+
+// ------------------------------------------------------------------
+// 6. 描述表（墨刀弹窗/详情：灰底标签格 + 白底值格，两列或一列）
+//    结构：.ts-desc > .ts-desc__item*N（.ts-desc__label + .ts-desc__value）；--ts-desc-cols 控制列数
+// ------------------------------------------------------------------
+.ts-desc {
+  display: grid;
+  grid-template-columns: repeat(var(--ts-desc-cols, 2), minmax(0, 1fr));
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
+  overflow: hidden;
+  font-size: 13px;
+  &__item {
+    display: flex;
+    min-height: 40px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    border-right: 1px solid var(--el-border-color-lighter);
+    &--full {
+      grid-column: 1 / -1;
+    }
+  }
+  &__label {
+    flex: 0 0 var(--ts-desc-label-w, 104px);
+    background: var(--el-fill-color-lighter, #fafafa);
+    color: var(--el-text-color-secondary);
+    padding: 10px 12px;
+    line-height: 20px;
+    box-sizing: border-box;
+  }
+  &__value {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    line-height: 20px;
+    color: var(--el-text-color-primary);
+    word-break: break-all;
+  }
+  // 去掉最后一列右边线（默认 2 列；1 / 3 列用修饰类）、最后一项下边线
+  &__item:nth-child(2n),
+  &__item--full,
+  &__item:last-child {
+    border-right: 0;
+  }
+  &__item:last-child {
+    border-bottom: 0;
+  }
+  &--cols-1 {
+    --ts-desc-cols: 1;
+    .ts-desc__item {
+      border-right: 0;
+    }
+  }
+  &--cols-3 {
+    --ts-desc-cols: 3;
+    .ts-desc__item:nth-child(2n) {
+      border-right: 1px solid var(--el-border-color-lighter);
+    }
+    .ts-desc__item:nth-child(3n),
+    .ts-desc__item--full,
+    .ts-desc__item:last-child {
+      border-right: 0;
+    }
+  }
+}
+
+// 区块小标题（弹窗 / 详情内「审批意见」「附件」等）
+.ts-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin: 16px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  &.is-required::before {
+    content: '*';
+    color: var(--el-color-danger);
+  }
+}
+
+// ------------------------------------------------------------------
+// 7. 弹窗（墨刀：居中、标题 16px 600、头底分隔线、底部右对齐）
+//    用法：<el-dialog class="ts-dialog" align-center width="640px">；尺寸档位 --sm 480 / --md 640 / --lg 880 / --xl 1080
+// ------------------------------------------------------------------
+.el-dialog.ts-dialog {
+  border-radius: var(--app-radius-md, 4px);
+  padding: 0;
+  .el-dialog__header {
+    margin: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    .el-dialog__title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+    .el-dialog__headerbtn {
+      top: 10px;
+      right: 12px;
+    }
+  }
+  .el-dialog__body {
+    padding: 20px;
+    max-height: calc(100vh - 220px);
+    overflow: auto;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+  }
+  .el-dialog__footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--el-border-color-lighter);
+    text-align: right;
+  }
+  // 弹窗内步骤条
+  .ts-steps {
+    margin-bottom: 20px;
+  }
+  &--sm {
+    width: 480px !important;
+  }
+  &--md {
+    width: 640px !important;
+  }
+  &--lg {
+    width: 880px !important;
+  }
+  &--xl {
+    width: 1080px !important;
+  }
+  @media (max-width: 1100px) {
+    &--lg,
+    &--xl {
+      width: 92vw !important;
+    }
+  }
+}
+
+// 抽屉同规格（保留用于长表单）
+.el-drawer.ts-drawer {
+  .el-drawer__header {
+    margin-bottom: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  .el-drawer__body {
+    padding: 20px;
+  }
+  .el-drawer__footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+}
+
+// ------------------------------------------------------------------
+// 8. 统计卡 / 环比 / 对象卡 / 网格 / 空态（老类名保留，统一到新视觉）
+// ------------------------------------------------------------------
+.stat-card,
+.ts-stat-card {
   background: #fff;
-  border-radius: var(--app-radius-md, 8px);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
   padding: 16px 20px;
-  box-shadow: var(--app-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+  box-shadow: none;
   height: 100%;
-  &--clickable { cursor: pointer; transition: box-shadow 0.2s; &:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); } }
-  &__label { font-size: 13px; color: #8c8c8c; }
-  &__value { font-size: 28px; font-weight: 600; color: #262626; margin: 6px 0 2px; line-height: 1.2; }
-  &__unit { font-size: 13px; color: #8c8c8c; margin-left: 4px; font-weight: 400; }
-  &__hint { font-size: 12px; color: #bfbfbf; }
+  box-sizing: border-box;
+  &--clickable {
+    cursor: pointer;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+    &:hover {
+      border-color: var(--el-color-primary-light-5);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+  }
+  &__label {
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+  &__value {
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    margin: 6px 0 2px;
+    line-height: 1.2;
+  }
+  &__unit {
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    margin-left: 4px;
+    font-weight: 400;
+  }
+  &__hint {
+    font-size: 12px;
+    color: var(--el-text-color-placeholder);
+  }
 }
-.ratio-up { color: #52c41a; font-size: 12px; }
-.ratio-down { color: #f5222d; font-size: 12px; }
-.ratio-flat { color: #bfbfbf; font-size: 12px; }
-.table-toolbar { display: flex; align-items: center; margin-bottom: 12px; }
-.dotc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.link { cursor: pointer; color: #262626; &:hover { color: var(--el-color-primary); } }
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-.obj-card {
+.ratio-up {
+  color: var(--el-color-success);
+  font-size: 12px;
+}
+.ratio-down {
+  color: var(--el-color-danger);
+  font-size: 12px;
+}
+.ratio-flat {
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+.dotc {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.link {
+  cursor: pointer;
+  color: var(--el-text-color-primary);
+  &:hover {
+    color: var(--el-color-primary);
+  }
+}
+.card-grid,
+.ts-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.ts-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--ts-stat-cols, 4), minmax(0, 1fr));
+  gap: 16px;
+}
+.obj-card,
+.ts-obj-card {
   background: #fff;
-  border: 1px solid #f0f0f0;
-  border-radius: var(--app-radius-md, 8px);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
   padding: 16px;
   cursor: pointer;
-  transition: box-shadow 0.2s, border-color 0.2s;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  &:hover { border-color: var(--el-color-primary-light-5); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); }
-  &__title { font-size: 15px; font-weight: 600; color: #262626; display: flex; align-items: center; gap: 8px; }
-  &__desc { font-size: 13px; color: #8c8c8c; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 42px; }
-  &__meta { font-size: 12px; color: #8c8c8c; display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  &__foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #8c8c8c; margin-top: auto; padding-top: 8px; border-top: 1px dashed #f0f0f0; }
+  &:hover {
+    border-color: var(--el-color-primary-light-5);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  }
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &__desc {
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 42px;
+  }
+  &__meta {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  &__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
 }
-.empty-tip { padding: 40px 0; text-align: center; color: #bfbfbf; font-size: 13px; }
+.empty-tip,
+.ts-empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--el-text-color-placeholder);
+  font-size: 13px;
+}
+
+// ------------------------------------------------------------------
+// 9. 轻量标签（归属空间 / 类型等，浅底同色字；状态请用 status-pill）
+// ------------------------------------------------------------------
+.ts-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  &--grey {
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-light);
+  }
+  &--success {
+    color: var(--el-color-success);
+    background: var(--el-color-success-light-9);
+  }
+  &--warning {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+  &--danger {
+    color: var(--el-color-danger);
+    background: var(--el-color-danger-light-9);
+  }
+}
+
+// ------------------------------------------------------------------
+// 10. 两栏布局（左主右侧栏，墨刀「需求匹配」「工作台」常见）
+// ------------------------------------------------------------------
+.ts-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ts-aside-w, 420px);
+  gap: 16px;
+  align-items: start;
+  @media (max-width: 1200px) {
+    grid-template-columns: 1fr;
+  }
+}
