@@ -281,8 +281,10 @@ def main():
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
         card.locator('button', has_text='认领').click()
+        page.wait_for_selector('.demand-claim-dialog', timeout=10000)
         page.wait_for_timeout(300)
-        page.locator('.el-message-box button', has_text='确定').click()
+        shot(page, 'market_claim_dialog')
+        page.locator('.demand-claim-dialog .el-dialog__footer button', has_text='确认认领').click()
         page.wait_for_url(lambda u: '/eco-admin/demand/library' in u and 'demandId=' in u, timeout=15000)
         page.wait_for_selector('.demand-detail-dialog', timeout=10000)
         page.wait_for_timeout(800)
@@ -300,7 +302,8 @@ def main():
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
         assert card.count(), '已认领页签未看到 m2 认领的需求'
-        assert card.locator('button', has_text='认领').count() == 0, '已认领需求仍显示认领按钮'
+        # UI R6（墨刀 064）：已认领卡片显示置灰「已认领」按钮，这里断言「没有可点击的认领按钮」
+        assert card.locator('button:not([disabled])', has_text=re.compile(r'^\s*认领\s*$')).count() == 0, '已认领需求仍显示可点击的认领按钮'
         assert card.locator('button', has_text='释放').count() == 0, '非认领人仍显示释放按钮'
         shot(page, 'market_m1_claimed_tab')
         # 页面已按 canRelease 隐藏按钮；再从浏览器会话直接调接口验证后端拒绝
