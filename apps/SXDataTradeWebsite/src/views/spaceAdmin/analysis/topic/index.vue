@@ -3,111 +3,103 @@
   功能：      P22 深度专题分析：4 专题（交易 / 需求 / 伙伴 / 产品）× 维度（行业 / 区域 / 类型 / 时间）切换，Top20 / Top50 表格 + 柱图，导出 Excel（即当前筛选视图）
   说明：      数据来源 GET /trustspace/stat/topic；导出 POST /trustspace/stat/topic/export（proxy.download，行数 ≤50）；
               维度随专题联动（PRD：每个专题最多 3 个可选维度 + 时间）；页面标注仅统计当前可见范围；点击行下钻到 P21（带 spaceId / 行业）。
-  当前版本：   2.0
+  当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（UI-W6-2）：按墨刀 space/049 改为 ts-page / 页头右上导出 / 单张 ts-card（分析对象按钮组 → ts-filter 维度 chips + 空间 / 周期 / Top → 生成分析 → ts-two-col 左表右图）/ ts-tip-bar；
+      图表配色取 CSS 变量；保留 .topic-page .topic-group .dim-group .period-group .topic-table .sort-tag .query-card .table-card .table-toolbar；维度 chip 由 el-radio-button 改为 .topic-chip（e2e_w6_analysis.py 同步）
 -->
 <template>
-  <div class="list-page p-4 topic-page">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">深度专题分析</div>
-        <div class="page-head__desc">
-          仅统计当前可见范围（{{ spaceLabel }}）· 周期 {{ data?.periodStart || '—' }} ~ {{ data?.periodEnd || '—' }} · 排名默认按主指标倒序，Top50 为明细上限，超出请缩小筛选范围。
+  <div class="ts-page list-page topic-page">
+    <!-- 页头：标题 + 说明，右上 导出（墨刀 049） -->
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">深度专题分析</div>
+        <div class="ts-page-head__desc page-head__desc">
+          面向各业务部门负责人的多维度、可交互深度分析工具，解决特定业务问题；支持维度组合与导出。
+          仅统计当前可见范围（{{ spaceLabel }}）· 周期 {{ data?.periodStart || '—' }} ~ {{ data?.periodEnd || '—' }}。
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <el-button icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-        <el-button v-hasPermi="['ts:topic:export']" type="primary" icon="Download" :disabled="!data?.rows?.length" @click="onExport">导出 Excel</el-button>
+      <div class="ts-page-head__extra">
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button v-hasPermi="['ts:topic:export']" :disabled="!data?.rows?.length" @click="onExport">导出 Excel</el-button>
       </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <div class="flex items-center gap-3 flex-wrap">
-        <span class="text-sm text-gray-500">专题</span>
-        <el-radio-group v-model="topic" class="topic-group" @change="onTopicChange">
-          <el-radio-button v-for="t in TOPICS" :key="t.value" :value="t.value">{{ t.label }}</el-radio-button>
-        </el-radio-group>
-        <span class="text-sm text-gray-500 ml-2">维度</span>
-        <el-radio-group v-model="dim" class="dim-group" @change="load">
-          <el-radio-button v-for="d in dimOptions" :key="d.value" :value="d.value">{{ d.label }}</el-radio-button>
-        </el-radio-group>
-        <span class="flex-1" />
-        <el-select v-model="spaceId" style="width: 180px" @change="load">
-          <el-option v-if="isAdmin" label="全部空间" value="0" />
-          <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
-        </el-select>
-        <el-radio-group v-model="period" size="default" class="period-group" @change="onPeriodChange">
-          <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
-        </el-radio-group>
-        <el-date-picker
-          v-if="period === 'CUSTOM'"
-          v-model="range"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          start-placeholder="开始"
-          end-placeholder="结束"
-          :disabled-date="(d: Date) => d.getTime() > Date.now()"
-          style="width: 240px"
-          @change="load"
-        />
-        <el-radio-group v-model="limit" size="default" @change="load">
-          <el-radio-button :value="20">Top 20</el-radio-button>
-          <el-radio-button :value="50">Top 50</el-radio-button>
-        </el-radio-group>
-      </div>
-    </el-card>
-
-    <el-row :gutter="16" class="mb-4">
-      <el-col :xs="12" :sm="8" :lg="6" class="mb-3">
-        <div class="stat-card">
-          <div class="stat-card__label">{{ topicMeta.label }} · 合计{{ primaryLabel }}</div>
-          <div class="stat-card__value">{{ primaryIsAmount ? fmtAmount(data?.totalAmount) : fmtNum(data?.totalCount) }}</div>
-          <div class="stat-card__hint">{{ dimMeta.label }}维度共 {{ data?.rows?.length || 0 }} 项</div>
-        </div>
-      </el-col>
-      <el-col v-if="!primaryIsAmount" :xs="12" :sm="8" :lg="6" class="mb-3">
-        <div class="stat-card">
-          <div class="stat-card__label">关联交易额</div>
-          <div class="stat-card__value">{{ fmtAmount(data?.totalAmount) }}</div>
-          <div class="stat-card__hint">同周期内订单交易额（元）</div>
-        </div>
-      </el-col>
-      <el-col :xs="12" :sm="8" :lg="6" class="mb-3">
-        <div class="stat-card">
-          <div class="stat-card__label">头部集中度</div>
-          <div class="stat-card__value">{{ top3Percent }}%</div>
-          <div class="stat-card__hint">Top3 占比（按{{ primaryLabel }}）</div>
-        </div>
-      </el-col>
-      <el-col :xs="12" :sm="8" :lg="6" class="mb-3">
-        <div class="stat-card">
-          <div class="stat-card__label">第一名</div>
-          <div class="stat-card__value text-ellipsis" style="font-size: 18px">{{ data?.rows?.[0]?.objName || '—' }}</div>
-          <div class="stat-card__hint">{{ data?.rows?.[0] ? fmtPrimary(data.rows[0]) : '暂无数据' }}</div>
-        </div>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16">
-      <el-col :xs="24" :lg="10" class="mb-4">
-        <el-card shadow="never" class="table-card h-full">
-          <div class="table-toolbar"><b>{{ topicMeta.label }} × {{ dimMeta.label }}</b><span class="text-xs text-gray-400 ml-2">按{{ primaryLabel }}</span></div>
-          <stat-chart :option="chartOption" :empty="!data?.rows?.length" :height="chartHeight" @click="onBarClick" />
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="14" class="mb-4">
-        <el-card shadow="never" class="table-card h-full">
-          <div class="table-toolbar">
-            <b>排名明细</b>
-            <el-tag size="small" type="info" class="ml-2 sort-tag">按{{ SORT_LABEL[sortBy] }}排序</el-tag>
-            <span class="flex-1" /><span class="text-xs text-gray-400">点击「交易额 / 订单数 / 环比」表头切换排序；点击行下钻到总览</span>
+    <!-- 分析条件卡：分析对象（专题）通栏 → 维度组合 chips + 周期 / 空间 / Top → 生成分析 -->
+    <div class="ts-card table-card">
+      <div class="ts-card__title">分析对象</div>
+      <el-radio-group v-model="topic" class="topic-group topic-radio" @change="onTopicChange">
+        <el-radio-button v-for="t in TOPICS" :key="t.value" :value="t.value">{{ t.label }}</el-radio-button>
+      </el-radio-group>
+      <div class="ts-filter query-card topic-filter" style="--ts-filter-cols: 4">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row topic-filter__dims">
+            <label class="ts-filter__label">维度组合</label>
+            <div class="dim-group topic-chips">
+              <span v-for="d in dimOptions" :key="d.value" class="ts-tag topic-chip" :class="dim === d.value ? '' : 'ts-tag--grey'" @click="onDimClick(d.value)">{{ d.label }}</span>
+            </div>
           </div>
-          <el-table v-loading="loading" :data="data?.rows || []" size="small" border max-height="560" class="topic-table" :default-sort="defaultSort" @row-click="drill" @sort-change="onSortChange">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">空间范围</label>
+            <el-select v-model="spaceId" @change="load">
+              <el-option v-if="isAdmin" label="全部空间" value="0" />
+              <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">时间范围</label>
+            <el-select v-model="period" class="period-group" @change="onPeriodChange">
+              <el-option v-for="o in periodOptions" :key="o.value" :label="o.label" :value="o.value" />
+            </el-select>
+          </div>
+          <div v-if="period === 'CUSTOM'" class="ts-filter__row">
+            <label class="ts-filter__label">自定义区间</label>
+            <el-date-picker
+              v-model="range"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              start-placeholder="开始"
+              end-placeholder="结束"
+              :disabled-date="(d: Date) => d.getTime() > Date.now()"
+              @change="load"
+            />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">排名范围</label>
+            <el-radio-group v-model="limit" @change="load">
+              <el-radio-button :value="20">Top 20</el-radio-button>
+              <el-radio-button :value="50">Top 50</el-radio-button>
+            </el-radio-group>
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="load">生成分析</el-button>
+          </div>
+          <div class="ts-table-toolbar__right">
+            {{ topicMeta.label }} · 合计{{ primaryLabel }} <b class="ml-1">{{ primaryIsAmount ? fmtAmount(data?.totalAmount) : fmtNum(data?.totalCount) }}</b>
+            <span v-if="!primaryIsAmount" class="ml-3">关联交易额 <b>{{ fmtAmount(data?.totalAmount) }}</b></span>
+            <span class="ml-3">Top3 集中度 <b>{{ top3Percent }}%</b></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分析区：左 交叉表 / 右 柱图（墨刀 049 两栏） -->
+      <div class="topic-two-col ts-two-col">
+        <div class="topic-two-col__main">
+          <div class="ts-card__title">
+            <span>{{ topicMeta.label }} × {{ dimMeta.label }}（{{ primaryLabel }}）</span>
+            <span class="ts-tag ts-tag--grey ml-2 sort-tag">按{{ SORT_LABEL[sortBy] }}排序</span>
+            <span class="flex-1" />
+            <span class="ts-card__sub">点击「交易额 / 订单数 / 环比」表头切换排序；点击行下钻到总览</span>
+          </div>
+          <el-table v-loading="loading" :data="data?.rows || []" class="ts-table topic-table" max-height="560" :default-sort="defaultSort" @row-click="drill" @sort-change="onSortChange">
             <el-table-column prop="rank" label="#" width="48" align="center" />
             <el-table-column prop="objName" :label="dimMeta.label" min-width="180" show-overflow-tooltip>
               <template #default="{ row }">
                 <span v-if="dim === 'INDUSTRY'" class="dotc mr-1" :style="{ background: industryOf(row.industryCode || row.objId)?.color }" />
-                <b class="link">{{ row.objName }}</b>
+                <span class="ts-cell-title link">{{ row.objName }}</span>
               </template>
             </el-table-column>
             <el-table-column v-if="dim !== 'INDUSTRY' && dim !== 'TIME'" prop="spaceName" label="所属空间" min-width="130" show-overflow-tooltip />
@@ -117,7 +109,7 @@
             <el-table-column v-if="topic === 'PARTNER'" prop="partnerCount" label="伙伴数" width="80" align="right" />
             <el-table-column prop="momRate" label="环比" width="100" align="right" sortable="custom" :sort-orders="['descending']">
               <template #default="{ row }">
-                <span v-if="sortBy !== 'MOM'" class="text-gray-300">—</span>
+                <span v-if="sortBy !== 'MOM'" class="text-placeholder">—</span>
                 <span v-else :class="ratioClass(row.momRate === null || row.momRate === undefined ? null : Number(row.momRate))">{{ ratioText(row.momRate === null || row.momRate === undefined ? null : Number(row.momRate)) }}</span>
               </template>
             </el-table-column>
@@ -128,9 +120,19 @@
             </el-table-column>
             <el-table-column prop="cumPercent" label="累计" width="70" align="right"><template #default="{ row }">{{ Number(row.cumPercent || 0).toFixed(1) }}%</template></el-table-column>
           </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+        </div>
+        <div class="topic-two-col__aside">
+          <div class="ts-card__title">
+            <span>钻取：{{ data?.rows?.[0]?.objName || '—' }} 领先</span>
+            <span class="ts-card__sub">{{ data?.rows?.[0] ? fmtPrimary(data.rows[0]) : '暂无数据' }}</span>
+          </div>
+          <stat-chart :option="chartOption" :empty="!data?.rows?.length" :height="chartHeight" @click="onBarClick" />
+          <div class="ts-card__sub mt-2">点击任意柱条 / 表格行可下钻到生态经营总览（带空间 / 行业参数）。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ts-tip-bar">设计说明：专题分析 = 预置维度组合的参数化查询（专题 × 维度 × 周期 × 排序），不做自助 BI；<b>排名榜 Top 20，下钻明细 Top 50</b>，超出请缩小筛选范围；图表复用一期 ECharts。</div>
   </div>
 </template>
 
@@ -146,6 +148,7 @@ import { useUserStore } from '@/store/modules/user';
 import { checkRole } from '@/utils/permission';
 import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
 import StatChart from '../cockpit/components/StatChart.vue';
+import { axisStyle as themeAxis, chartColors, wanFormatter } from '../cockpit/components/chartTheme';
 
 defineOptions({ name: 'AnalysisTopic' });
 
@@ -223,6 +226,11 @@ const onSortChange = ({ prop }: { prop?: string; order?: string | null }) => {
   sortBy.value = next;
   load();
 };
+const onDimClick = (d: StatDim) => {
+  if (dim.value === d) return;
+  dim.value = d;
+  load();
+};
 const onTopicChange = () => {
   if (!topicMeta.value.dims.includes(dim.value)) dim.value = topicMeta.value.dims[0];
   load();
@@ -248,12 +256,14 @@ const onBarClick = (p: { dataIndex?: number }) => {
 
 const chartOption = computed<EChartsOption>(() => {
   const rows = [...(data.value?.rows || [])].reverse();
+  const c = chartColors();
+  const axisStyle = themeAxis();
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps: any) => `${ps[0].name}<br/>${primaryLabel.value} ${primaryIsAmount.value ? fmtAmount(ps[0].value) : ps[0].value} · 占比 ${rows[ps[0].dataIndex]?.percent ?? 0}%` },
-    grid: { left: 110, right: 40, top: 8, bottom: 24 },
-    xAxis: { type: 'value', splitLine: { lineStyle: { color: '#f0f0f0' } }, axisLabel: { color: '#8c8c8c', formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}万` : String(v)) } },
-    yAxis: { type: 'category', data: rows.map((r) => r.objName), axisLabel: { color: '#595959', width: 100, overflow: 'truncate' }, axisLine: { lineStyle: { color: '#e8e8e8' } } },
-    series: [{ type: 'bar', data: rows.map((r) => ({ value: primaryValue(r), itemStyle: { color: dim.value === 'INDUSTRY' ? industryOf(r.industryCode || r.objId)?.color : undefined } })), barMaxWidth: 18, itemStyle: { color: '#177FFF', borderRadius: [0, 3, 3, 0] }, label: { show: true, position: 'right', color: '#8c8c8c', fontSize: 11, formatter: (p: any) => (primaryIsAmount.value ? fmtAmount(p.value) : p.value) } }]
+    grid: { left: 110, right: 48, top: 8, bottom: 24 },
+    xAxis: { type: 'value', ...axisStyle, axisLine: { show: false }, axisLabel: { ...axisStyle.axisLabel, formatter: wanFormatter } },
+    yAxis: { type: 'category', data: rows.map((r) => r.objName), ...axisStyle, splitLine: { show: false }, axisLabel: { ...axisStyle.axisLabel, color: c.textRegular, width: 100, overflow: 'truncate' } },
+    series: [{ type: 'bar', data: rows.map((r) => ({ value: primaryValue(r), itemStyle: { color: dim.value === 'INDUSTRY' ? industryOf(r.industryCode || r.objId)?.color || c.primary : c.primary } })), barMaxWidth: 14, itemStyle: { borderRadius: [0, 3, 3, 0] }, label: { show: true, position: 'right', color: c.textSecondary, fontSize: 12, formatter: (p: any) => (primaryIsAmount.value ? fmtAmount(p.value) : p.value) } }]
   };
 });
 
@@ -266,6 +276,17 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+/* 阶段 2 UI：墨刀 049 — 分析对象通栏按钮组、维度 chips、左表右图两栏（左宽右窄：覆盖 ts-two-col 列宽） */
+.topic-radio { margin-bottom: 12px; }
+.topic-filter { margin-top: 4px; }
+.topic-filter__dims { grid-column: span 2; }
+.topic-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; }
+.topic-chip { cursor: pointer; user-select: none; }
+.topic-two-col { --ts-aside-w: 38%; margin-top: 16px; }
+.topic-two-col__main, .topic-two-col__aside { min-width: 0; }
 .topic-table :deep(.el-table__row) { cursor: pointer; }
-.text-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.text-placeholder { color: var(--el-text-color-placeholder); }
+@media (max-width: 1200px) {
+  .topic-two-col { grid-template-columns: 1fr; }
+}
 </style>
