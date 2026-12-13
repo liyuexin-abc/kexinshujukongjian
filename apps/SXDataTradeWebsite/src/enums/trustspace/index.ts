@@ -87,3 +87,11 @@ export const STATUS_PILL: Record<string, PillTone> = {
   FAILED: 'abnormal'
 };
 export const pillClass = (status?: string) => ['status-pill', `status-pill--${STATUS_PILL[status || ''] || 'canceled'}`];
+
+/** 待办类型 → 中文标签（ts_todo.todo_type；工作台 / TodoList 共用，阶段 C 架构师上收） */
+export const TODO_TYPE_LABEL: Record<string, string> = {
+  SPACE_APPLY: '空间创建', SHELF_APPLY: '上下架审批', DEMAND_SHELF: '需求上架', PARTNER_APPLY: '入驻审核',
+  TASK_ACCEPT: '任务受理', TASK_ACCEPTANCE: '任务验收', TASK: '任务协同', CLUE_FOLLOW: '线索跟进', DEMAND_CLAIM: '需求认领',
+  PROJECT_RISK: '项目风险', MESSAGE: '消息', REPORT: '报告'
+};
+export const todoTypeLabel = (t?: string) => TODO_TYPE_LABEL[t || ''] || t || '待办';

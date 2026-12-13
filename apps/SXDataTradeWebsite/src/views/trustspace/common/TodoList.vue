@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { listMyTodos } from '@/api/trustspace/workbench';
 import type { TsTodoVo } from '@/api/trustspace/workbench/types';
-import { pillClass } from '@/enums/trustspace';
+import { pillClass, todoTypeLabel } from '@/enums/trustspace';
 import { checkPermi } from '@/utils/permission';
 import { fmtTime } from '@/utils/trustspace/format';
 
@@ -37,11 +37,6 @@ const router = useRouter();
 const loading = ref(false);
 const rows = ref<TsTodoVo[]>([]);
 
-const TODO_TYPE_LABEL: Record<string, string> = {
-  SPACE_APPLY: '空间申请', SHELF_APPLY: '上架审批', DEMAND_SHELF: '需求上架', PARTNER_APPLY: '入驻审核', RES_APPLY: '资源申请',
-  TASK_ACCEPT: '任务受理', TASK_ACCEPTANCE: '任务验收', CLUE_FOLLOW: '线索跟进', DEMAND_CLAIM: '需求认领', PROJECT_RISK: '项目风险'
-};
-const todoTypeLabel = (t: string) => TODO_TYPE_LABEL[t] || t;
 
 const load = async () => {
   loading.value = true;
