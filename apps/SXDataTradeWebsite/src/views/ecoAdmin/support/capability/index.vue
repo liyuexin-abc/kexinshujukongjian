@@ -1,64 +1,125 @@
 <!--
   标题：      ecoAdmin/support/capability/index.vue
-  功能：      P06 能力资源库（生态管理端 · 支撑）—— 只读检索 + 详情抽屉 + 联系留痕
-  说明：      内部能力 + 生态伙伴能力共表（ts_capability）；本页只读：来源页签 / 能力类型 / 场景标签云筛选、卡片列表、详情抽屉；
+  功能：      P06 能力资源库（生态管理端 · 支撑）—— 只读检索 + 详情弹窗 + 联系留痕
+  说明：      内部能力 + 生态伙伴能力共表（ts_capability）；本页只读：来源页签 / 能力类型 / 场景标签筛选、表格（默认）/ 卡片列表、详情弹窗；
               「联系」按钮调 /trustspace/capability/query/{id}/contact 取明文并由后端 SensitiveLogService 留痕。
-              登记 / 编辑 / 启停 走 W3 的能力写接口（本页仅在有权限时显示入口提示）。
-  当前版本：   2.0
+              登记 / 编辑 / 启停 走 W3 的能力写接口（spaceAdmin/eco/capability），本页不提供登记入口（墨刀 075 登记弹窗归 W3）。
+              【阶段 2 UI】按墨刀 _materials/ui/modao/eco/073_P06-能力资源库.png / 074 生态伙伴能力库 / 076 能力详情：ts-page → ts-page-head → 单张 ts-card--tabs
+              （页签「内部能力库 / 生态伙伴能力库」→ ts-filter 3 列 + 场景标签行 → 工具行 → 小标题「内部能力（交易所自身）」→ ts-table（内部：名称 / 类型 ts-tag / 服务内容 / 提供人；
+              伙伴：名称 / 提供方 / 核心优势(场景标签) / 合作方式 / 联系）→ 分页）→ ts-tip-bar 设计说明；详情 el-drawer → ts-dialog--md.capability-detail-dialog。
+              保留 .query-card / .table-card / .table-toolbar / .src-tabs / .el-tabs__item / .obj-card / .empty-tip（e2e_w4_demand.py 第 13 步：切卡片视图后计数）。
+  当前版本：   3.0
   创建信息：   AI研发（W4） 2026-12-12
+  修改记录：
+    - 2026-12-13：UI 改版 R6（双卡 → 单卡骨架；默认表格；详情抽屉 → 居中弹窗；el-tag → ts-tag；页签去「全部能力」改两页签对齐稿，另保留「全部」在筛选内）
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">能力资源库</div>
-        <div class="page-head__desc">沉淀内部团队与生态伙伴的服务能力（产权登记 / 资产评估 / 撮合 / 方案 / 技术 / 咨询 / 培训），按场景标签快速检索并联系提供方。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">能力资源库</div>
+        <div class="ts-page-head__desc page-head__desc">梳理交易所内部能力与生态伙伴服务能力，目录化管理，供业务人员按项目需要快速检索与参考。</div>
+      </div>
+      <div class="ts-page-head__extra">
+        <el-tooltip content="能力登记 / 编辑在「行业空间端 › 生态 › 能力目录」由运营维护，本页为只读检索" placement="bottom">
+          <span class="ts-tag ts-tag--grey">只读检索 · 登记入口见生态能力目录</span>
+        </el-tooltip>
       </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
+    <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="sourceTab" class="src-tabs" @tab-change="search">
+        <el-tab-pane label="内部能力库" name="INTERNAL" />
+        <el-tab-pane label="生态伙伴能力库" name="PARTNER" />
         <el-tab-pane label="全部能力" name="" />
-        <el-tab-pane label="内部能力" name="INTERNAL" />
-        <el-tab-pane label="生态伙伴能力" name="PARTNER" />
       </el-tabs>
-      <el-form :model="query" inline label-width="70px" class="mt-2" @submit.prevent="search">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="能力名称 / 编号 / 服务内容 / 提供方" clearable style="width: 240px" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="能力类型">
-          <el-select v-model="query.capabilityTypes" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-            <el-option v-for="d in ts_capability_type" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="含停用"><el-switch v-model="includeInactive" @change="search" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-      <div v-if="tagCloud.length" class="tag-cloud">
-        <span class="text-xs text-gray-500 mr-2">场景标签：</span>
-        <el-check-tag v-for="t in tagCloud" :key="t.tag" :checked="selectedTags.includes(t.tag)" class="mr-2 mb-1" @change="toggleTag(t.tag)">{{ t.tag }} <span class="text-gray-400">{{ t.count }}</span></el-check-tag>
-      </div>
-    </el-card>
 
-    <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <b>能力列表</b>
-        <span class="ml-2 text-xs text-gray-400">共 {{ total }} 项</span>
-        <span class="flex-1" />
-        <el-radio-group v-model="view" size="small">
-          <el-radio-button value="card">卡片</el-radio-button>
-          <el-radio-button value="table">表格</el-radio-button>
-        </el-radio-group>
+      <div class="ts-filter query-card" style="--ts-filter-cols: 3">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">搜索能力名称 / 关键词</label>
+            <el-input v-model="query.keyword" placeholder="能力名称 / 编号 / 服务内容 / 提供方" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">能力类型</label>
+            <el-select v-model="query.capabilityTypes" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_capability_type" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">含停用</label>
+            <div class="ts-filter__switch"><el-switch v-model="includeInactive" @change="search" /><span>默认仅显示启用中的能力</span></div>
+          </div>
+        </div>
+        <div v-if="tagCloud.length" class="tag-cloud">
+          <span class="ts-filter__label">场景标签</span>
+          <span v-for="t in tagCloud" :key="t.tag" class="ts-tag tag-cloud__item" :class="selectedTags.includes(t.tag) ? '' : 'ts-tag--grey'" @click="toggleTag(t.tag)">{{ t.tag }} <span class="tag-cloud__cnt">{{ t.count }}</span></span>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="search">搜索</el-button>
+            <el-button @click="handleReset">重置</el-button>
+            <el-divider direction="vertical" />
+            <el-radio-group v-model="view" size="small">
+              <el-radio-button value="table">表格</el-radio-button>
+              <el-radio-button value="card">卡片</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="ts-table-toolbar__right">共 {{ total }} 项</div>
+        </div>
       </div>
+
+      <div class="ts-section-title section-title">{{ sectionTitle }}</div>
+
       <div v-loading="loading">
-        <div v-if="!rows.length && !loading" class="empty-tip">没有符合条件的能力</div>
-        <div v-else-if="view === 'card'" class="card-grid">
+        <div v-if="!rows.length && !loading" class="ts-empty empty-tip">没有符合条件的能力</div>
+
+        <!-- 表格（墨刀 073 内部 / 074 伙伴） -->
+        <el-table v-else-if="view === 'table'" :data="rows" class="ts-table" @sort-change="onSortChange">
+          <el-table-column prop="capabilityName" label="能力名称" min-width="200" sortable="custom">
+            <template #default="{ row }">
+              <b class="link ts-cell-title" @click="openDetail(row)">{{ row.capabilityName }}</b>
+              <span class="ts-cell-sub">{{ row.capabilityNo }}<span v-if="row.status === '1'" class="ts-tag ts-tag--grey ml-1">停用</span></span>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="sourceTab === ''" label="来源" width="90">
+            <template #default="{ row }"><span class="ts-tag" :class="row.capSource === 'INTERNAL' ? '' : 'ts-tag--success'">{{ row.capSource === 'INTERNAL' ? '内部' : '伙伴' }}</span></template>
+          </el-table-column>
+          <el-table-column v-if="sourceTab !== 'PARTNER'" label="能力类型" width="130" prop="capabilityType" sortable="custom">
+            <template #default="{ row }"><span class="ts-tag">{{ dictLabel(ts_capability_type, row.capabilityType) }}</span></template>
+          </el-table-column>
+          <el-table-column v-if="sourceTab === 'PARTNER'" label="提供方" min-width="160" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.partnerName || row.providerNames || '—' }}</template>
+          </el-table-column>
+          <el-table-column :label="sourceTab === 'PARTNER' ? '核心优势' : '服务内容'" min-width="260" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.serviceContent || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="场景标签" min-width="160">
+            <template #default="{ row }"><template v-if="row.sceneTags"><span v-for="t in splitTags(row.sceneTags)" :key="t" class="ts-tag ts-tag--grey mr-1">{{ t }}</span></template><span v-else class="text-gray-400">—</span></template>
+          </el-table-column>
+          <el-table-column v-if="sourceTab !== 'PARTNER'" label="提供人" min-width="150" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.capSource === 'INTERNAL' ? [row.providerDept, row.providerNames].filter(Boolean).join(' · ') || '—' : row.partnerName || row.providerNames || '—' }}</template>
+          </el-table-column>
+          <el-table-column v-else label="合作方式" width="120">
+            <template #default="{ row }">{{ row.remark || '项目制' }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <div class="ts-ops">
+                <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+                <el-button v-hasPermi="['ts:capability:viewContact']" link type="primary" @click="doContact(row)">联系</el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <!-- 卡片（保留 .obj-card 视图；e2e 第 13 步使用） -->
+        <div v-else class="card-grid">
           <div v-for="row in rows" :key="row.capabilityId" class="obj-card" @click="openDetail(row)">
             <div class="obj-card__title">
-              <el-tag size="small" :type="row.capSource === 'INTERNAL' ? 'primary' : 'success'" effect="dark">{{ row.capSource === 'INTERNAL' ? '内部' : '伙伴' }}</el-tag>
+              <span class="ts-tag" :class="row.capSource === 'INTERNAL' ? '' : 'ts-tag--success'">{{ row.capSource === 'INTERNAL' ? '内部' : '伙伴' }}</span>
               <span class="flex-1 truncate">{{ row.capabilityName }}</span>
-              <el-tag v-if="row.status === '1'" size="small" type="info">停用</el-tag>
+              <span v-if="row.status === '1'" class="ts-tag ts-tag--grey">停用</span>
             </div>
             <div class="obj-card__desc">{{ row.serviceContent }}</div>
             <div class="obj-card__meta">
@@ -67,81 +128,64 @@
               <span>{{ row.capabilityNo }}</span>
             </div>
             <div v-if="row.sceneTags" class="flex flex-wrap gap-1">
-              <el-tag v-for="t in splitTags(row.sceneTags)" :key="t" size="small" type="info" effect="plain">{{ t }}</el-tag>
+              <span v-for="t in splitTags(row.sceneTags)" :key="t" class="ts-tag ts-tag--grey">{{ t }}</span>
             </div>
             <div class="obj-card__foot">
               <span>{{ row.contactPhone || '—' }}</span>
-              <span @click.stop>
-                <el-button v-hasPermi="['ts:capability:viewContact']" type="primary" size="small" @click="doContact(row)">联系</el-button>
+              <span class="ts-ops" @click.stop>
+                <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+                <el-button v-hasPermi="['ts:capability:viewContact']" link type="primary" @click="doContact(row)">联系</el-button>
               </span>
             </div>
           </div>
         </div>
-        <el-table v-else :data="rows" border @sort-change="onSortChange">
-          <el-table-column prop="capabilityNo" label="编号" width="170" />
-          <el-table-column prop="capabilityName" label="能力名称" min-width="200" sortable="custom">
-            <template #default="{ row }"><b class="link" @click="openDetail(row)">{{ row.capabilityName }}</b></template>
-          </el-table-column>
-          <el-table-column label="来源" width="90"><template #default="{ row }"><el-tag size="small" :type="row.capSource === 'INTERNAL' ? 'primary' : 'success'">{{ row.capSource === 'INTERNAL' ? '内部' : '伙伴' }}</el-tag></template></el-table-column>
-          <el-table-column label="类型" width="110" prop="capabilityType" sortable="custom"><template #default="{ row }">{{ dictLabel(ts_capability_type, row.capabilityType) }}</template></el-table-column>
-          <el-table-column label="提供方" min-width="160" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.capSource === 'INTERNAL' ? `${row.providerNames || ''}${row.providerDept ? '（' + row.providerDept + '）' : ''}` : row.partnerName || row.providerNames }}</template>
-          </el-table-column>
-          <el-table-column prop="sceneTags" label="场景标签" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="contactPhone" label="联系电话" width="130" />
-          <el-table-column label="状态" width="80"><template #default="{ row }"><el-tag size="small" :type="row.status === '0' ? 'success' : 'info'">{{ row.status === '0' ? '启用' : '停用' }}</el-tag></template></el-table-column>
-          <el-table-column prop="updateTime" label="更新时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.updateTime) }}</template></el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
-            <template #default="{ row }">
-              <el-button type="primary" link @click="openDetail(row)">详情</el-button>
-              <el-button v-hasPermi="['ts:capability:viewContact']" type="primary" link @click="doContact(row)">联系</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
       </div>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    </div>
 
-    <!-- 详情抽屉 -->
-    <el-drawer v-model="detail.visible" size="640px" destroy-on-close>
-      <template #header>
-        <div class="flex items-center gap-2">
-          <b class="text-base">{{ detail.data?.capabilityName || '能力详情' }}</b>
-          <el-tag v-if="detail.data" size="small" :type="detail.data.capSource === 'INTERNAL' ? 'primary' : 'success'">{{ detail.data.capSource === 'INTERNAL' ? '内部能力' : '生态伙伴能力' }}</el-tag>
-          <el-tag v-if="detail.data?.status === '1'" size="small" type="info">停用</el-tag>
-        </div>
-      </template>
+    <div class="ts-tip-bar">
+      <span>设计说明：<b>ts_capability</b> 一张表统一承载内部 / 生态能力（cap_source 区分）；生态能力的提供方 = 生态主体档案引用，与「生态能力目录」同源，避免两套数据。字段：名称 / 类型 / 服务内容 / 提供人（内部）或提供方（生态）/ 场景标签 / 合作方式。</span>
+    </div>
+
+    <!-- 能力详情（墨刀 076） -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--md capability-detail-dialog" align-center destroy-on-close append-to-body>
+      <template #header><span class="el-dialog__title">能力详情<span v-if="detail.data" class="text-gray-400 font-normal"> · {{ detail.data.capabilityName }}</span></span></template>
       <div v-loading="detail.loading">
         <template v-if="detail.data">
-          <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="能力编号">{{ detail.data.capabilityNo }}</el-descriptions-item>
-            <el-descriptions-item label="能力类型">{{ dictLabel(ts_capability_type, detail.data.capabilityType) }}</el-descriptions-item>
-            <el-descriptions-item v-if="detail.data.capSource === 'PARTNER'" label="所属伙伴" :span="2">{{ detail.data.partnerName || detail.data.providerNames || '—' }}</el-descriptions-item>
-            <el-descriptions-item v-else label="提供部门" :span="2">{{ detail.data.providerDept || '—' }}</el-descriptions-item>
-            <el-descriptions-item label="提供人" :span="2">
-              <template v-if="detail.data.providers?.length"><el-tag v-for="p in detail.data.providers" :key="p.userId" size="small" effect="plain" class="mr-1">{{ p.userName }}<span v-if="p.deptName" class="text-gray-400">（{{ p.deptName }}）</span></el-tag></template>
-              <span v-else>{{ detail.data.providerNames || '—' }}</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="联系电话" :span="2">
-              <span>{{ detail.plainPhone || detail.data.contactPhone || '—' }}</span>
-              <el-button v-if="detail.data.contactPhone && !detail.plainPhone" v-hasPermi="['ts:capability:viewContact']" link type="primary" size="small" class="ml-2" @click="doContact(detail.data, true)">查看明文</el-button>
-            </el-descriptions-item>
-            <el-descriptions-item label="场景标签" :span="2">
-              <template v-if="detail.data.sceneTags"><el-tag v-for="t in splitTags(detail.data.sceneTags)" :key="t" size="small" type="info" effect="plain" class="mr-1">{{ t }}</el-tag></template>
-              <span v-else>—</span>
-            </el-descriptions-item>
-            <el-descriptions-item label="服务内容" :span="2"><div class="pre-wrap">{{ detail.data.serviceContent }}</div></el-descriptions-item>
-            <el-descriptions-item v-if="detail.data.remark" label="备注" :span="2">{{ detail.data.remark }}</el-descriptions-item>
-            <el-descriptions-item label="登记时间">{{ fmtTime(detail.data.createTime) }}</el-descriptions-item>
-            <el-descriptions-item label="更新时间">{{ fmtTime(detail.data.updateTime) }}</el-descriptions-item>
-          </el-descriptions>
+          <div class="ts-desc">
+            <div class="ts-desc__item"><div class="ts-desc__label">能力名称</div><div class="ts-desc__value"><b>{{ detail.data.capabilityName }}</b><span v-if="detail.data.status === '1'" class="ts-tag ts-tag--grey ml-1">停用</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">能力类型</div><div class="ts-desc__value"><span class="ts-tag">{{ dictLabel(ts_capability_type, detail.data.capabilityType) }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">能力归属</div><div class="ts-desc__value"><span class="ts-tag" :class="detail.data.capSource === 'INTERNAL' ? '' : 'ts-tag--success'">{{ detail.data.capSource === 'INTERNAL' ? '内部能力（交易所自身）' : '生态伙伴能力' }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">能力编号</div><div class="ts-desc__value">{{ detail.data.capabilityNo }}</div></div>
+            <div v-if="detail.data.capSource === 'PARTNER'" class="ts-desc__item"><div class="ts-desc__label">提供方</div><div class="ts-desc__value">{{ detail.data.partnerName || detail.data.providerNames || '—' }}</div></div>
+            <div v-else class="ts-desc__item"><div class="ts-desc__label">提供部门</div><div class="ts-desc__value">{{ detail.data.providerDept || '—' }}</div></div>
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">提供人</div>
+              <div class="ts-desc__value">
+                <template v-if="detail.data.providers?.length"><span v-for="p in detail.data.providers" :key="p.userId" class="ts-tag ts-tag--grey mr-1">{{ p.userName }}<span v-if="p.deptName" class="text-gray-400">（{{ p.deptName }}）</span></span></template>
+                <span v-else>{{ detail.data.providerNames || '—' }}</span>
+              </div>
+            </div>
+            <div class="ts-desc__item"><div class="ts-desc__label">合作方式</div><div class="ts-desc__value">{{ detail.data.remark || (detail.data.capSource === 'INTERNAL' ? '内部免费支援' : '项目制') }}</div></div>
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">联系电话</div>
+              <div class="ts-desc__value">
+                <span>{{ detail.plainPhone || detail.data.contactPhone || '—' }}</span>
+                <el-button v-if="detail.data.contactPhone && !detail.plainPhone" v-hasPermi="['ts:capability:viewContact']" link type="primary" size="small" class="ml-2" @click="doContact(detail.data, true)">查看明文</el-button>
+              </div>
+            </div>
+            <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">场景标签</div><div class="ts-desc__value"><template v-if="detail.data.sceneTags"><span v-for="t in splitTags(detail.data.sceneTags)" :key="t" class="ts-tag ts-tag--grey mr-1">{{ t }}</span></template><span v-else>—</span></div></div>
+            <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">服务内容</div><div class="ts-desc__value pre-wrap">{{ detail.data.serviceContent || '—' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">登记时间</div><div class="ts-desc__value">{{ fmtTime(detail.data.createTime) }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">更新时间</div><div class="ts-desc__value">{{ fmtTime(detail.data.updateTime) }}</div></div>
+          </div>
         </template>
       </div>
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
         <el-button v-if="detail.data" v-hasPermi="['ts:capability:viewContact']" type="primary" @click="doContact(detail.data!, true)">联系提供方</el-button>
       </template>
-    </el-drawer>
+    </el-dialog>
   </div>
 </template>
 
@@ -157,14 +201,15 @@ const dictLabel = (dict: any[], v?: string) => dict?.find((d) => d.value === v)?
 const splitTags = (t?: string) => (t || '').split(/[,，;；\s]+/).filter(Boolean).slice(0, 5);
 const route = useRoute();
 
-const sourceTab = ref<CapSource | ''>('');
+const sourceTab = ref<CapSource | ''>('INTERNAL');
 const includeInactive = ref(false);
 const selectedTags = ref<string[]>([]);
-const view = ref<'card' | 'table'>('card');
+const view = ref<'card' | 'table'>('table');
+const sectionTitle = computed(() => (sourceTab.value === 'INTERNAL' ? '内部能力（交易所自身）' : sourceTab.value === 'PARTNER' ? '生态伙伴能力（摘自生态能力目录）' : '全部能力'));
 
 const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: rawSearch, reset, onSortChange } = usePageList<TsCapabilityQuery, TsCapabilityViewVo>({
   fetcher: listCapabilities,
-  initialQuery: () => ({ keyword: '', capabilityTypes: [], sceneTags: [], capSource: '', activeOnly: true }),
+  initialQuery: () => ({ keyword: '', capabilityTypes: [], sceneTags: [], capSource: 'INTERNAL', activeOnly: true }),
   sortable: ['capabilityName', 'capabilityType', 'updateTime', 'createTime'],
   pageSize: 12,
   immediate: false
@@ -176,7 +221,7 @@ const sync = () => {
 };
 const load = () => { sync(); return rawLoad(); };
 const search = () => { sync(); return rawSearch(); };
-const handleReset = () => { sourceTab.value = ''; includeInactive.value = false; selectedTags.value = []; sync(); return reset(); };
+const handleReset = () => { includeInactive.value = false; selectedTags.value = []; sync(); return reset().then(() => { sync(); return rawSearch(); }); };
 const toggleTag = (t: string) => {
   selectedTags.value = selectedTags.value.includes(t) ? selectedTags.value.filter((x) => x !== t) : [...selectedTags.value, t];
   search();
@@ -196,24 +241,29 @@ const openDetail = async (row: TsCapabilityViewVo) => {
   try { detail.data = (await getCapability(row.capabilityId)).data; } finally { detail.loading = false; }
 };
 /** 联系：取明文（后端留痕）并以消息框展示 */
-const doContact = async (row: TsCapabilityViewVo, inDrawer = false) => {
+const doContact = async (row: TsCapabilityViewVo, inDialog = false) => {
   const phone = (await getCapabilityContact(row.capabilityId)).data;
-  if (inDrawer) detail.plainPhone = phone;
+  if (inDialog) detail.plainPhone = phone;
   const who = row.capSource === 'INTERNAL' ? row.providerNames || row.providerDept : row.partnerName || row.providerNames;
-  ElMessageBox.alert(`<div style="line-height:1.9"><b>${row.capabilityName}</b><br/>提供方：${who || '—'}<br/>联系电话：<b style="font-size:16px">${phone}</b><br/><span style="color:#8c8c8c;font-size:12px">本次查看已留痕</span></div>`,
+  ElMessageBox.alert(`<div style="line-height:1.9"><b>${row.capabilityName}</b><br/>提供方：${who || '—'}<br/>联系电话：<b style="font-size:16px">${phone}</b><br/><span style="color:var(--el-text-color-secondary);font-size:12px">本次查看已留痕</span></div>`,
     '联系提供方', { dangerouslyUseHTMLString: true, confirmButtonText: '知道了' }).catch(() => undefined);
 };
 
 onMounted(async () => {
-  if (route.query.capSource) sourceTab.value = String(route.query.capSource) as CapSource;
+  if (route.query.capSource !== undefined) sourceTab.value = String(route.query.capSource) as CapSource | '';
   await Promise.all([load(), loadTags()]);
   if (route.query.capabilityId) openDetail({ capabilityId: String(route.query.capabilityId) } as TsCapabilityViewVo);
 });
 </script>
 
 <style lang="scss" scoped>
-.src-tabs :deep(.el-tabs__header) { margin-bottom: 0; }
-.tag-cloud { padding-top: 8px; border-top: 1px dashed #f0f0f0; display: flex; flex-wrap: wrap; align-items: center; }
+.ts-filter__switch { display: flex; align-items: center; gap: 8px; height: 32px; font-size: 12px; color: var(--el-text-color-secondary); }
+.tag-cloud { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 12px; .ts-filter__label { margin-right: 4px; } }
+.tag-cloud__item { cursor: pointer; }
+.tag-cloud__cnt { opacity: 0.7; margin-left: 2px; }
+.section-title { margin: 4px 0 8px; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
+.font-normal { font-weight: 400; }
+.obj-card__foot .ts-ops { gap: 8px; }
 </style>

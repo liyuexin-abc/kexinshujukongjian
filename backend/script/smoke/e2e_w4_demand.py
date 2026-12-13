@@ -391,7 +391,11 @@ def main():
 
         PHASE[0] = 'capability'
         print('== 13. P06 能力资源库：来源页签 + 联系留痕')
-        page.goto(a.base + '/eco-admin/support/capability')
+        page.goto(a.base + '/eco-admin/support/capability?capSource=')
+        page.wait_for_selector('.table-card .el-table__row', timeout=20000)
+        page.wait_for_timeout(600)
+        # UI R6（墨刀 073/074 为表格）：默认表格视图，切到「卡片」后沿用 .obj-card 断言
+        page.locator('.table-toolbar .el-radio-button', has_text='卡片').click()
         page.wait_for_selector('.obj-card', timeout=20000)
         page.wait_for_timeout(800)
         n_all = page.locator('.obj-card').count()
