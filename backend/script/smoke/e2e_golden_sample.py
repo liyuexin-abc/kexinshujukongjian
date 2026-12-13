@@ -45,7 +45,11 @@ def login(page, base, redis_pwd, user, pwd):
     page.on('response', on_resp)
     # 验证码请求可能已在 wait 之前完成，刷新一次保证能抓到
     page.reload()
-    page.wait_for_timeout(1500)
+    # 阶段 C：固定 1.5s 改为最多 10s 轮询（后端繁忙时 /auth/code 可能晚于 1.5s 返回，曾导致第 2 次登录误报）
+    for _ in range(40):
+        if uuid_holder.get('uuid'):
+            break
+        page.wait_for_timeout(250)
     assert uuid_holder.get('uuid'), '未拿到验证码 uuid'
     code = captcha_code(redis_pwd, uuid_holder['uuid'])
     inputs = page.locator('.login-form input')
@@ -147,7 +151,7 @@ def main():
         row = page.locator('.el-table__row', has_text=name).first
         assert row.count() and '已生效' in row.inner_text(), '总览未看到已生效空间'
         row.locator('b.link').click()
-        page.wait_for_selector('.el-drawer', timeout=10000)
+        page.wait_for_selector('.space-detail-dialog', timeout=10000)  # R6：详情抽屉已改为 ts-dialog
         page.wait_for_timeout(500)
         shot(page, 'overview_detail')
         print('   空间已生效并可查看详情')

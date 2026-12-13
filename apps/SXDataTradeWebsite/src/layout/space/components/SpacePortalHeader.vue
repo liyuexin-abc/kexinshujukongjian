@@ -87,14 +87,18 @@ const DEFAULT_COLUMNS = [
   { code: 'trade', name: '交易大厅' },
   { code: 'demand', name: '需求大厅' },
   { code: 'merchant', name: '数商大厅' },
+  { code: 'news', name: '新闻中心' },
   { code: 'about', name: '空间介绍' },
   { code: 'join', name: '入驻申请' }
 ];
-/** 栏目优先取门户配置（P04 维护，含开关与排序），为空时回退默认 6 栏目；只保留有对应路由的 code */
+/** 栏目优先取门户配置（P04 维护，含开关与排序），为空时回退默认 7 栏目（Q-F3 新增 news 新闻中心）；只保留有对应路由的 code；
+ *  news 路由由 W2 R7 落地前先隐藏（HIDDEN_UNTIL_ROUTE） */
 const KNOWN = new Set(DEFAULT_COLUMNS.map((c) => c.code));
+/** 已声明但页面尚未落地的栏目：按路由表是否存在 /space/:slug/<code> 决定显隐（避免 404 入口） */
+const hasRoute = (code: string) => router.getRoutes().some((r) => r.path === `/space/:slug/${code}` || r.path.startsWith(`/space/:slug/${code}/`));
 const columns = computed(() => {
-  const cfg = spaceStore.portalColumns.filter((c) => KNOWN.has(c.code));
-  if (!cfg.length) return DEFAULT_COLUMNS;
+  const cfg = spaceStore.portalColumns.filter((c) => KNOWN.has(c.code) && hasRoute(c.code));
+  if (!cfg.length) return DEFAULT_COLUMNS.filter((c) => hasRoute(c.code));
   return [...cfg].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).map((c) => ({ code: c.code, name: c.name || DEFAULT_COLUMNS.find((d) => d.code === c.code)!.name }));
 });
 

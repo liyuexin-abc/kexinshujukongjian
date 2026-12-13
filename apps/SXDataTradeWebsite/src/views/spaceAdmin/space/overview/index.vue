@@ -6,7 +6,7 @@
               作为黄金样板：Worker 新建列表页请复制本页结构（usePageList + pillClass + useConfirmAction）。
   说明（UI）：【阶段 2 UI · R6 授权 W1 仅改 UI】按墨刀 _materials/ui/modao/space/002_P02-子空间总览.png + 003（详情弹窗）：ts-page-head + 右上「发起子空间创建申请」→
               ts-stat-grid 4 卡 → 单张 ts-card「子空间列表」（ts-filter 4 列 → 工具行 → ts-table 无 border：子空间 / 标识 / 行业 / 状态 / 进度 / 运营主体 / 运营管理员 / 开通时间 / 门户 / 操作「详情 · 门户配置 · 运营中心 · 访问门户」）→ ts-tip-bar。
-              详情抽屉 → 居中 ts-dialog--lg + ts-desc（根节点并列保留 el-drawer 类名：e2e_golden_sample 第 3 步 wait_for_selector('.el-drawer')）；停用 / 启用移入详情弹窗底部。
+              详情抽屉 → 居中 ts-dialog--lg + ts-desc（e2e_golden_sample 第 3 步定位 .space-detail-dialog）；停用 / 启用移入详情弹窗底部。
               保留 .query-card / .table-card / .table-toolbar / .page-head__title / .stat-card / b.link。不改 api/trustspace/space/** 与任何逻辑。
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
@@ -120,8 +120,8 @@
       <b>设计说明：</b>子空间 = 新增空间维度表 <b>ts_space</b>（空间标识 / 名称 / 主题色 / 运营主体 / 状态）。「预置 7 类」以初始化数据交付；自建子空间走「创建申请 → 平台审核 → 自动开通门户 + 运营中心」流程，不涉及基础支撑平台改造。
     </div>
 
-    <!-- 子空间详情（墨刀 003）：ts-dialog--lg + ts-desc；根节点保留 el-drawer 兼容类供 e2e_golden_sample 第 3 步 -->
-    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg space-detail-dialog el-drawer" align-center destroy-on-close>
+    <!-- 子空间详情（墨刀 003）：ts-dialog--lg + ts-desc -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg space-detail-dialog" align-center destroy-on-close>
       <template #header><span class="el-dialog__title">子空间详情 · {{ detail.data?.spaceName || '' }}</span></template>
       <template v-if="detail.data">
         <div class="ts-desc">
@@ -237,7 +237,3 @@ const handleExport = () => {
 void exportSpace;
 </script>
 
-<style lang="scss" scoped>
-/* R6：el-dialog 根节点并列 .el-drawer 仅为 e2e 兼容类名，需抵消全局 el-drawer 定位样式 */
-.space-detail-dialog.el-drawer { position: relative; }
-</style>

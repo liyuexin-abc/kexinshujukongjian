@@ -3,9 +3,10 @@
   功能：      门户「发起咨询」弹窗（产品订购咨询 / 需求响应 / 资源 / 数商）；未登录需留资姓名 + 手机号
   说明：      POST /trustspace/portal/{slug}/consult；校验与后端 TsPortalConsultBo 一致（内容 5–1000 字，手机号 1[3-9]xxxxxxxxx）。
               props 签名冻结（W7 对接）；open(opts?) 可在运行时传 { consultType:'ORDER', title, placeholder, preset } 复用为「订购 / 申请使用」意向。
-  当前版本：   2.1
+  当前版本：   2.2
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）open(opts) 支持 ORDER 意向（二期不做下单流程）
+              2026-12-13 v2.2 架构师：局部 .sp-dialog 样式提升为 portal-page.scss 积木，本文件删除局部块
               2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
@@ -97,19 +98,4 @@ defineExpose({ open });
 .consult__obj { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; background: var(--sp-brand-light); color: var(--sp-text-regular); font-size: 13px; b { color: var(--sp-brand-dark); } }
 .consult__tag { margin-left: 10px; padding: 1px 8px; border-radius: 12px; font-size: 12px; background: var(--sp-brand); color: var(--sp-card-bg); }
 .consult__note { margin: -6px 0 14px; font-size: 12px; line-height: 1.7; color: var(--sp-text-secondary); }
-</style>
-<style lang="scss">
-/* TODO(UI): 门户弹窗范式 sp-dialog 暂以局部 class 实现（头部 16/600、12px 圆角、底部紫主按钮、品牌焦点色），
-   建议架构师收进 packages/styles/portal-page.scss 作为通用积木（与管理端 ts-dialog 对应）。append-to-body 故不能 scoped。 */
-.space-portal .sp-dialog.el-dialog, .sp-dialog.el-dialog {
-  border-radius: 12px;
-  padding: 0;
-  .el-dialog__header { margin: 0; padding: 18px 24px 14px; border-bottom: 1px solid var(--sp-border-light); }
-  .el-dialog__title { font-size: 16px; font-weight: 600; color: var(--sp-text); }
-  .el-dialog__headerbtn { top: 14px; right: 18px; }
-  .el-dialog__body { padding: 20px 24px; }
-  .el-dialog__footer { padding: 12px 24px 20px; border-top: 1px solid var(--sp-border-light); }
-  .el-form-item__label { color: var(--sp-text-regular); }
-  .el-input__wrapper.is-focus, .el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--sp-brand) inset; }
-}
 </style>

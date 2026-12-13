@@ -6,7 +6,7 @@
  *             页面底 #f7f9fd、容器 1500、筛选面板 280（头部渐变 #f0e9fb）、搜索卡白底圆角 12、「共找到 N 个结果」、
  *             两列卡片（logo 64 方块 + 18px 标题 + 来源 + 2 行简介 + 标签 + 价格/已售）、推荐卡 #ffe8bb 边 + #ef6913 角标。
  *             颜色全部取 useSpaceTheme 挂出的 --sp-brand* / --sp-text* 等 token，可整体换肤。用法见 docs/11。
- * 当前版本：   1.0
+ * 当前版本：   1.1
  * 创建信息：   架构师 2026-12-13（阶段 2 UI 改版）
  */
 
@@ -596,6 +596,73 @@
     &:hover {
       background: var(--sp-brand-dark, #5b1d86);
       border-color: var(--sp-brand-dark, #5b1d86);
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// 门户弹窗 sp-dialog（与管理端 ts-dialog 对应；append-to-body 故不限定在 .space-portal 内）
+// 用法：<el-dialog class="sp-dialog sp-dialog--md" append-to-body>；--sm 420 / --md 560 / --lg 760
+// ------------------------------------------------------------------
+.el-dialog.sp-dialog {
+  border-radius: 12px;
+  padding: 0;
+  .el-dialog__header {
+    margin: 0;
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--sp-border-light, #eef0f6);
+  }
+  .el-dialog__title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--sp-text, #1f2329);
+  }
+  .el-dialog__headerbtn {
+    top: 14px;
+    right: 18px;
+  }
+  .el-dialog__body {
+    padding: 20px 24px;
+    font-size: 14px;
+    color: var(--sp-text-regular, #4e5969);
+  }
+  .el-dialog__footer {
+    padding: 12px 24px 20px;
+    border-top: 1px solid var(--sp-border-light, #eef0f6);
+  }
+  .el-form-item__label {
+    color: var(--sp-text-regular, #4e5969);
+  }
+  .el-input__wrapper.is-focus,
+  .el-textarea__inner:focus,
+  .el-select__wrapper.is-focused {
+    box-shadow: 0 0 0 1px var(--sp-brand, #7225a6) inset;
+  }
+  .el-button--primary,
+  .sp-btn-primary.el-button {
+    background: var(--sp-brand, #7225a6);
+    border-color: var(--sp-brand, #7225a6);
+    color: #fff;
+    border-radius: 6px;
+    &:hover {
+      background: var(--sp-brand-dark, #5b1d86);
+      border-color: var(--sp-brand-dark, #5b1d86);
+    }
+  }
+  &--sm {
+    width: 420px !important;
+  }
+  &--md {
+    width: 560px !important;
+  }
+  &--lg {
+    width: 760px !important;
+  }
+  @media (max-width: 768px) {
+    &--sm,
+    &--md,
+    &--lg {
+      width: calc(100vw - 32px) !important;
     }
   }
 }

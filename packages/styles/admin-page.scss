@@ -7,10 +7,13 @@
  *             便于各 Worker 渐进迁移；E2E 依赖的 `.page-head__title`、`.stat-card` 选择器不变。
  *             颜色/尺寸全部取 themes/light.scss 的 CSS 变量，可整体换肤。
  *             用法示例见 docs/11-UI设计规范与改版指引.md。
- * 当前版本：   3.0
+ * 当前版本：   3.1
  * 创建信息：   AI研发 2026-12-11
  * 修改记录：
  *   - 2026-12-13：阶段 2 UI 改版，新增 ts-page / ts-card / ts-filter / ts-table / ts-tip-bar / ts-desc / ts-dialog 等积木（架构师）
+ *   - 2026-12-13 v3.1：阶段 C 按 7 个 Worker 回报补积木：ts-avatar / ts-file-card / ts-quick-card / ts-block-title / ts-timeline /
+ *                      ts-dialog__head-actions / ts-dialog__head-tags / ts-two-col--aside-left / ts-obj-card__name / ts-filter__switch /
+ *                      ts-match-card / card-grid--wide / ts-tag-cloud（架构师）
  */
 
 // ------------------------------------------------------------------
@@ -619,5 +622,370 @@
   align-items: start;
   @media (max-width: 1200px) {
     grid-template-columns: 1fr;
+  }
+  // 左窄右宽变体（W4 知识树 200px + 表格）
+  &--aside-left {
+    grid-template-columns: var(--ts-aside-w-left, 200px) minmax(0, 1fr);
+  }
+}
+
+// ------------------------------------------------------------------
+// 11. 阶段 C 补充积木（来自 W1/W3/W4/W5/W7 回报）
+// ------------------------------------------------------------------
+// 11.1 首字圆形头像（W3 P16/P18、W7 P05）：<span class="ts-avatar">赵</span>；--sm 24 / 默认 32 / --lg 40
+.ts-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  &--sm {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  &--lg {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+  &.is-success {
+    color: var(--el-color-success);
+    background: var(--el-color-success-light-9);
+  }
+  &.is-warning {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+}
+
+// 11.2 附件 / 资质虚线卡（W3 P14/P16/P17）：.ts-file-card > __icon + __body(__name/__meta) + __ops
+.ts-file-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: var(--app-radius-base, 4px);
+  background: var(--el-fill-color-lighter);
+  font-size: 13px;
+  &:hover {
+    border-color: var(--el-color-primary-light-5);
+    background: var(--el-color-primary-light-9);
+  }
+  &__icon {
+    font-size: 20px;
+    color: var(--el-color-primary);
+    flex-shrink: 0;
+  }
+  &__body {
+    flex: 1;
+    min-width: 0;
+  }
+  &__name {
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__meta {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  &__ops {
+    flex-shrink: 0;
+    display: flex;
+    gap: 8px;
+  }
+  &.is-empty {
+    justify-content: center;
+    color: var(--el-text-color-placeholder);
+    min-height: 56px;
+  }
+}
+
+// 11.3 快捷入口卡（W1 P05 两列）：.ts-quick-grid > .ts-quick-card(__icon/__title/__desc)
+.ts-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--ts-quick-cols, 2), minmax(0, 1fr));
+  gap: 12px;
+}
+.ts-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-base, 4px);
+  background: var(--el-bg-color);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  &:hover {
+    border-color: var(--el-color-primary-light-5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  &__icon {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--app-radius-base, 4px);
+    font-size: 18px;
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    flex-shrink: 0;
+  }
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  &__desc {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+// 11.4 分组标题：3px 主色竖条（W1 P04）：<div class="ts-block-title">基础信息<small>说明</small></div>
+.ts-block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding-left: 10px;
+  border-left: 3px solid var(--el-color-primary);
+  line-height: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+// 11.5 流转时间线（W1 P03/P07 审批日志、W5 跟进）：ul.ts-timeline > li(.is-active/.is-done) > __dot + __body(__title/__meta/__text)
+.ts-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li {
+    position: relative;
+    padding: 0 0 18px 20px;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 4px;
+      top: 14px;
+      bottom: -2px;
+      width: 1px;
+      background: var(--el-border-color-lighter);
+    }
+    &:last-child {
+      padding-bottom: 0;
+      &::before {
+        display: none;
+      }
+    }
+  }
+  &__dot {
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--el-border-color);
+    border: 2px solid var(--el-bg-color);
+    box-shadow: 0 0 0 1px var(--el-border-color);
+    .is-done > & {
+      background: var(--el-color-success);
+      box-shadow: 0 0 0 1px var(--el-color-success);
+    }
+    .is-active > & {
+      background: var(--el-color-primary);
+      box-shadow: 0 0 0 1px var(--el-color-primary);
+    }
+    .is-danger > & {
+      background: var(--el-color-danger);
+      box-shadow: 0 0 0 1px var(--el-color-danger);
+    }
+  }
+  &__title {
+    font-size: 13px;
+    color: var(--el-text-color-primary);
+    font-weight: 500;
+  }
+  &__meta {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  &__text {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--el-text-color-regular);
+    white-space: pre-wrap;
+  }
+}
+
+// 11.6 ts-dialog 自定义头部：标题 + 右侧标签 / 右侧按钮（W4 dlg-head-tags、W7 preview-head）
+//      <template #header><div class="ts-dialog__head"><b class="ts-dialog__head-title">x</b>
+//        <span class="ts-dialog__head-tags"><span class="ts-tag">..</span></span>
+//        <span class="ts-dialog__head-actions"><el-button>..</el-button></span></div></template>
+.el-dialog.ts-dialog .ts-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  padding-right: 36px; // 让出 __headerbtn 关闭钮
+  &-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  &-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    .el-button {
+      margin-left: 0;
+    }
+  }
+}
+
+// 11.7 对象卡标题行：名称 + 标签同行（W4）
+.ts-obj-card__name,
+.obj-card__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  > b,
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ts-tag {
+    flex-shrink: 0;
+  }
+}
+
+// 11.8 筛选区内 switch 行（W4「仅看待认领」等）：与 32px 输入框对齐
+.ts-filter__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  white-space: nowrap;
+}
+
+// 11.9 匹配卡（W4 需求匹配三列）：紧凑 ts-card，标题行带勾选 + 相似度
+.ts-match-card {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-radius-base, 4px);
+  background: var(--el-bg-color);
+  padding: 12px 14px;
+  transition: border-color 0.15s;
+  &:hover,
+  &.is-checked {
+    border-color: var(--el-color-primary);
+  }
+  &.is-checked {
+    background: var(--el-color-primary-light-9);
+  }
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    .el-checkbox {
+      margin-right: 0;
+      height: auto;
+    }
+  }
+  &__title {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__score {
+    font-size: 12px;
+    color: var(--el-color-primary);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  &__body {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--el-text-color-regular);
+  }
+  .el-progress {
+    margin-top: 6px;
+  }
+}
+
+// 11.10 卡片网格宽列变体（W4 需求超市 minmax 340）
+.card-grid--wide,
+.ts-card-grid--wide {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+}
+
+// 11.11 标签云（W4 能力库 / W7 画像）：可切换 ts-tag，is-active 高亮
+.ts-tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  .ts-tag {
+    cursor: pointer;
+    user-select: none;
+    padding: 3px 10px;
+    border: 1px solid transparent;
+    &:hover {
+      border-color: var(--el-color-primary-light-5);
+    }
+    &.is-active {
+      color: #fff;
+      background: var(--el-color-primary);
+      border-color: var(--el-color-primary);
+    }
+  }
+  &__count {
+    margin-left: 4px;
+    opacity: 0.7;
+    font-weight: 400;
   }
 }
