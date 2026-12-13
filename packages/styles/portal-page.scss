@@ -601,6 +601,50 @@
 }
 
 // ------------------------------------------------------------------
+// 门户抽屉 sp-drawer（阶段 E 用户试用 Bug：门户详情抽屉无关闭按钮）
+// 用法：<el-drawer class="sp-drawer" :title="…">；自带右上 32px 圆形 × + 底部「关闭」栏（#footer 槽）
+// 多页签档案（数商主页 / 政策公告）保留抽屉形态，其余门户详情一律 sp-dialog
+// ------------------------------------------------------------------
+.el-drawer.sp-drawer {
+  .el-drawer__header {
+    margin: 0;
+    padding: 18px 56px 14px 24px;
+    border-bottom: 1px solid var(--sp-border-light, #eef0f6);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--sp-text, #1f2329);
+  }
+  .el-drawer__close-btn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--sp-page-bg, #f5f6fa);
+    color: var(--sp-text-regular, #4e5969);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    &:hover {
+      background: var(--sp-brand-light, #f1e8f8);
+      color: var(--sp-brand, #7225a6);
+    }
+    .el-icon {
+      font-size: 18px;
+    }
+  }
+  .el-drawer__body {
+    padding: 20px 24px;
+  }
+  .el-drawer__footer {
+    padding: 12px 24px;
+    border-top: 1px solid var(--sp-border-light, #eef0f6);
+    text-align: right;
+  }
+}
+
+// ------------------------------------------------------------------
 // 门户弹窗 sp-dialog（与管理端 ts-dialog 对应；append-to-body 故不限定在 .space-portal 内）
 // 用法：<el-dialog class="sp-dialog sp-dialog--md" append-to-body>；--sm 420 / --md 560 / --lg 760
 // ------------------------------------------------------------------

@@ -65,7 +65,7 @@
         </section>
       </div>
     </template>
-    <el-drawer v-model="policyDrawer" :size="drawerSize" :title="policy?.title || '政策与公告'" class="sp-policy-drawer" destroy-on-close>
+    <el-drawer v-model="policyDrawer" :size="drawerSize" :title="policy?.title || '政策与公告'" class="sp-drawer sp-policy-drawer" destroy-on-close>
       <div v-loading="policyLoading" class="policy-detail" data-testid="policy-detail">
         <template v-if="policy">
           <div class="policy-detail__meta">
@@ -84,6 +84,7 @@
         </template>
         <div v-else-if="!policyLoading" class="policy-detail__empty">该内容不存在或未发布</div>
       </div>
+      <template #footer><el-button @click="policyDrawer = false">关闭</el-button></template>
     </el-drawer>
   </div>
 </template>
