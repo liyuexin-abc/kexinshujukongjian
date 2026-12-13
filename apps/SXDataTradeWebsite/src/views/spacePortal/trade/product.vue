@@ -7,6 +7,7 @@
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）订购统一为 ORDER 意向；页面埋点；document.title
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
   <div v-loading="loading" class="sp-detail">
@@ -36,7 +37,7 @@
         </div>
         <div class="sp-detail__side">
           <div class="sp-detail__price" :class="{ 'is-neg': d.priceType !== 'FIXED' }">{{ fmtPrice(d.priceType, d.price, d.priceUnit) }}</div>
-          <el-button type="primary" size="large" class="sp-detail__order" @click="order">立即订购</el-button>
+          <el-button size="large" class="sp-btn-primary sp-detail__order" @click="order">立即订购</el-button>
           <el-button size="large" plain class="sp-detail__consult" @click="consultRef?.open()">发起咨询</el-button>
           <div class="sp-detail__hint">订购需登录，提交后由运营人员联系签约交付；咨询可匿名留资</div>
         </div>
