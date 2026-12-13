@@ -1,175 +1,252 @@
 <!--
   标题：      spaceAdmin/eco/partner/index.vue
   功能：      P16 伙伴档案（行业空间端 · 生态管理）
-  说明：      列表（分级 / 合作状态 / 资质状态 / 到期预警筛选，手机号 / 信用代码脱敏）+ 详情抽屉 4 页签
-              （基本 / 资质含 EXPIRING 30 天标红 / 合作记录 / 评级流水）+「查看完整」调 /{id}/full（后端留痕）+ 编辑 + 调整分级 + 导出。
-              复制黄金样板 P02 结构；状态展示走字典 ts_partner_level / ts_coop_status / ts_qual_status / ts_subject_type。
-  当前版本：   2.0
+  说明：      入驻审核通过后自动建档。列表（主体类型 / 身份 / 分级 / 合作状态 / 资质预警筛选）+ 电子档案抽屉（基本信息 / 资质材料 / 能力档案 / 账号权限 / 合作记录 / 评级流水）
+              + 「查看完整」明文联系方式（写 ts_sensitive_view_log）+ 编辑档案 + 调整分级 + 导出档案清单（≤5000 行守卫）。
+              【阶段 2 UI】按墨刀 _materials/ui/modao/space/035_P16-伙伴档案.png + 031–034（档案 4 页签）：
+              ts-page → ts-page-head（右：导出档案清单）→ 单张 ts-card（竖排 ts-filter 3 列 + 工具行 + ts-table + 分页）→ ts-tip-bar；
+              档案为多页签长内容，按规范保留 el-drawer.ts-drawer（头部 16/600），页签内 ts-desc + ts-table + ts-stat-grid；编辑 ts-dialog--md、调级 ts-dialog--sm。
+              能力档案页签复用 /trustspace/capability/list?partnerId=（只读，无后端改动）；贡献指标复用 /partner/{id}/contribution。
+  当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 档案抽屉 4 页签按 035/031–034 改版（W3）
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">伙伴档案</div>
-        <div class="page-head__desc">入驻审核通过后自动建档。联系方式默认脱敏，「查看完整」将记录到敏感信息查看留痕；资质到期前 30 天标为「即将到期」。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">伙伴档案</div>
+        <div class="ts-page-head__desc page-head__desc">通过审核的入驻伙伴建立完整电子档案（资质材料、账号权限、能力、交易贡献），档案信息与生态能力目录、伙伴管理同源。联系方式默认脱敏，「查看完整」将留痕。</div>
       </div>
-      <el-button v-hasPermi="['ts:partner:export']" icon="Download" @click="handleExport">导出名单</el-button>
+      <div class="ts-page-head__extra">
+        <el-button v-hasPermi="['ts:partner:export']" @click="handleExport">导出档案清单</el-button>
+      </div>
     </div>
 
-    <el-row :gutter="16" class="mb-4">
-      <el-col v-for="c in cards" :key="c.label" :span="6">
-        <el-card shadow="never" class="stat-card" :class="{ 'stat-card--warn': c.warn }">
-          <div class="stat-card__label">{{ c.label }}</div>
-          <div class="stat-card__value">{{ c.value }}</div>
-        </el-card>
-      </el-col>
-    </el-row>
+    <div class="ts-card table-card">
+      <div class="ts-filter query-card" style="--ts-filter-cols: 3">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">搜索伙伴名称</label>
+            <el-input v-model="query.keyword" placeholder="伙伴名称 / 编号 / 信用代码" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">主体类型</label>
+            <el-select v-model="query.subjectTypes" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_subject_type" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">身份</label>
+            <el-select v-model="query.role" clearable placeholder="全部">
+              <el-option v-for="d in ts_partner_role" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">伙伴分级</label>
+            <el-select v-model="query.partnerLevels" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_partner_level" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">合作状态</label>
+            <el-select v-model="query.coopStatusList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_coop_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">资质状态</label>
+            <el-select v-model="query.qualStatusList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_qual_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
+            <el-divider direction="vertical" />
+            <el-checkbox v-model="query.expiringOnly" @change="search">仅看资质到期预警</el-checkbox>
+          </div>
+          <div class="ts-table-toolbar__right">共 {{ total }} 条</div>
+        </div>
+      </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <el-form :model="query" inline label-width="80px" @submit.prevent="search">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="伙伴名称 / 编号 / 信用代码" clearable style="width: 220px" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="伙伴分级">
-          <el-select v-model="query.partnerLevels" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="d in ts_partner_level" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="合作状态">
-          <el-select v-model="query.coopStatusList" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="d in ts_coop_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="身份">
-          <el-select v-model="query.role" clearable placeholder="全部" style="width: 120px">
-            <el-option v-for="d in ts_partner_role" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="到期预警"><el-switch v-model="query.expiringOnly" @change="search" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-          <el-button icon="Refresh" @click="reset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-card shadow="never" class="table-card">
-      <el-table v-loading="loading" :data="rows" border @sort-change="onSortChange">
-        <el-table-column prop="partnerNo" label="伙伴编号" width="140" fixed="left" />
-        <el-table-column prop="partnerName" label="伙伴名称" min-width="200" sortable="custom">
-          <template #default="{ row }"><b class="link" @click="openDetail(row)">{{ row.partnerName }}</b></template>
+      <el-table v-loading="loading" :data="rows" class="ts-table" @sort-change="onSortChange">
+        <el-table-column prop="partnerNo" label="档案编号" width="150" />
+        <el-table-column prop="partnerName" label="伙伴名称" min-width="230" sortable="custom">
+          <template #default="{ row }">
+            <div class="pname">
+              <span class="pname__avatar" :class="avatarTone(row.partnerLevel)">{{ (row.partnerName || '?').charAt(0) }}</span>
+              <div class="pname__main">
+                <span class="ts-cell-title link" @click="openDetail(row)">{{ row.partnerName }}</span>
+                <span class="ts-cell-sub">{{ row.contactName }} {{ row.contactPhone }}</span>
+              </div>
+            </div>
+          </template>
         </el-table-column>
-        <el-table-column prop="subjectType" label="主体类型" width="110"><template #default="{ row }">{{ dictLabel(ts_subject_type, row.subjectType) }}</template></el-table-column>
-        <el-table-column prop="roles" label="身份" width="130">
-          <template #default="{ row }"><el-tag v-for="r in (row.roles || '').split(',').filter(Boolean)" :key="r" size="small" class="mr-1">{{ dictLabel(ts_partner_role, r) }}</el-tag></template>
+        <el-table-column prop="roles" label="类型" width="150">
+          <template #default="{ row }"><span v-for="r in (row.roles || '').split(',').filter(Boolean)" :key="r" class="ts-tag mr-1" :class="roleTagClass(r)">{{ dictLabel(ts_partner_role, r) }}</span></template>
         </el-table-column>
         <el-table-column prop="industryNames" label="行业" width="100" show-overflow-tooltip />
-        <el-table-column prop="partnerLevel" label="分级" width="80" sortable="custom">
-          <template #default="{ row }"><el-tag :type="levelTag(row.partnerLevel)" size="small" effect="plain">{{ dictLabel(ts_partner_level, row.partnerLevel) }}</el-tag></template>
+        <el-table-column prop="coopStartDate" label="入驻时间" width="110"><template #default="{ row }">{{ row.coopStartDate || parseTime(row.createTime, '{y}-{m}-{d}') || '—' }}</template></el-table-column>
+        <el-table-column prop="partnerLevel" label="价值标签" width="160" sortable="custom">
+          <template #default="{ row }">
+            <span class="ts-tag" :class="levelTagClass(row.partnerLevel)">{{ dictLabel(ts_partner_level, row.partnerLevel) }}</span>
+            <span v-if="row.ratingScore != null" class="ts-tag ts-tag--grey ml-1">评分 {{ row.ratingScore }}</span>
+          </template>
         </el-table-column>
         <el-table-column prop="coopStatus" label="合作状态" width="100" sortable="custom">
           <template #default="{ row }"><span :class="pillClass(row.coopStatus)">{{ dictLabel(ts_coop_status, row.coopStatus) }}</span></template>
         </el-table-column>
-        <el-table-column prop="contactPhone" label="联系人" width="160"><template #default="{ row }">{{ row.contactName }} {{ row.contactPhone }}</template></el-table-column>
-        <el-table-column prop="managerName" label="客户经理" width="90" />
-        <el-table-column prop="ratingScore" label="评分" width="80" sortable="custom"><template #default="{ row }">{{ row.ratingScore ?? '-' }}</template></el-table-column>
-        <el-table-column prop="qualExpireDate" label="资质到期" width="150" sortable="custom">
+        <el-table-column prop="qualExpireDate" label="资质状态" width="170" sortable="custom">
           <template #default="{ row }">
-            <span :class="{ 'text-red-500 font-600': row.qualStatus !== 'VALID' }">{{ row.qualExpireDate || '-' }}</span>
-            <el-tag v-if="row.qualStatus !== 'VALID'" size="small" :type="row.qualStatus === 'EXPIRED' ? 'danger' : 'warning'" class="ml-1">{{ dictLabel(ts_qual_status, row.qualStatus) }}</el-tag>
+            <span :class="pillClass(row.qualStatus || 'VALID')">{{ row.qualStatus === 'VALID' || !row.qualStatus ? '证照齐全' : dictLabel(ts_qual_status, row.qualStatus) }}</span>
+            <span v-if="row.qualExpireDate" class="ts-cell-sub">至 {{ row.qualExpireDate }}</span>
           </template>
         </el-table-column>
+        <el-table-column prop="managerName" label="客户经理" width="90" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="openDetail(row)">详情</el-button>
-            <el-button v-hasPermi="['ts:partner:edit']" type="primary" link @click="openEdit(row)">编辑</el-button>
-            <el-button v-hasPermi="['ts:partner:level']" type="warning" link @click="openLevel(row)">调级</el-button>
+            <div class="ts-ops">
+              <el-button type="primary" link @click="openDetail(row)">档案详情</el-button>
+              <el-button v-hasPermi="['ts:partner:edit']" type="primary" link @click="openEdit(row)">编辑</el-button>
+              <el-button v-hasPermi="['ts:partner:level']" type="primary" link @click="openLevel(row)">调级</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    </div>
 
-    <!-- 详情抽屉：4 页签 -->
-    <el-drawer v-model="detail.visible" :title="`伙伴档案 · ${detail.data?.partnerNo || ''}`" size="760px" destroy-on-close>
+    <div class="ts-tip-bar">
+      <span>设计说明：电子档案 = 入驻申请单归档 + <b>伙伴档案表</b>（关联平台账号、入驻认证记录），资质证照文件复用 OSS 存储。档案页为只读聚合视图 + 材料下载；资质到期前 30 天标为「即将到期」并站内提醒。</span>
+    </div>
+
+    <!-- 伙伴电子档案抽屉（多页签，保留 ts-drawer） -->
+    <el-drawer v-model="detail.visible" class="ts-drawer partner-archive-drawer" size="880px" destroy-on-close>
+      <template #header><span>伙伴电子档案 · {{ detail.data?.partnerName || '' }}</span></template>
       <template v-if="detail.data">
-        <div class="flex items-center gap-3 mb-3">
-          <span class="text-16px font-600">{{ detail.data.partnerName }}</span>
-          <el-tag :type="levelTag(detail.data.partnerLevel)" size="small">{{ dictLabel(ts_partner_level, detail.data.partnerLevel) }}</el-tag>
+        <div class="archive-head">
+          <span class="ts-tag" :class="levelTagClass(detail.data.partnerLevel)">{{ dictLabel(ts_partner_level, detail.data.partnerLevel) }}</span>
           <span :class="pillClass(detail.data.coopStatus)">{{ dictLabel(ts_coop_status, detail.data.coopStatus) }}</span>
-          <span class="flex-1" />
-          <el-button v-hasPermi="['ts:partner:viewContact']" size="small" :type="full.data ? 'default' : 'primary'" :loading="full.loading" @click="viewFull">
-            {{ full.data ? '已显示完整信息' : '查看完整' }}
-          </el-button>
+          <span class="text-gray-400">{{ detail.data.partnerNo }}</span>
         </div>
         <el-tabs v-model="detail.tab">
           <el-tab-pane label="基本信息" name="basic">
-            <el-descriptions :column="2" border size="small">
-              <el-descriptions-item label="伙伴编号">{{ detail.data.partnerNo }}</el-descriptions-item>
-              <el-descriptions-item label="所属空间">{{ detail.data.spaceName || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="展示名称">{{ detail.data.displayName || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="主体类型">{{ dictLabel(ts_subject_type, detail.data.subjectType) }}</el-descriptions-item>
-              <el-descriptions-item label="信用代码">{{ full.data?.creditCode || detail.data.creditCode }}</el-descriptions-item>
-              <el-descriptions-item label="法定代表人">{{ full.data?.legalPerson || detail.data.legalPerson || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="联系人">{{ full.data?.contactName || detail.data.contactName }} {{ full.data?.contactPhone || detail.data.contactPhone }}</el-descriptions-item>
-              <el-descriptions-item label="邮箱">{{ full.data?.contactEmail || detail.data.contactEmail || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="身份">{{ (detail.data.roles || '').split(',').filter(Boolean).map((r) => dictLabel(ts_partner_role, r)).join('、') || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="所属行业">{{ detail.data.industryNames || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="客户经理">{{ detail.data.managerName || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="登录账号">{{ detail.data.accountUserName || '未绑定' }}</el-descriptions-item>
-              <el-descriptions-item label="合作开始">{{ detail.data.coopStartDate || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="最近合作">{{ parseTime(detail.data.lastCoopTime, '{y}-{m}-{d}') || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="服务评分">{{ detail.data.ratingScore ?? '-' }}</el-descriptions-item>
-              <el-descriptions-item label="所在城市">{{ detail.data.regionCity || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="注册资本 / 成立">{{ detail.data.registerCapital ?? '-' }} 万 / {{ detail.data.establishDate || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="注册地址">{{ detail.data.registerAddress || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="能力标签" :span="2">
-                <el-tag v-for="t in (detail.data.capabilityTags || '').split(',').filter(Boolean)" :key="t" size="small" class="mr-1">{{ t }}</el-tag>
-                <span v-if="!detail.data.capabilityTags">-</span>
-              </el-descriptions-item>
-              <el-descriptions-item label="经营范围" :span="2">{{ detail.data.businessScope || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="能力描述" :span="2">{{ detail.data.capabilityDesc || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="简介" :span="2">{{ detail.data.intro || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="备注" :span="2">{{ detail.data.remark || '-' }}</el-descriptions-item>
-            </el-descriptions>
+            <div class="ts-desc">
+              <div class="ts-desc__item"><div class="ts-desc__label">档案编号</div><div class="ts-desc__value">{{ detail.data.partnerNo }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">主体名称</div><div class="ts-desc__value"><b>{{ detail.data.partnerName }}</b><span v-if="detail.data.displayName" class="text-gray-400 ml-1">（{{ detail.data.displayName }}）</span></div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">主体类型</div><div class="ts-desc__value"><span v-for="r in (detail.data.roles || '').split(',').filter(Boolean)" :key="r" class="ts-tag mr-1" :class="roleTagClass(r)">{{ dictLabel(ts_partner_role, r) }}</span><span class="text-gray-400">{{ dictLabel(ts_subject_type, detail.data.subjectType) }}</span></div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">行业</div><div class="ts-desc__value">{{ detail.data.industryNames || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">统一社会信用代码</div><div class="ts-desc__value">{{ full.data?.creditCode || detail.data.creditCode }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">入驻时间</div><div class="ts-desc__value">{{ detail.data.coopStartDate || parseTime(detail.data.createTime, '{y}-{m}-{d}') || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">平台账号</div><div class="ts-desc__value">{{ detail.data.accountUserName ? `${detail.data.accountUserName}（已开通）` : '未绑定' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">关联角色</div><div class="ts-desc__value">{{ (detail.data.roles || '').split(',').filter(Boolean).map((r) => dictLabel(ts_partner_role, r)).join('、') || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">法定代表人</div><div class="ts-desc__value">{{ full.data?.legalPerson || detail.data.legalPerson || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">客户经理</div><div class="ts-desc__value">{{ detail.data.managerName || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ full.data?.contactName || detail.data.contactName }} / {{ full.data?.contactPhone || detail.data.contactPhone }}<span class="text-gray-400 ml-1">{{ full.data?.contactEmail || detail.data.contactEmail || '' }}</span></div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">注册资本 / 成立</div><div class="ts-desc__value">{{ detail.data.registerCapital != null ? `${detail.data.registerCapital} 万` : '—' }} / {{ detail.data.establishDate || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">所在城市</div><div class="ts-desc__value">{{ detail.data.regionCity || '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">最近合作</div><div class="ts-desc__value">{{ parseTime(detail.data.lastCoopTime, '{y}-{m}-{d}') || '—' }}</div></div>
+              <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">能力标签</div><div class="ts-desc__value"><span v-for="t in (detail.data.capabilityTags || '').split(',').filter(Boolean)" :key="t" class="ts-tag ts-tag--grey mr-1">{{ t }}</span><span v-if="!detail.data.capabilityTags">—</span></div></div>
+              <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">注册地址</div><div class="ts-desc__value">{{ detail.data.registerAddress || '—' }}</div></div>
+              <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">经营范围</div><div class="ts-desc__value">{{ detail.data.businessScope || '—' }}</div></div>
+              <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">能力描述</div><div class="ts-desc__value">{{ detail.data.capabilityDesc || '—' }}</div></div>
+              <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">简介 / 备注</div><div class="ts-desc__value">{{ detail.data.intro || '—' }}<span v-if="detail.data.remark" class="text-gray-400"> · {{ detail.data.remark }}</span></div></div>
+            </div>
+            <div class="ts-stat-grid mt-3" style="--ts-stat-cols: 3">
+              <div class="stat-card">
+                <div class="stat-card__label">累计成交订单</div>
+                <div class="stat-card__value">{{ contrib.data?.orderCount ?? '—' }}<span class="stat-card__unit">笔</span></div>
+                <div class="stat-card__foot">近 90 天 {{ contrib.data?.recentOrderCount ?? '—' }} 笔</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card__label">服务评分</div>
+                <div class="stat-card__value">{{ detail.data.ratingScore ?? '—' }}<span class="stat-card__unit">分</span></div>
+                <div class="stat-card__foot">评级 {{ contrib.data?.ratingCount ?? 0 }} 次 · 任务 {{ contrib.data?.taskAccepted ?? 0 }}/{{ contrib.data?.taskTotal ?? 0 }}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card__label">累计成交额</div>
+                <div class="stat-card__value">{{ fmtWan(contrib.data?.orderAmount) }}<span class="stat-card__unit">万元</span></div>
+                <div class="stat-card__foot">手工贡献 {{ fmtWan(contrib.data?.manualContribution) }} 万元</div>
+              </div>
+            </div>
+            <div class="ts-tip-bar ts-tip-bar--plain mt-3">伙伴档案由入驻审核通过后自动建档，随交易与协同数据持续更新；变更全程留痕。</div>
           </el-tab-pane>
-          <el-tab-pane :label="`资质（${detail.data.qualifications?.length || 0}）`" name="qual">
-            <el-alert v-if="expiringCount" type="warning" :closable="false" show-icon class="mb-2" :title="`${expiringCount} 项资质即将到期或已过期，请提醒伙伴更新`" />
-            <el-table :data="detail.data.qualifications || []" border size="small" :row-class-name="qualRowClass">
-              <el-table-column prop="qualType" label="类型" width="100"><template #default="{ row }">{{ qualTypeLabel(row.qualType) }}</template></el-table-column>
-              <el-table-column prop="qualName" label="资质名称" min-width="160" />
-              <el-table-column prop="certNo" label="证书编号" width="140" />
-              <el-table-column prop="issuer" label="发证机构" width="160" show-overflow-tooltip />
-              <el-table-column prop="validUntil" label="有效期止" width="110" />
-              <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_qual_status, row.status) }}</span></template></el-table-column>
-              <el-table-column label="文件" width="100"><template #default="{ row }"><el-link v-if="row.url" type="primary" :href="row.url" target="_blank">{{ row.fileName || '查看' }}</el-link><span v-else>-</span></template></el-table-column>
+
+          <el-tab-pane :label="`资质材料（${detail.data.qualifications?.length || 0}）`" name="qual">
+            <div class="ts-section-title">资质材料（电子档案柜）</div>
+            <el-alert v-if="expiringCount" type="warning" :closable="false" show-icon class="mb-3" :title="`${expiringCount} 项资质即将到期或已过期，请提醒伙伴更新`" />
+            <div v-if="detail.data.qualifications?.length" class="qual-grid">
+              <div v-for="q in detail.data.qualifications" :key="q.qualId" class="qual-card" :class="[{ 'is-ready': !!q.url }, qualTone(q.status)]" @click="q.url && openUrl(q.url)">
+                <div class="qual-card__name">{{ q.fileName || q.qualName || qualTypeLabel(q.qualType) }}</div>
+                <div class="qual-card__meta">
+                  <span :class="pillClass(q.status)">{{ dictLabel(ts_qual_status, q.status) }}</span>
+                  <span v-if="q.certNo" class="text-gray-400">{{ q.certNo }}</span>
+                </div>
+                <div class="qual-card__hint">{{ q.validUntil ? `有效期至 ${q.validUntil}` : '长期有效' }}<span v-if="q.issuer"> · {{ q.issuer }}</span></div>
+              </div>
+            </div>
+            <div v-else class="ts-empty">暂无资质材料</div>
+            <div class="ts-tip-bar ts-tip-bar--plain mt-3">资质证照临期自动提醒（到期前 30 天站内消息推送），档案变更留痕。</div>
+          </el-tab-pane>
+
+          <el-tab-pane :label="`能力档案（${caps.rows.length}）`" name="cap">
+            <el-table v-loading="caps.loading" :data="caps.rows" class="ts-table" size="small">
+              <el-table-column prop="capabilityName" label="能力名称" min-width="180"><template #default="{ row }"><span class="ts-cell-title">{{ row.capabilityName }}</span><span class="ts-cell-sub">{{ row.capabilityNo }}</span></template></el-table-column>
+              <el-table-column prop="capabilityType" label="能力类型" width="120"><template #default="{ row }"><span class="ts-tag">{{ dictLabel(ts_capability_type, row.capabilityType) }}</span></template></el-table-column>
+              <el-table-column prop="sceneTags" label="应用场景" min-width="160"><template #default="{ row }"><span v-for="t in (row.sceneTags || '').split(',').filter(Boolean)" :key="t" class="ts-tag ts-tag--grey mr-1">{{ t }}</span><span v-if="!row.sceneTags">—</span></template></el-table-column>
+              <el-table-column prop="serviceContent" label="服务内容" min-width="200" show-overflow-tooltip />
+              <el-table-column prop="status" label="状态" width="80"><template #default="{ row }"><span :class="pillClass(row.status === '0' ? 'ENABLED' : 'DISABLED')">{{ row.status === '0' ? '启用' : '停用' }}</span></template></el-table-column>
             </el-table>
+            <div class="mt-3"><el-button size="small" @click="goCapability">查看生态能力目录 →</el-button></div>
+            <div class="ts-tip-bar ts-tip-bar--plain mt-3">能力档案与生态能力目录同源维护，能力资源库沉淀。</div>
           </el-tab-pane>
+
+          <el-tab-pane label="账号权限" name="account">
+            <el-table :data="accountRows" class="ts-table" size="small">
+              <el-table-column prop="account" label="平台账号" min-width="160" />
+              <el-table-column label="角色" min-width="200"><template #default="{ row }"><span v-for="r in row.roles" :key="r" class="ts-tag mr-1" :class="roleTagClass(r)">{{ dictLabel(ts_partner_role, r) }}</span><span v-if="!row.roles.length">—</span></template></el-table-column>
+              <el-table-column label="可见菜单范围" min-width="220"><template #default="{ row }">{{ row.scope }}</template></el-table-column>
+              <el-table-column label="状态" width="90"><template #default="{ row }"><span :class="pillClass(row.enabled ? 'ENABLED' : 'DISABLED')">{{ row.enabled ? '启用' : '未绑定' }}</span></template></el-table-column>
+            </el-table>
+            <div class="ts-tip-bar ts-tip-bar--plain mt-3">账号随入驻审核通过时绑定并自动授予卖方 / 服务商角色；权限走统一菜单驱动机制。</div>
+          </el-tab-pane>
+
           <el-tab-pane :label="`合作记录（${detail.data.coopLogs?.length || 0}）`" name="coop">
-            <el-timeline v-if="detail.data.coopLogs?.length">
+            <el-timeline v-if="detail.data.coopLogs?.length" class="ts-timeline">
               <el-timeline-item v-for="l in detail.data.coopLogs" :key="l.logId" :timestamp="parseTime(l.logTime) || ''" placement="top" :type="coopTone(l.logType)">
                 <b>{{ coopTypeLabel(l.logType) }}</b> · {{ l.title }}
-                <span v-if="l.score != null" class="ml-2 text-orange-500">评分 {{ l.score }}</span>
-                <span v-if="l.amount != null" class="ml-2 text-green-600">金额 ¥{{ l.amount }}</span>
+                <span v-if="l.score != null" class="ml-2 text-warning">评分 {{ l.score }}</span>
+                <span v-if="l.amount != null" class="ml-2 text-success">金额 ¥{{ l.amount }}</span>
                 <div class="text-gray-500 text-12px">{{ l.operatorName }}<span v-if="l.result"> · {{ l.result }}</span><span v-if="l.content"> · {{ l.content }}</span></div>
               </el-timeline-item>
             </el-timeline>
-            <el-empty v-else description="暂无合作记录" :image-size="60" />
+            <div v-else class="ts-empty">暂无合作记录</div>
           </el-tab-pane>
+
           <el-tab-pane :label="`评级流水（${detail.data.levelLogs?.length || 0}）`" name="level">
-            <el-table :data="detail.data.levelLogs || []" border size="small">
+            <el-table :data="detail.data.levelLogs || []" class="ts-table" size="small">
               <el-table-column prop="operateTime" label="时间" width="160"><template #default="{ row }">{{ parseTime(row.operateTime, '{y}-{m}-{d} {h}:{i}') }}</template></el-table-column>
-              <el-table-column label="变更" width="160"><template #default="{ row }">{{ dictLabel(ts_partner_level, row.fromLevel) }} → <b>{{ dictLabel(ts_partner_level, row.toLevel) }}</b></template></el-table-column>
+              <el-table-column label="变更" width="180"><template #default="{ row }">{{ dictLabel(ts_partner_level, row.fromLevel) }} → <b>{{ dictLabel(ts_partner_level, row.toLevel) }}</b></template></el-table-column>
               <el-table-column prop="reason" label="原因" min-width="200" show-overflow-tooltip />
               <el-table-column prop="operatorName" label="操作人" width="100" />
             </el-table>
           </el-tab-pane>
         </el-tabs>
       </template>
+      <template #footer>
+        <el-button v-hasPermi="['ts:partner:viewContact']" :loading="full.loading" :disabled="!!full.data" @click="viewFull">{{ full.data ? '已显示完整信息' : '查看完整（留痕）' }}</el-button>
+        <el-button v-hasPermi="['ts:partner:level']" @click="detail.data && openLevel(detail.data)">调级</el-button>
+        <el-button v-hasPermi="['ts:partner:edit']" type="primary" @click="detail.data && openEdit(detail.data)">编辑</el-button>
+      </template>
     </el-drawer>
 
     <!-- 编辑档案 -->
-    <el-dialog v-model="edit.visible" title="编辑伙伴档案" width="720px" destroy-on-close append-to-body>
-      <el-form ref="editRef" :model="edit.data" :rules="editRules" label-width="100px">
+    <el-dialog v-model="edit.visible" title="编辑伙伴档案" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="editRef" :model="edit.data" :rules="editRules" label-position="top">
         <el-row :gutter="16">
           <el-col :span="12"><el-form-item label="展示名称" prop="displayName"><el-input v-model="edit.data.displayName" maxlength="100" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="客户经理" prop="managerUserId">
@@ -198,9 +275,9 @@
     </el-dialog>
 
     <!-- 调整分级 -->
-    <el-dialog v-model="level.visible" :title="`调整分级 · ${level.row?.partnerName || ''}`" width="480px" destroy-on-close append-to-body>
-      <el-form ref="levelRef" :model="level.data" :rules="levelRules" label-width="90px">
-        <el-form-item label="当前分级"><el-tag :type="levelTag(level.row?.partnerLevel)">{{ dictLabel(ts_partner_level, level.row?.partnerLevel) }}</el-tag></el-form-item>
+    <el-dialog v-model="level.visible" :title="`调整分级 · ${level.row?.partnerName || ''}`" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form ref="levelRef" :model="level.data" :rules="levelRules" label-position="top">
+        <el-form-item label="当前分级"><span class="ts-tag" :class="levelTagClass(level.row?.partnerLevel)">{{ dictLabel(ts_partner_level, level.row?.partnerLevel) }}</span></el-form-item>
         <el-form-item label="目标分级" prop="toLevel">
           <el-radio-group v-model="level.data.toLevel">
             <el-radio-button v-for="d in ts_partner_level" :key="d.value" :value="d.value" :disabled="d.value === level.row?.partnerLevel">{{ d.label }}</el-radio-button>
@@ -217,8 +294,10 @@
 </template>
 
 <script setup lang="ts" name="EcoPartner">
-import { listPartner, getPartner, getPartnerFull, editPartner, changePartnerLevel } from '@/api/trustspace/partner';
-import type { TsPartnerBo, TsPartnerContactVo, TsPartnerLevelBo, TsPartnerQuery, TsPartnerVo, PartnerLevel } from '@/api/trustspace/partner/types';
+import { listPartner, getPartner, getPartnerFull, editPartner, changePartnerLevel, getPartnerContribution } from '@/api/trustspace/partner';
+import { listCapability } from '@/api/trustspace/capability';
+import type { TsCapabilityVo } from '@/api/trustspace/capability/types';
+import type { TsPartnerBo, TsPartnerContactVo, TsPartnerContributionVo, TsPartnerLevelBo, TsPartnerQuery, TsPartnerVo, PartnerLevel } from '@/api/trustspace/partner/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
@@ -227,49 +306,51 @@ import type { TsUserOptionVo } from '@/api/trustspace/types';
 import type { FormInstance, FormRules } from 'element-plus';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { ts_partner_level, ts_coop_status, ts_qual_status, ts_subject_type, ts_partner_role } = toRefs<any>(
-  proxy?.useDict('ts_partner_level', 'ts_coop_status', 'ts_qual_status', 'ts_subject_type', 'ts_partner_role')
+const router = useRouter();
+const { ts_partner_level, ts_coop_status, ts_qual_status, ts_subject_type, ts_partner_role, ts_capability_type } = toRefs<any>(
+  proxy?.useDict('ts_partner_level', 'ts_coop_status', 'ts_qual_status', 'ts_subject_type', 'ts_partner_role', 'ts_capability_type')
 );
 const dictLabel = (opts: DictDataOption[] | undefined, v?: string) => opts?.find((o) => o.value === v)?.label || v || '-';
-const levelTag = (l?: string) => (l === 'STRATEGIC' ? 'danger' : l === 'CORE' ? 'warning' : 'info');
+const levelTagClass = (l?: string) => (l === 'STRATEGIC' ? 'ts-tag--danger' : l === 'CORE' ? 'ts-tag--warning' : 'ts-tag--grey');
+const avatarTone = (l?: string) => (l === 'STRATEGIC' ? 'is-danger' : l === 'CORE' ? 'is-warning' : 'is-primary');
+const roleTagClass = (r?: string) => (({ SELLER: 'ts-tag--success', PROVIDER: 'ts-tag--warning', BUYER: '' }) as Record<string, string>)[r || ''] ?? 'ts-tag--grey';
+const qualTone = (s?: string) => (s === 'EXPIRED' ? 'is-expired' : s === 'EXPIRING' ? 'is-expiring' : '');
+const fmtWan = (n?: number | string | null) => (n == null || n === '' ? '—' : (Number(n) / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 2 }));
+const openUrl = (u: string) => window.open(u, '_blank');
+const goCapability = () => router.push({ path: '/space-admin/eco/capability', query: detail.data ? { partnerId: String(detail.data.partnerId) } : {} });
 const qualTypeLabel = (t?: string) => ({ LICENSE: '营业执照', CERT: '资质证明', OTHER: '其他' })[t || ''] || t || '-';
 const coopTypeLabel = (t?: string) => ({ STATUS: '状态变更', TASK: '任务', DELIVERY: '交付', ACCEPT: '验收', RATING: '评级', CONTRIBUTION: '贡献' })[t || ''] || t || '-';
 const coopTone = (t?: string) => (t === 'RATING' ? 'warning' : t === 'CONTRIBUTION' ? 'success' : t === 'STATUS' ? 'info' : 'primary');
 
 const { loading, rows, total, pageNum, pageSize, query, load, search, reset, onSortChange, buildParams } = usePageList<TsPartnerQuery, TsPartnerVo>({
   fetcher: listPartner,
-  initialQuery: () => ({ keyword: '', partnerLevels: [], coopStatusList: [], role: '', expiringOnly: false }),
+  initialQuery: () => ({ keyword: '', partnerLevels: [], coopStatusList: [], subjectTypes: [], qualStatusList: [], role: '', expiringOnly: false }),
   sortable: ['partnerName', 'partnerLevel', 'coopStatus', 'ratingScore', 'qualExpireDate', 'lastCoopTime', 'createTime']
 });
-
-// ---------------------------------------------------------------- 统计卡（基于当前空间全量，一次拉 100 条近似）
-const stats = reactive({ total: 0, active: 0, strategic: 0, expiring: 0 });
-const cards = computed(() => [
-  { label: '伙伴总数', value: stats.total, warn: false },
-  { label: '合作中', value: stats.active, warn: false },
-  { label: '战略 / 核心伙伴', value: stats.strategic, warn: false },
-  { label: '资质到期预警', value: stats.expiring, warn: stats.expiring > 0 }
-]);
-const loadStats = async () => {
-  const res = await listPartner({ pageNum: 1, pageSize: 100 });
-  const all = res.rows || [];
-  stats.total = res.total || 0;
-  stats.active = all.filter((p) => p.coopStatus === 'ACTIVE').length;
-  stats.strategic = all.filter((p) => p.partnerLevel !== 'NORMAL').length;
-  stats.expiring = all.filter((p) => p.qualStatus && p.qualStatus !== 'VALID').length;
-};
-onMounted(loadStats);
 
 // ---------------------------------------------------------------- 详情 / 查看完整
 const detail = reactive<{ visible: boolean; tab: string; data?: TsPartnerVo }>({ visible: false, tab: 'basic' });
 const full = reactive<{ loading: boolean; data?: TsPartnerContactVo }>({ loading: false });
 const expiringCount = computed(() => (detail.data?.qualifications || []).filter((q) => q.status && q.status !== 'VALID').length);
-const qualRowClass = ({ row }: { row: { status?: string } }) => (row.status === 'EXPIRED' ? 'row-expired' : row.status === 'EXPIRING' ? 'row-expiring' : '');
+// 贡献指标（复用 P18 接口，失败静默）/ 能力档案（复用 P17 列表接口 partnerId 过滤）/ 账号权限（档案已有字段聚合）
+const contrib = reactive<{ data?: TsPartnerContributionVo }>({});
+const caps = reactive<{ loading: boolean; rows: TsCapabilityVo[] }>({ loading: false, rows: [] });
+const accountRows = computed(() => {
+  const d = detail.data;
+  if (!d) return [];
+  const roles = (d.roles || '').split(',').filter(Boolean);
+  return [{ account: d.accountUserName || '—', roles, scope: roles.length ? '伙伴门户 / 我的任务 / 消息中心' : '—', enabled: !!d.accountUserId }];
+});
 const openDetail = async (row: TsPartnerVo) => {
   detail.data = (await getPartner(row.partnerId)).data;
   detail.tab = 'basic';
   full.data = undefined;
+  contrib.data = undefined;
+  caps.rows = [];
   detail.visible = true;
+  getPartnerContribution(row.partnerId).then((r) => (contrib.data = r.data)).catch(() => undefined);
+  caps.loading = true;
+  listCapability({ pageNum: 1, pageSize: 50, partnerId: row.partnerId, capSource: 'PARTNER' } as any).then((r: any) => (caps.rows = r.rows || [])).catch(() => undefined).finally(() => (caps.loading = false));
 };
 const viewFull = async () => {
   if (!detail.data || full.data) return;
@@ -351,7 +432,7 @@ const saveLevel = async () => {
     ElMessage.success('分级已调整，已写入评级流水');
     level.visible = false;
     load();
-    loadStats();
+    if (detail.visible && detail.data) detail.data = (await getPartner(detail.data.partnerId)).data;
   } finally {
     level.saving = false;
   }
@@ -366,23 +447,70 @@ const handleExport = () => {
 </script>
 
 <style lang="scss" scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  &__title { font-size: 18px; font-weight: 600; color: #262626; }
-  &__desc { margin-top: 4px; font-size: 13px; color: #8c8c8c; }
+.ts-card.table-card {
+  > .ts-filter,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
 }
-.stat-card {
-  &__label { font-size: 13px; color: #8c8c8c; }
-  &__value { margin-top: 6px; font-size: 24px; font-weight: 600; color: #262626; }
-  &--warn &__value { color: #f56c6c; }
-}
-.link { cursor: pointer; color: #262626; &:hover { color: var(--el-color-primary); } }
-.font-600 { font-weight: 600; }
+.ts-filter { margin-bottom: 12px; }
+.ts-table-toolbar .el-divider--vertical { margin: 0 4px; }
 .text-12px { font-size: 12px; }
-.text-16px { font-size: 16px; }
-:deep(.row-expiring) td { background: #fdf6ec !important; color: #e6a23c; }
-:deep(.row-expired) td { background: #fef0f0 !important; color: #f56c6c; }
+.text-warning { color: var(--el-color-warning); }
+.text-success { color: var(--el-color-success); }
+// 伙伴名称列：首字头像（墨刀 035）
+// TODO(UI)：若其他包也需要「首字头像」可提为积木 ts-avatar
+.pname {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  &__avatar {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--el-color-white);
+    background: var(--el-color-primary);
+    &.is-warning { background: var(--el-color-warning); }
+    &.is-danger { background: var(--el-color-danger); }
+  }
+  &__main { display: flex; flex-direction: column; min-width: 0; }
+}
+.archive-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.stat-card__unit { font-size: 13px; font-weight: 400; color: var(--el-text-color-secondary); margin-left: 4px; }
+.stat-card__foot { font-size: 12px; color: var(--el-text-color-secondary); margin-top: 6px; }
+// 资质档案柜卡（墨刀 032）
+.qual-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.qual-card {
+  border: 1px dashed var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
+  padding: 14px 12px;
+  text-align: center;
+  &.is-ready { cursor: pointer; &:hover { border-color: var(--el-color-primary); } }
+  &.is-expiring { border-color: var(--el-color-warning-light-5); background: var(--el-color-warning-light-9); }
+  &.is-expired { border-color: var(--el-color-danger-light-5); background: var(--el-color-danger-light-9); }
+  &__name { font-size: 13px; color: var(--el-text-color-primary); word-break: break-all; }
+  &__meta { margin-top: 6px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  &__hint { margin-top: 4px; font-size: 12px; color: var(--el-text-color-secondary); }
+}
+.ts-timeline {
+  padding-left: 4px;
+  :deep(.el-timeline-item) { padding-bottom: 12px; }
+  :deep(.el-timeline-item__timestamp) { font-size: 12px; }
+}
 </style>

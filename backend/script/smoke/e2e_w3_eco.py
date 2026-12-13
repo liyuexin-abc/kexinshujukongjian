@@ -168,7 +168,7 @@ def main():
         row = page.locator('.el-table__row', has_text=name).first
         assert row.count(), '管理员列表未看到申请'
         row.locator('button', has_text='审核').click()
-        page.wait_for_selector('.el-dialog .el-steps', timeout=10000)
+        page.wait_for_selector('.el-dialog.entry-audit-dialog .el-steps', timeout=10000)
         page.wait_for_timeout(500)
         shot(page, 'audit_dialog')
         adlg = page.locator('.el-dialog').last
@@ -190,8 +190,9 @@ def main():
 
         PHASE[0] = 'detail'
         print('== 3. 详情显示伙伴编号')
-        row.locator('button', has_text='详情').click()
-        page.wait_for_selector('.el-dialog .el-steps', timeout=10000)
+        # R6 UI：已通过行操作文字链按墨刀 025 改为「查看档案」（原「详情」）
+        row.locator('button', has_text='查看档案').click()
+        page.wait_for_selector('.el-dialog.entry-audit-dialog .el-steps', timeout=10000)
         page.wait_for_timeout(600)
         shot(page, 'detail_partner_no')
         txt = page.locator('.el-dialog').last.inner_text()

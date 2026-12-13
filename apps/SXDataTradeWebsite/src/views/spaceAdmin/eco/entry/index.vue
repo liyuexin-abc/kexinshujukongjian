@@ -2,97 +2,144 @@
   标题：      spaceAdmin/eco/entry/index.vue
   功能：      P14 入驻与资质审核 + P15 入驻申请表代填（行业空间端 · 生态管理）
   说明：      列表（渠道 / 状态 / 身份筛选 + 待审核优先）+ 代填弹窗（招商 / 伙伴推荐渠道，主体信息 + 资质表格 + 附件，保存待提交 / 提交）
-              + 详情审核弹窗（三步进度 + 主体描述 + 资质材料预览(留痕) / 打包下载 + 流转时间线 + 审核：分级 / 绑定账号 / 客户经理 / 通过 / 驳回(意见必填)）。
-              复制黄金样板 P03 结构；状态值用 enums/trustspace，展示走字典 ts_partner_audit_status / ts_join_channel / ts_partner_role / ts_subject_type。
-  当前版本：   2.0
+              + 入驻审核弹窗（四步进度 + 主体描述 ts-desc + 资质材料预览(留痕) / 打包下载 + 流转时间线 + 审核：分级 / 绑定账号 / 客户经理 / 通过 / 驳回(意见必填)）。
+              状态值用 enums/trustspace，展示走字典 ts_partner_audit_status / ts_join_channel / ts_partner_role / ts_subject_type。
+              【阶段 2 UI】按墨刀 _materials/ui/modao/space/025_P14-入驻与资质审核.png + 024_P14-I01-弹窗-入驻审核.png：
+              ts-page → ts-page-head → ts-stat-grid 三指标卡 → 单张 ts-card（竖排 ts-filter + 工具行 + ts-table + 分页）→ ts-tip-bar；
+              审核弹窗 el-dialog.ts-dialog--lg.entry-audit-dialog（ts-steps 4 步 + ts-desc + 资质卡片 + *审核意见 + 驳回/审核通过）。
+              保留 .query-card / .page-head / .table-card / .el-dialog .el-steps 等选择器（e2e_w3_eco.py 依赖）。
+  当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-11
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（R6）：列表页骨架 + 审核弹窗按 025/024 改版（W3）
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">入驻与资质审核</div>
-        <div class="page-head__desc">审核通过后自动完成：①生成伙伴编号 HB-{行业}-xxxxx 建立伙伴档案 ②资质材料归档 ③绑定登录账号并授予卖方 / 服务商角色。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">入驻与资质审核</div>
+        <div class="ts-page-head__desc page-head__desc">为数据提供方、需求方、服务商提供统一上入驻入口：在线填写信息、提交资质证明；审核通过后建立电子档案、开通账号与权限（HB-{行业}-xxxxx 编号 / 资质归档 / 授予卖方或服务商角色）。</div>
       </div>
-      <el-button v-hasPermi="['ts:partnerApply:add']" type="primary" icon="Plus" @click="openForm()">录入入驻申请</el-button>
+      <div class="ts-page-head__extra">
+        <el-button v-hasPermi="['ts:partnerApply:add']" type="primary" @click="openForm()">+ 代录入驻</el-button>
+      </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <el-form :model="query" inline label-width="80px" @submit.prevent="search">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="主体名称 / 申请编号 / 信用代码" clearable style="width: 220px" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="入驻渠道">
-          <el-select v-model="query.joinChannels" multiple collapse-tags clearable placeholder="全部" style="width: 180px">
-            <el-option v-for="d in ts_join_channel" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="审核状态">
-          <el-select v-model="query.auditStatusList" multiple collapse-tags clearable placeholder="全部" style="width: 180px">
-            <el-option v-for="d in ts_partner_audit_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="申请身份">
-          <el-select v-model="query.applyRoles" multiple collapse-tags clearable placeholder="全部" style="width: 160px">
-            <el-option v-for="d in ts_partner_role" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="申请时间">
-          <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" />
-        </el-form-item>
-        <el-form-item label="仅看我的"><el-switch v-model="query.mineOnly" @change="search" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="ts-stat-grid" style="--ts-stat-cols: 3">
+      <div class="stat-card">
+        <div class="stat-card__label">累计入驻主体</div>
+        <div class="stat-card__value">{{ stats.total }}<span class="stat-card__unit">家</span></div>
+        <div class="stat-card__foot">本空间全部入驻申请（含审核中 / 已驳回）</div>
+      </div>
+      <div class="stat-card stat-card--clickable" @click="quickPending">
+        <div class="stat-card__label">待审核入驻</div>
+        <div class="stat-card__value">{{ stats.pending }}<span class="stat-card__unit">单</span></div>
+        <div class="stat-card__foot">点击筛选待审核</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">本月新入驻</div>
+        <div class="stat-card__value">{{ stats.month }}<span class="stat-card__unit">家</span></div>
+        <div class="stat-card__foot">本月提交的入驻申请</div>
+      </div>
+    </div>
 
-    <el-card shadow="never" class="table-card">
-      <el-table v-loading="loading" :data="rows" border @sort-change="onSortChange">
-        <el-table-column prop="applyNo" label="申请编号" width="170" fixed="left" />
-        <el-table-column prop="subjectName" label="主体名称" min-width="200" sortable="custom">
-          <template #default="{ row }"><b class="link" @click="openDetail(row)">{{ row.subjectName }}</b></template>
+    <div class="ts-card table-card">
+      <div class="ts-filter query-card" style="--ts-filter-cols: 3">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">搜索主体名称</label>
+            <el-input v-model="query.keyword" placeholder="主体名称 / 申请编号 / 信用代码" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">主体类型</label>
+            <el-select v-model="query.subjectTypes" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_subject_type" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">状态</label>
+            <el-select v-model="query.auditStatusList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_partner_audit_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">申请身份</label>
+            <el-select v-model="query.applyRoles" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_partner_role" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">入驻渠道</label>
+            <el-select v-model="query.joinChannels" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_join_channel" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">申请时间</label>
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+            <el-divider direction="vertical" />
+            <el-checkbox v-model="query.mineOnly" @change="search">仅看我代填的</el-checkbox>
+          </div>
+          <div class="ts-table-toolbar__right">共 {{ total }} 条，默认待审核优先</div>
+        </div>
+      </div>
+
+      <el-table v-loading="loading" :data="rows" class="ts-table" @sort-change="onSortChange">
+        <el-table-column prop="applyNo" label="申请编号" width="170" />
+        <el-table-column prop="subjectName" label="申请主体" min-width="220" sortable="custom">
+          <template #default="{ row }">
+            <span class="ts-cell-title link" @click="openDetail(row)">{{ row.subjectName }}</span>
+            <span class="ts-cell-sub">{{ row.contactName }} {{ row.contactPhone }}</span>
+          </template>
         </el-table-column>
-        <el-table-column prop="subjectType" label="主体类型" width="110">
-          <template #default="{ row }">{{ dictLabel(ts_subject_type, row.subjectType) }}</template>
+        <el-table-column prop="subjectType" label="主体类型" width="120">
+          <template #default="{ row }"><span class="ts-tag" :class="roleTagClass(row.applyRole)">{{ dictLabel(ts_partner_role, row.applyRole) }}</span></template>
         </el-table-column>
-        <el-table-column prop="applyRole" label="申请身份" width="90">
-          <template #default="{ row }">{{ dictLabel(ts_partner_role, row.applyRole) }}</template>
-        </el-table-column>
-        <el-table-column prop="industryNames" label="所属行业" width="120" show-overflow-tooltip />
-        <el-table-column prop="joinChannel" label="渠道" width="100">
+        <el-table-column prop="industryNames" label="行业" width="120" show-overflow-tooltip />
+        <el-table-column prop="joinChannel" label="渠道" width="90">
           <template #default="{ row }">
             <span>{{ dictLabel(ts_join_channel, row.joinChannel) }}</span>
             <el-tooltip v-if="row.recommenderName" :content="`推荐：${row.recommenderName}`"><el-icon class="ml-1 text-gray-400"><InfoFilled /></el-icon></el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column prop="contactPhone" label="联系人" width="150">
-          <template #default="{ row }">{{ row.contactName }} {{ row.contactPhone }}</template>
-        </el-table-column>
-        <el-table-column prop="qualCount" label="资质" width="70" align="center" />
-        <el-table-column prop="createByName" label="代填 / 申请人" width="110" />
-        <el-table-column prop="applyTime" label="申请时间" width="150" sortable="custom">
-          <template #default="{ row }">{{ parseTime(row.applyTime || row.createTime, '{y}-{m}-{d} {h}:{i}') }}</template>
+        <el-table-column prop="applyTime" label="申请时间" width="120" sortable="custom">
+          <template #default="{ row }">{{ parseTime(row.applyTime || row.createTime, '{y}-{m}-{d}') }}</template>
         </el-table-column>
         <el-table-column prop="auditStatus" label="状态" width="100" sortable="custom">
           <template #default="{ row }"><span :class="pillClass(row.auditStatus)">{{ dictLabel(ts_partner_audit_status, row.auditStatus) }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="备注" min-width="160" show-overflow-tooltip>
+          <template #default="{ row }">{{ remarkOf(row) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.auditStatus === ApproveStatus.PENDING && canApprove" type="primary" link @click="openDetail(row)">审核</el-button>
-            <el-button v-else type="primary" link @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.canEdit" type="primary" link @click="openForm(row)">编辑</el-button>
-            <el-button v-if="row.canEdit" type="danger" link @click="handleRemove(row)">删除</el-button>
+            <div class="ts-ops">
+              <el-button v-if="row.auditStatus === ApproveStatus.PENDING && canApprove" type="primary" link @click="openDetail(row)">审核</el-button>
+              <el-button v-else type="primary" link @click="openDetail(row)">{{ row.auditStatus === ApproveStatus.APPROVED ? '查看档案' : '申请表' }}</el-button>
+              <el-button v-if="row.canEdit" type="primary" link @click="openForm(row)">编辑</el-button>
+              <el-button v-if="row.canEdit" type="danger" link @click="handleRemove(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    </div>
+
+    <div class="ts-tip-bar">
+      <span>设计说明：<b>复用一期</b>企业认证流程（含审批），扩展「服务商」主体类型；资质材料清单按主体类型配置。审核通过后自动建档、开通账号并授予卖方 / 服务商角色；<b>全流程不涉及基础支撑平台</b>。</span>
+    </div>
 
     <!-- 代填 / 编辑 入驻申请（P15） -->
-    <el-dialog v-model="form.visible" :title="form.data.applyId ? '编辑入驻申请' : '录入入驻申请（招商 / 推荐）'" width="860px" destroy-on-close append-to-body>
+    <el-dialog v-model="form.visible" :title="form.data.applyId ? '编辑入驻申请' : '录入入驻申请（招商 / 推荐）'" class="ts-dialog ts-dialog--lg entry-form-dialog" align-center destroy-on-close append-to-body>
       <el-alert type="info" :closable="false" show-icon class="mb-4" title="由客户经理代企业填写。提交后进入管理员审核队列；审核通过将自动建立伙伴档案并生成 HB 编号。" />
       <el-form ref="formRef" :model="form.data" :rules="rules" label-width="110px">
-        <el-divider content-position="left">主体信息</el-divider>
+        <div class="ts-section-title">主体信息</div>
         <el-row :gutter="16">
           <el-col :span="12"><el-form-item label="主体名称" prop="subjectName"><el-input v-model="form.data.subjectName" maxlength="100" placeholder="企业 / 机构全称" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="信用代码" prop="creditCode"><el-input v-model="form.data.creditCode" maxlength="18" placeholder="18 位统一社会信用代码" @input="(v: string) => (form.data.creditCode = v.toUpperCase())" /></el-form-item></el-col>
@@ -116,7 +163,7 @@
           <el-col :span="24"><el-form-item label="经营范围" prop="businessScope"><el-input v-model="form.data.businessScope" type="textarea" :rows="2" maxlength="1000" show-word-limit /></el-form-item></el-col>
           <el-col :span="24"><el-form-item label="能力描述" prop="capabilityDesc"><el-input v-model="form.data.capabilityDesc" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="数据资源、技术能力、服务案例…" /></el-form-item></el-col>
         </el-row>
-        <el-divider content-position="left">联系人与渠道</el-divider>
+        <div class="ts-section-title">联系人与渠道</div>
         <el-row :gutter="16">
           <el-col :span="8"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.data.contactName" maxlength="30" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.data.contactPhone" maxlength="11" /></el-form-item></el-col>
@@ -134,8 +181,8 @@
           </el-form-item></el-col>
           <el-col :span="24"><el-form-item label="入驻说明" prop="joinDesc"><el-input v-model="form.data.joinDesc" type="textarea" :rows="2" maxlength="500" show-word-limit placeholder="合作意向、推荐理由等" /></el-form-item></el-col>
         </el-row>
-        <el-divider content-position="left">资质材料 <span class="text-gray-400 text-12px">（提交时至少 1 份营业执照）</span></el-divider>
-        <el-table :data="form.data.qualifications" border size="small" class="mb-2">
+        <div class="ts-section-title">资质材料 <span class="ts-section-title__sub">（提交时至少 1 份营业执照）</span></div>
+        <el-table :data="form.data.qualifications" size="small" class="ts-table mb-2">
           <el-table-column label="类型" width="130">
             <template #default="{ row }">
               <el-select v-model="row.qualType" size="small"><el-option v-for="q in QUAL_TYPES" :key="q.value" :label="q.label" :value="q.value" /></el-select>
@@ -147,15 +194,15 @@
           <el-table-column label="有效期止" width="150"><template #default="{ row }"><el-date-picker v-model="row.validUntil" type="date" value-format="YYYY-MM-DD" size="small" style="width: 100%" /></template></el-table-column>
           <el-table-column label="关联文件" width="150">
             <template #default="{ $index }">
-              <el-tooltip v-if="qualFileName($index)" :content="qualFileName($index)"><el-tag size="small" type="success" class="file-tag">{{ qualFileName($index) }}</el-tag></el-tooltip>
+              <el-tooltip v-if="qualFileName($index)" :content="qualFileName($index)"><span class="ts-tag ts-tag--success file-tag">{{ qualFileName($index) }}</span></el-tooltip>
               <span v-else class="text-gray-400">第 {{ $index + 1 }} 个上传文件</span>
             </template>
           </el-table-column>
           <el-table-column label="" width="60" align="center">
-            <template #default="{ $index }"><el-button type="danger" link icon="Delete" @click="form.data.qualifications.splice($index, 1)" /></template>
+            <template #default="{ $index }"><el-button type="danger" link @click="form.data.qualifications.splice($index, 1)">移除</el-button></template>
           </el-table-column>
         </el-table>
-        <el-button size="small" icon="Plus" @click="addQual">添加资质</el-button>
+        <el-button size="small" @click="addQual">+ 添加资质</el-button>
         <el-form-item label="资质文件" class="mt-3" prop="attachmentOssIds">
           <file-upload v-model="form.attachments" :limit="10" :file-size="20" :file-type="['pdf', 'png', 'jpg', 'jpeg']" />
           <div class="text-gray-400 text-12px">上传的文件按顺序依次关联到上方资质行；多余文件作为其他附件保存。</div>
@@ -168,65 +215,82 @@
       </template>
     </el-dialog>
 
-    <!-- 详情 / 审核（P14） -->
-    <el-dialog v-model="detail.visible" :title="`入驻申请 · ${detail.data?.applyNo || ''}`" width="900px" destroy-on-close append-to-body>
+    <!-- 入驻审核 / 详情（P14-I01） -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg entry-audit-dialog" align-center destroy-on-close append-to-body :close-on-click-modal="false">
+      <template #header>
+        <span class="el-dialog__title">{{ canAudit ? '入驻审核' : '入驻申请' }} · {{ detail.data?.applyNo || '' }}<template v-if="detail.data?.subjectName"> · {{ detail.data.subjectName }}</template></span>
+      </template>
       <template v-if="detail.data">
-        <el-steps :active="stepActive" :process-status="detail.data.auditStatus === ApproveStatus.REJECTED ? 'error' : 'process'" finish-status="success" align-center class="mb-4">
-          <el-step title="提交申请" :description="parseTime(detail.data.applyTime, '{y}-{m}-{d} {h}:{i}') || ''" />
-          <el-step title="资质审核" :description="detail.data.auditUserName ? `${detail.data.auditUserName} ${parseTime(detail.data.auditTime, '{y}-{m}-{d} {h}:{i}')}` : ''" />
+        <el-steps :active="stepActive" :process-status="detail.data.auditStatus === ApproveStatus.REJECTED ? 'error' : 'process'" finish-status="success" align-center class="ts-steps">
+          <el-step title="在线填报" :description="parseTime(detail.data.applyTime || detail.data.createTime, '{y}-{m}-{d} {h}:{i}') || ''" />
+          <el-step title="资质初审" :description="detail.data.auditStatus === ApproveStatus.UNSUBMITTED ? '待提交' : '已受理'" />
+          <el-step title="复审" :description="detail.data.auditUserName ? `${detail.data.auditUserName} ${parseTime(detail.data.auditTime, '{y}-{m}-{d} {h}:{i}')}` : '待审核'" />
           <el-step title="建档开通" :description="detail.data.partnerNo || ''" />
         </el-steps>
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="主体名称">{{ detail.data.subjectName }}</el-descriptions-item>
-          <el-descriptions-item label="信用代码">{{ detail.data.creditCode }}</el-descriptions-item>
-          <el-descriptions-item label="主体类型">{{ dictLabel(ts_subject_type, detail.data.subjectType) }}</el-descriptions-item>
-          <el-descriptions-item label="申请身份">{{ dictLabel(ts_partner_role, detail.data.applyRole) }}</el-descriptions-item>
-          <el-descriptions-item label="所属行业">{{ detail.data.industryNames }}</el-descriptions-item>
-          <el-descriptions-item label="状态"><span :class="pillClass(detail.data.auditStatus)">{{ dictLabel(ts_partner_audit_status, detail.data.auditStatus) }}</span></el-descriptions-item>
-          <el-descriptions-item label="法定代表人">{{ detail.data.legalPerson || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="注册资本 / 成立">{{ detail.data.registerCapital ?? '-' }} 万 / {{ detail.data.establishDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="联系人">{{ detail.data.contactName }} {{ detail.data.contactPhone }}</el-descriptions-item>
-          <el-descriptions-item label="邮箱">{{ detail.data.contactEmail || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="入驻渠道">{{ dictLabel(ts_join_channel, detail.data.joinChannel) }}<span v-if="detail.data.recommenderName">（推荐：{{ detail.data.recommenderName }}）</span></el-descriptions-item>
-          <el-descriptions-item label="代填 / 申请人">{{ detail.data.createByName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="注册地址" :span="2">{{ detail.data.registerAddress || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="经营范围" :span="2">{{ detail.data.businessScope || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="能力描述" :span="2">{{ detail.data.capabilityDesc || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="入驻说明" :span="2">{{ detail.data.joinDesc || '-' }}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.data.rejectReason" label="驳回原因" :span="2"><span class="text-red-500">{{ detail.data.rejectReason }}</span></el-descriptions-item>
-        </el-descriptions>
 
-        <div class="mt-4 mb-2 flex items-center justify-between">
-          <span class="font-600">资质材料（{{ detail.data.qualifications?.length || 0 }}）</span>
-          <span>
+        <div class="ts-desc">
+          <div class="ts-desc__item"><div class="ts-desc__label">主体名称</div><div class="ts-desc__value"><b>{{ detail.data.subjectName }}</b></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">统一社会信用代码</div><div class="ts-desc__value">{{ detail.data.creditCode }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">主体类型</div><div class="ts-desc__value"><span class="ts-tag" :class="roleTagClass(detail.data.applyRole)">{{ dictLabel(ts_partner_role, detail.data.applyRole) }}</span><span class="ml-2 text-gray-400">{{ dictLabel(ts_subject_type, detail.data.subjectType) }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">行业</div><div class="ts-desc__value">{{ detail.data.industryNames || '—' }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ detail.data.contactName }} / {{ detail.data.contactPhone }}<span v-if="detail.data.contactEmail" class="text-gray-400 ml-1">{{ detail.data.contactEmail }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">注册资本</div><div class="ts-desc__value">{{ detail.data.registerCapital != null ? `人民币 ${detail.data.registerCapital} 万元` : '—' }}<span v-if="detail.data.establishDate" class="text-gray-400 ml-1">成立 {{ detail.data.establishDate }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">法定代表人</div><div class="ts-desc__value">{{ detail.data.legalPerson || '—' }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">入驻渠道</div><div class="ts-desc__value">{{ dictLabel(ts_join_channel, detail.data.joinChannel) }}<span v-if="detail.data.recommenderName">（推荐：{{ detail.data.recommenderName }}）</span><span class="text-gray-400 ml-1">代填 / 申请人：{{ detail.data.createByName || '—' }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.auditStatus)">{{ dictLabel(ts_partner_audit_status, detail.data.auditStatus) }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">注册地址</div><div class="ts-desc__value">{{ detail.data.registerAddress || '—' }}</div></div>
+          <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">资质材料</div><div class="ts-desc__value">
+            <template v-if="detail.data.qualifications?.length"><span v-for="(q, i) in detail.data.qualifications" :key="q.qualId || i">{{ i ? ' ｜ ' : '' }}{{ q.qualName || QUAL_TYPES.find((t) => t.value === q.qualType)?.label }}（{{ dictLabel(ts_qual_status, q.status) }}）</span></template>
+            <span v-else class="text-gray-400">未提供</span>
+          </div></div>
+          <div v-if="detail.data.rejectReason" class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">驳回原因</div><div class="ts-desc__value text-danger">{{ detail.data.rejectReason }}</div></div>
+        </div>
+
+        <div class="ts-section-title entry-audit-dialog__qual-head">
+          <span>资质材料预览<span class="ts-section-title__sub">（{{ detail.data.qualifications?.length || 0 }} 份）</span></span>
+          <span class="entry-audit-dialog__qual-ops">
             <el-button v-hasPermi="['ts:partnerApply:viewQual']" size="small" :loading="detail.qualLoading" @click="previewQuals">预览（留痕）</el-button>
-            <el-button v-hasPermi="['ts:partnerApply:downloadQual']" size="small" icon="Download" :loading="detail.downloading" @click="downloadQuals">打包下载</el-button>
+            <el-button v-hasPermi="['ts:partnerApply:downloadQual']" size="small" :loading="detail.downloading" @click="downloadQuals">打包下载</el-button>
           </span>
         </div>
-        <el-table :data="detail.data.qualifications || []" border size="small">
-          <el-table-column prop="qualType" label="类型" width="110"><template #default="{ row }">{{ QUAL_TYPES.find((q) => q.value === row.qualType)?.label || row.qualType }}</template></el-table-column>
-          <el-table-column prop="qualName" label="资质名称" min-width="160" />
-          <el-table-column prop="certNo" label="证书编号" width="140" />
-          <el-table-column prop="issuer" label="发证机构" width="160" show-overflow-tooltip />
-          <el-table-column prop="validUntil" label="有效期止" width="110" />
-          <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.status)">{{ dictLabel(ts_qual_status, row.status) }}</span></template></el-table-column>
-          <el-table-column label="文件" width="120">
-            <template #default="{ row }"><el-link v-if="row.url && detail.previewed" type="primary" :href="row.url" target="_blank">{{ row.fileName || '查看' }}</el-link><span v-else class="text-gray-400">{{ row.ossId ? '预览后可查看' : '-' }}</span></template>
-          </el-table-column>
-        </el-table>
-        <div v-if="detail.data.attachments?.length" class="mt-2">
-          其他附件：<el-link v-for="a in detail.data.attachments" :key="a.attachmentId" type="primary" :href="a.url" target="_blank" class="mr-3">{{ a.fileName }}</el-link>
+        <div v-if="detail.data.qualifications?.length" class="qual-grid">
+          <div v-for="(q, i) in detail.data.qualifications" :key="q.qualId || i" class="qual-card" :class="{ 'is-ready': q.url && detail.previewed }" @click="q.url && detail.previewed && openUrl(q.url)">
+            <div class="qual-card__name">{{ q.fileName || q.qualName || QUAL_TYPES.find((t) => t.value === q.qualType)?.label }}</div>
+            <div class="qual-card__meta">
+              <span :class="pillClass(q.status)">{{ dictLabel(ts_qual_status, q.status) }}</span>
+              <span v-if="q.certNo" class="text-gray-400">{{ q.certNo }}</span>
+              <span v-if="q.validUntil" class="text-gray-400">至 {{ q.validUntil }}</span>
+            </div>
+            <div class="qual-card__hint">{{ q.url && detail.previewed ? '点击查看' : q.ossId ? '预览后可查看' : '无文件' }}</div>
+          </div>
+        </div>
+        <div v-else class="ts-empty" style="padding: 12px 0">未提供资质材料</div>
+        <div v-if="detail.data.attachments?.length" class="mt-2 text-13">
+          其他附件：<el-link v-for="a in detail.data.attachments" :key="a.attachmentId" type="primary" :href="a.url" target="_blank" :underline="false" class="mr-3">{{ a.fileName }}</el-link>
         </div>
 
-        <div class="mt-4 mb-2 font-600">流转记录</div>
-        <el-timeline>
+        <div class="mt-3">
+          <el-button size="small" @click="detail.showFull = !detail.showFull">{{ detail.showFull ? '收起完整申请表' : '查看完整申请表（回显门户端填写内容）' }}</el-button>
+        </div>
+        <div v-if="detail.showFull" class="ts-desc ts-desc--cols-1 mt-2">
+          <div class="ts-desc__item"><div class="ts-desc__label">经营范围</div><div class="ts-desc__value">{{ detail.data.businessScope || '—' }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">能力描述</div><div class="ts-desc__value">{{ detail.data.capabilityDesc || '—' }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">入驻说明</div><div class="ts-desc__value">{{ detail.data.joinDesc || '—' }}</div></div>
+        </div>
+
+        <div class="ts-section-title">流转记录</div>
+        <el-timeline v-if="detail.data.logs?.length" class="ts-timeline">
           <el-timeline-item v-for="l in detail.data.logs" :key="l.logId" :timestamp="parseTime(l.operateTime) || ''" placement="top">
             <b>{{ l.nodeName }}</b> · {{ l.operatorName }} <span class="text-gray-400">{{ l.fromStatus || '' }}{{ l.fromStatus ? ' → ' : '' }}{{ l.toStatus || '' }}</span>
             <div v-if="l.opinion" class="text-gray-500">{{ l.opinion }}</div>
           </el-timeline-item>
         </el-timeline>
+        <div v-else class="ts-empty" style="padding: 12px 0">暂无流转记录</div>
 
-        <el-form v-if="canAudit" :model="audit" label-width="90px" class="mt-2 audit-form">
+        <el-form v-if="canAudit" :model="audit" label-position="top" class="audit-form">
+          <div class="ts-section-title is-required">审核意见</div>
+          <el-form-item class="mb-3"><el-input v-model="audit.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="驳回时必填；通过时可选填" /></el-form-item>
+          <div class="ts-section-title">建档设置<span class="ts-section-title__sub">（审核通过时生效）</span></div>
           <el-row :gutter="16">
             <el-col :span="8"><el-form-item label="初始分级">
               <el-select v-model="audit.partnerLevel"><el-option v-for="d in ts_partner_level" :key="d.value" :label="d.label" :value="d.value" /></el-select>
@@ -242,7 +306,6 @@
               </el-select>
             </el-form-item></el-col>
           </el-row>
-          <el-form-item label="审核意见"><el-input v-model="audit.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="驳回时必填" /></el-form-item>
         </el-form>
       </template>
       <template #footer>
@@ -294,15 +357,38 @@ const QUAL_TYPES = [
 ] as const;
 
 const canApprove = computed(() => proxy?.$auth.hasPermi('ts:partnerApply:approve'));
+const roleTagClass = (r?: string) => (({ SELLER: 'ts-tag--success', PROVIDER: 'ts-tag--warning', BUYER: '' }) as Record<string, string>)[r || ''] ?? 'ts-tag--grey';
+/** 列表「备注」列：驳回原因 > 已通过伙伴编号 > 入驻说明 */
+const remarkOf = (row: TsPartnerApplyVo) => row.rejectReason || (row.partnerNo ? `已建档 ${row.partnerNo}` : '') || row.joinDesc || '—';
+const openUrl = (u: string) => window.open(u, '_blank');
 const dateRange = ref<string[]>([]);
 const { loading, rows, total, pageNum, pageSize, query, load, search, reset, onSortChange } = usePageList<TsPartnerApplyQuery, TsPartnerApplyVo>({
   fetcher: (q) => listPartnerApply({ ...q, applyTimeFrom: dateRange.value?.[0], applyTimeTo: dateRange.value?.[1] ? dateRange.value[1] + ' 23:59:59' : undefined }),
-  initialQuery: () => ({ keyword: '', joinChannels: [], auditStatusList: [], applyRoles: [], mineOnly: false }),
+  initialQuery: () => ({ keyword: '', joinChannels: [], auditStatusList: [], applyRoles: [], subjectTypes: [], mineOnly: false }),
   sortable: ['applyTime', 'subjectName', 'auditStatus', 'createTime']
 });
 const handleReset = () => {
   dateRange.value = [];
   reset();
+};
+// 顶部三指标卡（墨刀 025）：复用列表接口 pageSize=1 取 total，不新增后端
+const stats = reactive({ total: 0, pending: 0, month: 0 });
+const safeTotal = (p: Promise<{ total?: number }>) => p.then((r) => r.total || 0).catch(() => 0);
+const refreshStats = async () => {
+  const now = new Date();
+  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const [t, pnd, m] = await Promise.all([
+    safeTotal(listPartnerApply({ pageNum: 1, pageSize: 1 })),
+    safeTotal(listPartnerApply({ pageNum: 1, pageSize: 1, auditStatusList: ['PENDING'] })),
+    safeTotal(listPartnerApply({ pageNum: 1, pageSize: 1, applyTimeFrom: monthStart }))
+  ]);
+  stats.total = t;
+  stats.pending = pnd;
+  stats.month = m;
+};
+const quickPending = () => {
+  query.auditStatusList = ['PENDING'];
+  search();
 };
 
 // ---------------------------------------------------------------- 选人 / 选伙伴
@@ -396,14 +482,15 @@ const save = async (submit: boolean) => {
     ElMessage.success(submit ? '申请已提交，等待管理员审核' : '已保存为待提交');
     form.visible = false;
     load();
+    refreshStats();
   } finally {
     form.saving = false;
   }
 };
 
 // ---------------------------------------------------------------- 详情 / 审核（P14）
-const detail = reactive<{ visible: boolean; data?: TsPartnerApplyVo; previewed: boolean; qualLoading: boolean; downloading: boolean }>({
-  visible: false, previewed: false, qualLoading: false, downloading: false
+const detail = reactive<{ visible: boolean; data?: TsPartnerApplyVo; previewed: boolean; qualLoading: boolean; downloading: boolean; showFull: boolean }>({
+  visible: false, previewed: false, qualLoading: false, downloading: false, showFull: false
 });
 const audit = reactive<{ opinion: string; partnerLevel: PartnerLevel; accountUserId?: number | string; managerUserId?: number | string; saving: boolean }>({
   opinion: '', partnerLevel: 'NORMAL', saving: false
@@ -411,14 +498,15 @@ const audit = reactive<{ opinion: string; partnerLevel: PartnerLevel; accountUse
 const stepActive = computed(() => {
   const d = detail.data;
   if (!d) return 0;
-  if (d.auditStatus === ApproveStatus.APPROVED) return 3;
-  if (d.auditStatus === ApproveStatus.PENDING || d.auditStatus === ApproveStatus.REJECTED) return 1;
-  return 0;
+  if (d.auditStatus === ApproveStatus.APPROVED) return 4;
+  if (d.auditStatus === ApproveStatus.PENDING || d.auditStatus === ApproveStatus.REJECTED) return 2;
+  return 1;
 });
 const canAudit = computed(() => detail.data?.auditStatus === ApproveStatus.PENDING && canApprove.value && String(detail.data?.createBy) !== String(userStore.userId));
 const openDetail = async (row: TsPartnerApplyVo) => {
   detail.data = (await getPartnerApply(row.applyId)).data;
   detail.previewed = false;
+  detail.showFull = false;
   Object.assign(audit, { opinion: '', partnerLevel: 'NORMAL', accountUserId: undefined, managerUserId: undefined });
   detail.visible = true;
 };
@@ -465,6 +553,7 @@ const doAudit = async (pass: boolean) => {
     ElMessage.success(pass ? '已通过，伙伴档案已建立' : '已驳回');
     detail.visible = false;
     load();
+    refreshStats();
   } finally {
     audit.saving = false;
   }
@@ -474,23 +563,81 @@ const { run } = useConfirmAction();
 const handleRemove = (row: TsPartnerApplyVo) => run({ message: `确定删除申请「${row.subjectName}」？`, successText: '已删除' }, () => removePartnerApply(row.applyId), load);
 
 onMounted(() => {
+  refreshStats();
   if (route.query.action === 'create') openForm();
 });
 </script>
 
 <style lang="scss" scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  &__title { font-size: 18px; font-weight: 600; color: #262626; }
-  &__desc { margin-top: 4px; font-size: 13px; color: #8c8c8c; }
+// 列表卡内：筛选 / 分页不参与纵向收缩，表格区内滚（配合 AppMain :has(.table-card)）
+.ts-card.table-card {
+  > .ts-filter,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
+}
+.ts-filter {
+  margin-bottom: 12px;
+}
+.ts-table-toolbar .el-divider--vertical {
+  margin: 0 4px;
+}
+.stat-card__unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+  margin-left: 4px;
+}
+.stat-card__foot {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 6px;
 }
 .dotc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.link { cursor: pointer; color: #262626; &:hover { color: var(--el-color-primary); } }
-.font-600 { font-weight: 600; }
 .text-12px { font-size: 12px; }
-.audit-form { background: #fafafa; padding: 12px 12px 0; border-radius: 4px; }
+.text-13 { font-size: 13px; }
+.text-danger { color: var(--el-color-danger); }
 .file-tag { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.ts-section-title__sub {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-left: 4px;
+}
+// 资质材料预览卡（墨刀 024：虚线边浅底卡，三列）
+// TODO(UI)：若其他包也需要「文件预览卡」可提为积木 ts-file-card
+.entry-audit-dialog__qual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.qual-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.qual-card {
+  border: 1px dashed var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+  border-radius: var(--app-radius-md, 4px);
+  padding: 14px 12px;
+  text-align: center;
+  min-height: 72px;
+  &.is-ready {
+    cursor: pointer;
+    &:hover { border-color: var(--el-color-primary); }
+  }
+  &__name { font-size: 13px; color: var(--el-text-color-primary); word-break: break-all; }
+  &__meta { margin-top: 6px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  &__hint { margin-top: 4px; font-size: 12px; color: var(--el-text-color-placeholder); }
+}
+.audit-form {
+  margin-top: 8px;
+  :deep(.el-form-item__label) { font-size: 13px; color: var(--el-text-color-regular); padding-bottom: 4px; }
+}
+.ts-timeline {
+  padding-left: 4px;
+  :deep(.el-timeline-item) { padding-bottom: 12px; }
+  :deep(.el-timeline-item__timestamp) { font-size: 12px; }
+}
 </style>
