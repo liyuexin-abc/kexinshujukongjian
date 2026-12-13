@@ -11,6 +11,7 @@ import java.util.List;
  * 商机列表 / 看板查询条件
  * <p>
  * 版本：v2.0.0-m0  创建：AI研发  日期：2026-12-11
+ * 修订：R7 F-17 新增 includeWon（列表 / 看板默认排除 WON；LOST 维持现状）  日期：2026-12-13
  *
  * @author AI研发
  */
@@ -30,4 +31,9 @@ public class TsOpportunityQueryBo implements Serializable {
     private Date expectedSignTo;
     /** 快捷筛选：MINE 我的 / DEPT 本部门 / ASSIST 我协同的 */
     private String quick;
+    /**
+     * F-17：是否包含已赢单（WON）商机。默认 false → 列表 / 看板 / 导出一律排除 WON（赢单后只在项目管理查看）；
+     * 为 true 或 stageList 显式含 WON 时才返回。业绩 / 统计（W7）不走本 Bo，口径不变。
+     */
+    private Boolean includeWon;
 }

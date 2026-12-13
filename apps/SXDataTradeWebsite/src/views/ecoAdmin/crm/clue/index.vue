@@ -31,6 +31,8 @@
       <el-tabs v-model="quickTab">
         <el-tab-pane label="全部线索" name="ALL" />
         <el-tab-pane v-for="q in QUICKS" :key="q.value" :label="q.label" :name="q.value" />
+        <!-- F-16：已转化线索默认不在列表，单独页签走 includeConverted -->
+        <el-tab-pane label="已转化" name="CONVERTED" />
       </el-tabs>
 
       <div class="ts-filter query-card" style="--ts-filter-cols: 4">
@@ -371,7 +373,7 @@ const rowClass = ({ row }: { row: TsClueVo }) => (row.overdueLevel === 'DANGER' 
 const dateRange = ref<[string, string] | null>(null);
 const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: rawSearch, reset, onSortChange } = usePageList<TsClueQuery, TsClueVo>({
   fetcher: listClue,
-  initialQuery: () => ({ keyword: '', statusList: [], sourceList: [], levelList: [], industryCodes: [], quick: '' }),
+  initialQuery: () => ({ keyword: '', statusList: [], sourceList: [], levelList: [], industryCodes: [], quick: '', includeConverted: false }),
   sortable: ['createTime', 'lastFollowTime', 'nextFollowTime', 'budget', 'clueLevel', 'clueStatus'],
   pageSize: 20,
   immediate: false
@@ -383,10 +385,24 @@ const syncQuery = () => {
 const load = () => { syncQuery(); return rawLoad(); };
 const search = () => { syncQuery(); return rawSearch(); };
 const handleReset = () => { dateRange.value = null; return reset(); };
-/** 页签 = 快捷范围（ALL / MINE / DEPT / OVERDUE），与原 quick 参数一致 */
+/**
+ * 页签 = 快捷范围（ALL / MINE / DEPT / OVERDUE），与原 quick 参数一致；
+ * F-16：「已转化」页签 = includeConverted + statusList=[CONVERTED]（其余页签默认排除已转化）
+ */
 const quickTab = computed<string>({
-  get: () => query.quick || 'ALL',
-  set: (v) => { query.quick = v === 'ALL' ? '' : (v as ClueQuick); search(); }
+  get: () => (query.includeConverted ? 'CONVERTED' : query.quick || 'ALL'),
+  set: (v) => {
+    if (v === 'CONVERTED') {
+      query.quick = '';
+      query.includeConverted = true;
+      query.statusList = ['CONVERTED'];
+    } else {
+      query.includeConverted = false;
+      if (query.statusList?.length === 1 && query.statusList[0] === 'CONVERTED') query.statusList = [];
+      query.quick = v === 'ALL' ? '' : (v as ClueQuick);
+    }
+    search();
+  }
 });
 const handleExport = () => proxy?.download('/trustspace/clue/export', { ...query, pageNum: undefined, pageSize: undefined }, `线索_${new Date().getTime()}.xlsx`);
 void exportClue;

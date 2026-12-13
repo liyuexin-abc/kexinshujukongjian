@@ -196,9 +196,13 @@ def main():
             page.wait_for_selector('.el-message-box', timeout=10000)
             page.locator('.el-message-box button', has_text='留在本页').click()
             page.wait_for_timeout(1200)
+            # F-16：转商机后默认列表不再展示，需切到「已转化」页签
+            assert page.locator('.el-table__row', has_text=clue_name).count() == 0, 'F-16：已转化线索仍出现在默认列表'
+            page.locator('.el-tabs__item', has_text='已转化').click()
+            page.wait_for_timeout(1200)
             shot(page, 'clue_converted')
             row = page.locator('.el-table__row', has_text=clue_name).first
-            assert '已转商机' in row.inner_text(), '线索状态不是已转商机'
+            assert row.count() and '已转商机' in row.inner_text(), '「已转化」页签未显示已转商机线索'
             opp_id = sql(f"select opportunity_id from ts_clue where clue_name='{clue_name}'")
             assert opp_id, '线索未回链 opportunity_id'
             passed += 1
@@ -258,16 +262,19 @@ def main():
             passed += 1
 
             PHASE[0] = 'verify'
-            print('== 8. 列表显示 WON + 项目自动生成')
+            print('== 8. F-17 默认列表不含 WON →「已赢单」页签显示 + 项目自动生成')
             page.keyboard.press('Escape')
             page.goto(a.base + '/eco-admin/crm/opportunity')
             page.wait_for_selector('.el-table', timeout=20000)
             page.locator('.query-card input').first.fill(TAG)
             page.locator('.query-card button', has_text='查询').click()
             page.wait_for_timeout(1200)
+            assert page.locator('.el-table__row', has_text=clue_name).count() == 0, 'F-17：赢单商机仍出现在默认列表'
+            page.locator('.el-tabs__item', has_text='已赢单').click()
+            page.wait_for_timeout(1200)
             shot(page, 'opp_list_won')
             orow = page.locator('.el-table__row', has_text=clue_name).first
-            assert orow.count() and '赢单' in orow.inner_text() and order_no in orow.inner_text(), '列表未显示赢单/订单'
+            assert orow.count() and '赢单' in orow.inner_text() and order_no in orow.inner_text(), '「已赢单」页签未显示赢单/订单'
             prow = sql(f"select project_status||'|'||order_no||'|'||owner_user_id from ts_project where opportunity_id={opp_id}")
             assert prow.startswith('PENDING|' + order_no), f'项目未自动生成或字段不符: {prow}'
             assert sql(f"select count(*) from ts_opportunity where opportunity_id={opp_id} and stage='WON' and sign_date is not null and sign_amount > 0") == '1', 'sign_* 未回填'
@@ -311,7 +318,7 @@ def main():
             PHASE[0] = 'project-weekly'
             print('== 11. 项目管理：进入项目填周报')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}&tab=weekly')
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             assert '待启动' in pdr.inner_text(), '项目初始状态不是待启动'
             shot(page, 'project_detail')
@@ -321,26 +328,26 @@ def main():
             pdr.locator('.weekly-card button', has_text='提交周报').click()
             page.wait_for_timeout(1500)
             shot(page, 'project_weekly_saved')
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             assert '进行中' in pdr.inner_text() and 'E2E：本周完成' in pdr.inner_text(), '周报后状态未变进行中或记录缺失'
             assert sql(f"select project_status||'|'||progress from ts_project where project_id={project_id}") == 'IN_PROGRESS|60', '库中状态/进度未更新'
             passed += 1
 
             PHASE[0] = 'project-milestone-sort'
             print('== 12. 里程碑新建 ×2 + 上下箭头排序')
-            pdr.locator('.el-tabs__item', has_text='里程碑').click()
+            pdr.locator('.el-tabs__item', has_text='项目计划').click()
             page.wait_for_timeout(500)
             for nm, dt in (('E2E-里程碑A', '2026-12-20'), ('E2E-里程碑B', '2026-12-25')):
                 pdr.locator('button', has_text='新建里程碑').click()
                 page.wait_for_selector('.el-dialog', timeout=10000)
-                mdlg = page.locator('.el-dialog').last
+                mdlg = page.locator('.el-dialog:visible').last
                 mdlg.locator('.el-form-item', has_text='名称').locator('input').fill(nm)
                 mdlg.locator('.el-form-item', has_text='计划日期').locator('input').fill(dt)
                 page.keyboard.press('Enter')
                 page.wait_for_timeout(300)
                 mdlg.locator('button', has_text='保存').click()
                 page.wait_for_timeout(1200)
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             rows = pdr.locator('.gantt-row')
             assert rows.count() == 2, f'里程碑数不是 2：{rows.count()}'
             names_before = [rows.nth(i).locator('.gantt-row__name').inner_text() for i in range(2)]
@@ -348,7 +355,7 @@ def main():
             shot(page, 'milestone_before_sort')
             rows.first.locator('button[title="下移"]').click()
             page.wait_for_timeout(1500)
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             rows = pdr.locator('.gantt-row')
             names_after = [rows.nth(i).locator('.gantt-row__name').inner_text() for i in range(2)]
             assert 'B' in names_after[0] and 'A' in names_after[1], f'下移后顺序未变 {names_after}'
@@ -359,14 +366,14 @@ def main():
 
             PHASE[0] = 'project-accept-initiate'
             print('== 13. 发起验收')
-            pdr.locator('.el-drawer__footer button', has_text='发起验收').click()
+            pdr.locator('.el-dialog__footer button', has_text='发起验收').click()
             page.wait_for_selector('.el-dialog', timeout=10000)
-            adlg = page.locator('.el-dialog').last
+            adlg = page.locator('.el-dialog:visible').last
             adlg.locator('textarea').fill('E2E：交付物齐备，申请验收')
             shot(page, 'accept_initiate_dialog')
             adlg.locator('button', has_text='提交').click()
             page.wait_for_timeout(1500)
-            assert '待部门负责人确认' in drawer_of(page, '项目编号').inner_text(), '发起验收后未显示待确认提示'
+            assert '待部门负责人确认' in dialog_of(page, '项目编号').inner_text(), '发起验收后未显示待确认提示'
             assert sql(f"select acceptance_status from ts_project where project_id={project_id}") == 'PENDING', '库中 acceptance_status 不是 PENDING'
             passed += 1
 
@@ -401,13 +408,13 @@ def main():
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             assert '已交付' in pdr.inner_text(), '负责人视角状态不是已交付'
-            pdr.locator('.el-drawer__footer button', has_text='发起结项').click()
+            pdr.locator('.el-dialog__footer button', has_text='发起结项').click()
             page.wait_for_selector('.el-dialog', timeout=10000)
-            page.locator('.el-dialog').last.locator('textarea').fill('E2E：项目交付完成，申请结项')
-            page.locator('.el-dialog').last.locator('button', has_text='提交').click()
+            page.locator('.el-dialog:visible').last.locator('textarea').fill('E2E：项目交付完成，申请结项')
+            page.locator('.el-dialog:visible').last.locator('button', has_text='提交').click()
             page.wait_for_timeout(1500)
             assert sql(f"select acceptance_status from ts_project where project_id={project_id}") == 'CLOSING', '发起结项后不是 CLOSING'
             shot(page, 'close_initiated')
@@ -431,12 +438,12 @@ def main():
             PHASE[0] = 'readonly'
             print('== 16. 结项后项目详情只读')
             page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
-            pdr = drawer_of(page, '项目编号')
+            pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             shot(page, 'project_closed_readonly')
             txt = pdr.inner_text()
             assert '已结项' in txt and '（只读）' in txt, '结项后未显示只读'
-            assert pdr.locator('.el-drawer__footer button', has_text='编辑').count() == 0, '只读态仍显示编辑按钮'
+            assert pdr.locator('.el-dialog__footer button', has_text='编辑').count() == 0, '只读态仍显示编辑按钮'
             assert pdr.locator('.weekly-card').count() == 0, '只读态仍显示周报表单'
             page.goto(a.base + '/eco-admin/crm/acceptance')
             page.wait_for_selector('.el-table', timeout=20000)

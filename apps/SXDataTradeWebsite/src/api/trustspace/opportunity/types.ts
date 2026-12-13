@@ -96,6 +96,8 @@ export interface TsOpportunityQuery extends PageQuery {
   expectedSignFrom?: string;
   expectedSignTo?: string;
   quick?: OppQuick;
+  /** F-17：列表 / 看板默认排除已赢单（WON）；为 true 或 stageList 显式含 WON 时返回 */
+  includeWon?: boolean;
 }
 
 export interface TsOpportunityBo {

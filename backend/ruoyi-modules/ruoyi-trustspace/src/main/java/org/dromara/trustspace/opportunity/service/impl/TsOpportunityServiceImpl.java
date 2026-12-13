@@ -369,6 +369,11 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
         }
         lqw.in(bo.getIndustryCodes() != null && !bo.getIndustryCodes().isEmpty(), TsOpportunity::getIndustryCode, bo.getIndustryCodes());
         lqw.in(bo.getStageList() != null && !bo.getStageList().isEmpty(), TsOpportunity::getStage, bo.getStageList());
+        // F-17：列表 / 看板 / 导出默认排除已赢单（赢单后只在项目管理查看）；LOST 维持现状
+        boolean explicitWon = bo.getStageList() != null && bo.getStageList().contains(OppStage.WON.getCode());
+        if (!Boolean.TRUE.equals(bo.getIncludeWon()) && !explicitWon) {
+            lqw.ne(TsOpportunity::getStage, OppStage.WON.getCode());
+        }
         if (StringUtils.isNotBlank(bo.getRegion())) {
             // 与 W7 TsPerfService 区域口径一致：客户所属伙伴 region_city；'未知' = 无法关联到伙伴档案
             String region = StringUtils.substring(bo.getRegion().trim(), 0, 50);

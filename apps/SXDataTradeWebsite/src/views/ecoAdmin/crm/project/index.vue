@@ -1,92 +1,135 @@
 <!--
   标题：      ecoAdmin/crm/project/index.vue
-  功能：      P14 项目管理（生态管理端 · 商机管理）：快捷筛选 + 列表（状态 pill / 超期标红 / 进度条 / 里程碑完成度）
-              + 新建/编辑弹窗 + 详情抽屉（页签：概览 / 里程碑简表 / 周报 / 交付物 / 纪要 / 验收记录 / 成员）
+  功能：      P14 项目管理（生态管理端 · 商机管理）：状态页签 + 4 指标卡 + 列表（状态 pill / 超期标红 / 进度条 / 里程碑完成度）
+              + 新建/编辑弹窗 + 项目详情弹窗（ts-dialog--xl：五步骤条 + 左页签 计划/周报/交付物/纪要/验收/成员 + 右 立项信息/交付进度）
               + 新建计划、周报填报、交付物上传、纪要、风险、发起验收 / 结项、终止 弹窗；结项 / 终止后只读。
   说明：      数据来源 /trustspace/project/**；状态常量 api/trustspace/project/types（PROJECT_STATUS），展示走字典 ts_project_status / ts_project_deliverable_type。
               ?projectId= 直接打开详情（商机赢单跳转 / 待办跳转）。确认验收 / 结项在 P15「交付与结项」页（/eco-admin/crm/acceptance）。
-  当前版本：   2.0
+              UI（R7）：按墨刀 102_P14-项目管理 + 103/105/109/111 四态详情 + 104/106/107/108/110 弹窗改版：
+              ts-page → ts-page-head → ts-stat-grid → 单张 ts-card--tabs（状态页签 → ts-filter 4 列 → 工具行 → ts-table → 分页）→ ts-tip-bar；
+              详情抽屉 → el-dialog.ts-dialog--xl（根 class .crm-project-dialog），五个子弹窗 ts-dialog--md / --sm（label-position=top）。
+              保留 .page-head / .query-card / .table-card / .table-toolbar / .stat-grid / .stat-card / .weekly-card / .gantt-row / b.link 供 e2e_w5_crm.py 与 AppMain 内滚。
+              F-17：「来源商机」只读链接 → 弹窗查看（赢单商机已不在商机默认列表）。
+  当前版本：   3.0
   创建信息：   AI研发 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版（W5 R7）：墨刀 P14 版式；详情抽屉 → 居中弹窗；el-tag → ts-tag；去写死颜色；来源商机只读弹窗
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">项目管理</div>
-        <div class="page-head__desc">商机赢单后自动生成待交付项目；制定里程碑计划、按周填报进度、上传交付物，验收通过后发起结项；超期自动标记延期。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">项目管理</div>
+        <div class="ts-page-head__desc page-head__desc">商机赢单后自动生成待交付项目；制定里程碑计划、按周填报进度、上传交付物，验收通过后发起结项；超期自动标记延期。</div>
       </div>
-      <div class="flex gap-2">
-        <el-button v-hasPermi="['ts:project:scan']" icon="AlarmClock" :loading="scanning" @click="handleOverdueScan">超期扫描</el-button>
-        <el-button v-hasPermi="['ts:project:query']" icon="Download" @click="handleExport">导出</el-button>
-        <el-button v-hasPermi="['ts:project:add']" type="primary" icon="Plus" @click="openForm()">新建项目</el-button>
+      <div class="ts-page-head__extra">
+        <el-button v-hasPermi="['ts:project:scan']" :loading="scanning" @click="handleOverdueScan">超期扫描</el-button>
+        <el-button v-hasPermi="['ts:project:query']" @click="handleExport">导出</el-button>
+        <el-button v-hasPermi="['ts:project:add']" type="primary" @click="openForm()">+ 新建项目</el-button>
       </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <div class="quick-bar mb-3">
-        <el-check-tag v-for="q in QUICKS" :key="q.value" :checked="query.quick === q.value" class="mr-2" @change="toggleQuick(q.value)">{{ q.label }}</el-check-tag>
-        <el-checkbox v-model="query.riskOnly" class="ml-2" @change="search">仅风险项目</el-checkbox>
-      </div>
-      <el-form :model="query" inline label-width="70px" @submit.prevent="search">
-        <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="项目 / 客户 / 编号 / 订单号" clearable maxlength="50" style="width: 220px" @keyup.enter="search" /></el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-            <el-option v-for="d in ts_project_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="计划结束"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" /></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="ts-stat-grid stat-grid" style="--ts-stat-cols: 4">
+      <div class="stat-card"><div class="stat-card__label">项目总数</div><div class="stat-card__value">{{ total }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">当前筛选结果</div></div>
+      <div class="stat-card"><div class="stat-card__label">交付中</div><div class="stat-card__value">{{ stats.active }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">进行中 + 已延期（本页）</div></div>
+      <div class="stat-card"><div class="stat-card__label">待确认</div><div class="stat-card__value">{{ stats.confirming }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">验收 / 结项待部门负责人确认（本页）</div></div>
+      <div class="stat-card"><div class="stat-card__label">超期 / 风险</div><div class="stat-card__value">{{ stats.risk }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">已超期或已标记风险（本页）</div></div>
+    </div>
 
-    <el-card shadow="never" class="table-card">
-      <div class="table-toolbar"><b>项目列表</b><span class="text-xs text-gray-400 ml-2">共 {{ total }} 条</span></div>
-      <el-table v-loading="loading" :data="rows" border :row-class-name="rowClass" @sort-change="onSortChange">
-        <el-table-column label="项目" min-width="240" fixed="left">
+    <div class="ts-card ts-card--tabs table-card">
+      <el-tabs v-model="statusTab">
+        <el-tab-pane v-for="t in STATUS_TABS" :key="t.value" :label="t.label" :name="t.value" />
+      </el-tabs>
+
+      <div class="ts-filter query-card" style="--ts-filter-cols: 4">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">关键字</label>
+            <el-input v-model="query.keyword" placeholder="项目 / 客户 / 编号 / 订单号" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">范围</label>
+            <el-select v-model="query.quick" clearable placeholder="全部项目" @change="search">
+              <el-option v-for="q in QUICKS" :key="q.value" :label="q.label" :value="q.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">状态</label>
+            <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="全部">
+              <el-option v-for="d in ts_project_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">计划结束</label>
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+          </div>
+        </div>
+        <div class="ts-table-toolbar table-toolbar">
+          <div class="ts-table-toolbar__left">
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+          </div>
+          <div class="ts-table-toolbar__right">
+            <span class="od-legend"><i class="od-dot" />已超期行标红</span>
+            共 {{ total }} 条
+          </div>
+        </div>
+      </div>
+
+      <el-table v-loading="loading" :data="rows" class="ts-table" :row-class-name="rowClass" @sort-change="onSortChange">
+        <el-table-column prop="projectNo" label="项目编号" width="150" />
+        <el-table-column label="项目名称" min-width="220">
           <template #default="{ row }">
-            <b class="link" @click="openDetail(row.projectId)">{{ row.projectName }}</b>
-            <el-tag v-if="row.riskFlag === '1'" size="small" type="danger" effect="plain" class="ml-1">风险</el-tag>
-            <div class="text-xs text-gray-400">{{ row.projectNo }} · 订单 {{ row.orderNo }}</div>
+            <b class="link ts-cell-title" @click="openDetail(row.projectId)">{{ row.projectName }}</b>
+            <div class="ts-cell-sub">订单 {{ row.orderNo }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="customerName" label="客户" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="projectStatus" label="状态" width="100" sortable="custom">
-          <template #default="{ row }"><span :class="pillClass(row.projectStatus)">{{ dictLabel(ts_project_status, row.projectStatus) }}</span></template>
+        <el-table-column prop="customerName" label="客户" min-width="140" show-overflow-tooltip />
+        <el-table-column label="负责人" width="130">
+          <template #default="{ row }">
+            <span class="owner-cell"><span class="ts-avatar ts-avatar--sm">{{ (row.ownerName || '?').slice(0, 1) }}</span><span class="owner-cell__name">{{ row.ownerName }}<small>{{ row.ownerDeptName || '' }}</small></span></span>
+          </template>
         </el-table-column>
         <el-table-column prop="progress" label="进度" width="140" sortable="custom">
-          <template #default="{ row }"><el-progress :percentage="row.progress" :stroke-width="8" :status="row.projectStatus === 'CLOSED' ? 'success' : row.overdue ? 'exception' : undefined" /></template>
+          <template #default="{ row }"><el-progress :percentage="row.progress" :stroke-width="6" :status="row.projectStatus === 'CLOSED' ? 'success' : row.overdue ? 'exception' : undefined" /></template>
         </el-table-column>
-        <el-table-column label="里程碑" width="90" align="center"><template #default="{ row }">{{ row.milestoneDone }} / {{ row.milestoneTotal }}</template></el-table-column>
-        <el-table-column prop="signAmount" label="签约金额(元)" width="130" align="right" sortable="custom"><template #default="{ row }">{{ fmtAmount(row.signAmount) }}</template></el-table-column>
-        <el-table-column prop="planEndDate" label="计划周期" width="200" sortable="custom">
+        <el-table-column label="里程碑" width="80" align="center"><template #default="{ row }">{{ row.milestoneDone }} / {{ row.milestoneTotal }}</template></el-table-column>
+        <el-table-column prop="planEndDate" label="计划周期" width="190" sortable="custom">
           <template #default="{ row }">
             {{ row.planStartDate }} ~ {{ row.planEndDate }}
-            <div class="text-xs" :class="row.overdue ? 'text-red-500 font-600' : 'text-gray-400'">{{ remainText(row) }}</div>
+            <div class="ts-cell-sub" :class="{ 'od-text': row.overdue }">{{ remainText(row) }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="验收" width="100">
-          <template #default="{ row }"><span v-if="row.acceptanceStatus" :class="pillClass(accPill(row.acceptanceStatus))">{{ ACC_LABEL[row.acceptanceStatus] || row.acceptanceStatus }}</span><span v-else class="text-gray-300">—</span></template>
-        </el-table-column>
-        <el-table-column label="负责人" width="110"><template #default="{ row }">{{ row.ownerName }}<div class="text-xs text-gray-400">{{ row.ownerDeptName || '' }}</div></template></el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column prop="projectStatus" label="状态" width="100" sortable="custom">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row.projectId)">详情</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:project:weekly']" link type="primary" @click="openDetail(row.projectId, 'weekly')">周报</el-button>
-            <el-button v-if="row.canEdit" v-hasPermi="['ts:project:plan']" link type="primary" @click="openDetail(row.projectId, 'milestone')">计划</el-button>
-            <el-button v-if="row.canEdit && ['IN_PROGRESS', 'DELAYED'].includes(row.projectStatus)" v-hasPermi="['ts:project:acceptance']" link type="success" @click="openAccept(row, 'ACCEPT')">发起验收</el-button>
-            <el-button v-if="row.canEdit && row.projectStatus === 'DELIVERED'" v-hasPermi="['ts:projectClose:close']" link type="success" @click="openAccept(row, 'CLOSE')">发起结项</el-button>
+            <span :class="pillClass(row.projectStatus)">{{ dictLabel(ts_project_status, row.projectStatus) }}</span>
+            <div v-if="row.acceptanceStatus && ['PENDING', 'CLOSING', 'REJECT'].includes(row.acceptanceStatus)" class="ts-cell-sub">{{ ACC_LABEL[row.acceptanceStatus] }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="风险" width="80" align="center">
+          <template #default="{ row }"><span v-if="row.riskFlag === '1'" class="ts-tag ts-tag--danger">风险</span><span v-else class="dotc">—</span></template>
+        </el-table-column>
+        <el-table-column label="操作" width="170" fixed="right">
+          <template #default="{ row }">
+            <div class="ts-ops">
+              <el-button link type="primary" @click="openDetail(row.projectId)">详情</el-button>
+              <el-button v-if="row.canEdit && hasPermi('ts:project:weekly')" link type="primary" @click="openDetail(row.projectId, 'weekly')">周报</el-button>
+              <el-button v-if="row.canEdit && ['IN_PROGRESS', 'DELAYED'].includes(row.projectStatus) && row.acceptanceStatus !== 'PENDING' && hasPermi('ts:project:acceptance')" link type="primary" @click="openAccept(row, 'ACCEPT')">发起验收</el-button>
+              <el-button v-else-if="row.canEdit && row.projectStatus === 'DELIVERED' && row.acceptanceStatus !== 'CLOSING' && hasPermi('ts:projectClose:close')" link type="primary" @click="openAccept(row, 'CLOSE')">发起结项</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-    </el-card>
+    </div>
 
-    <!-- 新建 / 编辑 -->
-    <el-dialog v-model="form.visible" :title="form.data.projectId ? '编辑项目' : '新建项目'" width="760px" destroy-on-close append-to-body>
-      <el-form ref="formRef" :model="form.data" :rules="rules" label-width="110px">
+    <div class="ts-tip-bar">
+      规则说明：商机赢单后自动生成「待交付」项目；首次制定里程碑计划后进入「进行中」；计划结束日已过且未交付自动置「已延期」并通知负责人；验收 / 结项由部门负责人在「交付与结项」页确认；结项或终止后项目转为只读归档。
+    </div>
+
+    <!-- 新建 / 编辑（≥8 字段 → --lg） -->
+    <el-dialog v-model="form.visible" :title="form.data.projectId ? '编辑项目' : '新建项目'" class="ts-dialog ts-dialog--lg" align-center destroy-on-close append-to-body>
+      <el-form ref="formRef" :model="form.data" :rules="rules" label-position="top">
         <el-row :gutter="16">
           <el-col :span="12"><el-form-item label="项目名称" prop="projectName"><el-input v-model="form.data.projectName" maxlength="60" show-word-limit /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="客户名称" prop="customerName"><el-input v-model="form.data.customerName" maxlength="100" /></el-form-item></el-col>
@@ -113,206 +156,296 @@
       </template>
     </el-dialog>
 
-    <!-- 详情抽屉 -->
-    <el-drawer v-model="detail.visible" size="900px" destroy-on-close>
+    <!-- 项目详情（原抽屉 → ts-dialog--xl；墨刀 103/105/109/111 四态） -->
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--xl crm-project-dialog" align-center destroy-on-close>
       <template #header>
-        <div class="flex items-center gap-2">
-          <b class="text-base">{{ detail.data?.projectName || '项目详情' }}</b>
-          <span v-if="detail.data" :class="pillClass(detail.data.projectStatus)">{{ dictLabel(ts_project_status, detail.data.projectStatus) }}</span>
-          <el-tag v-if="detail.data?.riskFlag === '1'" size="small" type="danger" effect="plain">风险</el-tag>
-          <span v-if="detail.data && isProjectReadonly(detail.data.projectStatus)" class="text-xs text-gray-400">（只读）</span>
+        <div class="ts-dialog__head">
+          <b class="ts-dialog__head-title">{{ detail.data?.projectName || '项目详情' }}</b>
+          <span v-if="detail.data" class="ts-dialog__head-tags">
+            <span :class="pillClass(detail.data.projectStatus)">{{ dictLabel(ts_project_status, detail.data.projectStatus) }}</span>
+            <span v-if="detail.data.riskFlag === '1'" class="ts-tag ts-tag--danger">风险</span>
+            <span v-if="isProjectReadonly(detail.data.projectStatus)" class="ts-tag ts-tag--grey">（只读）归档</span>
+          </span>
+          <span v-if="detail.data" class="ts-dialog__head-actions head-progress">
+            <el-progress :percentage="detail.data.progress" :stroke-width="6" :status="detail.data.projectStatus === 'CLOSED' ? 'success' : detail.data.overdue ? 'exception' : undefined" />
+          </span>
         </div>
       </template>
       <div v-loading="detail.loading">
         <template v-if="detail.data">
-          <el-alert v-if="detail.data.acceptanceStatus === 'PENDING'" type="warning" show-icon :closable="false" class="mb-3" title="验收申请待部门负责人确认" />
-          <el-alert v-else-if="detail.data.acceptanceStatus === 'CLOSING'" type="warning" show-icon :closable="false" class="mb-3" title="结项申请待部门负责人确认" />
-          <el-alert v-else-if="detail.data.acceptanceStatus === 'REJECT'" type="error" show-icon :closable="false" class="mb-3" :title="`验收未通过：${latestOpinion}`" />
-          <el-alert v-else-if="detail.data.projectStatus === 'CLOSED'" type="success" show-icon :closable="false" class="mb-3" :title="`已结项（${fmtTime(detail.data.closeTime)}）：${detail.data.closeDesc || ''}`" />
-          <el-alert v-else-if="detail.data.projectStatus === 'TERMINATED'" type="info" show-icon :closable="false" class="mb-3" :title="`已终止：${detail.data.closeDesc || ''}`" />
-          <el-alert v-if="detail.data.riskFlag === '1'" type="error" show-icon :closable="false" class="mb-3" :title="`风险：${detail.data.riskDesc}`" />
+          <div class="dlg-sub">项目编号 {{ detail.data.projectNo }} · 订单 {{ detail.data.orderNo }} · 项目负责人 {{ detail.data.ownerName }}</div>
 
-          <el-tabs v-model="tab">
-            <el-tab-pane label="概览" name="overview">
-              <el-descriptions :column="3" border size="small">
-                <el-descriptions-item label="项目编号">{{ detail.data.projectNo }}</el-descriptions-item>
-                <el-descriptions-item label="客户" :span="2">{{ detail.data.customerName }}</el-descriptions-item>
-                <el-descriptions-item label="一期订单">{{ detail.data.orderNo }}</el-descriptions-item>
-                <el-descriptions-item label="签约金额">{{ fmtAmount(detail.data.signAmount) }} 元</el-descriptions-item>
-                <el-descriptions-item label="来源商机"><el-link v-if="detail.data.opportunityId" type="primary" @click="router.push({ path: '/eco-admin/crm/opportunity', query: { opportunityId: String(detail.data!.opportunityId) } })">{{ detail.data.opportunityNo }}</el-link><span v-else>—</span></el-descriptions-item>
-                <el-descriptions-item label="负责人">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</el-descriptions-item>
-                <el-descriptions-item label="计划周期" :span="2">{{ detail.data.planStartDate }} ~ {{ detail.data.planEndDate }} <span :class="detail.data.overdue ? 'text-red-500 font-600' : 'text-gray-400'">（{{ remainText(detail.data) }}）</span></el-descriptions-item>
-                <el-descriptions-item label="进度"><el-progress :percentage="detail.data.progress" :stroke-width="8" /></el-descriptions-item>
-                <el-descriptions-item label="里程碑">{{ detail.data.milestoneDone }} / {{ detail.data.milestoneTotal }}</el-descriptions-item>
-                <el-descriptions-item label="实际完成">{{ detail.data.actualEndDate || '—' }}</el-descriptions-item>
-                <el-descriptions-item label="交付内容" :span="3"><div class="pre-wrap">{{ detail.data.deliveryContent }}</div></el-descriptions-item>
-              </el-descriptions>
-            </el-tab-pane>
+          <el-steps :active="stepActive" :process-status="detail.data.projectStatus === 'TERMINATED' ? 'error' : 'process'" finish-status="success" align-center class="ts-steps">
+            <el-step title="项目立项" :description="fmtDate(detail.data.createTime)" />
+            <el-step title="计划排期" :description="detail.data.milestoneTotal ? `${detail.data.milestoneTotal} 个里程碑` : '待制定'" />
+            <el-step title="交付实施" :description="`进度 ${detail.data.progress}%`" />
+            <el-step title="验收确认" :description="ACC_LABEL[detail.data.acceptanceStatus || ''] || '—'" />
+            <el-step title="结项复盘" :description="detail.data.projectStatus === 'CLOSED' ? fmtDate(detail.data.closeTime) : detail.data.projectStatus === 'TERMINATED' ? '已终止' : '—'" />
+          </el-steps>
 
-            <el-tab-pane :label="`里程碑 (${detail.data.milestones?.length || 0})`" name="milestone">
-              <div class="flex items-center mb-2">
-                <span class="text-xs text-gray-400">最多 10 个；首次制定计划后项目进入「进行中」</span>
-                <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:plan']" type="primary" size="small" icon="Plus" class="ml-auto" @click="openMilestone()">新建里程碑</el-button>
-              </div>
-              <div v-if="detail.data.milestones?.length" class="gantt">
-                <div v-for="(m, idx) in detail.data.milestones" :key="m.milestoneId" class="gantt-row" :class="{ 'gantt-row--done': m.doneFlag === '1', 'gantt-row--overdue': m.overdue }" :data-milestone-id="m.milestoneId">
-                  <div class="gantt-row__name">
-                    <el-checkbox :model-value="m.doneFlag === '1'" :disabled="!detail.data.canEdit || !hasPermi('ts:project:plan')" @change="(v: any) => toggleMilestone(m, !!v)" />
-                    <span class="ml-2">{{ m.milestoneName }}</span>
-                    <span v-if="m.ownerName" class="text-xs text-gray-400 ml-2">{{ m.ownerName }}</span>
+          <div v-if="detail.data.acceptanceStatus === 'PENDING'" class="ts-tip-bar ts-tip-bar--warning mb-3">验收申请待部门负责人确认；确认通过后项目进入「已交付」，可发起结项。</div>
+          <div v-else-if="detail.data.acceptanceStatus === 'CLOSING'" class="ts-tip-bar ts-tip-bar--warning mb-3">结项申请待部门负责人确认；确认通过后项目「已结项」并转为只读归档。</div>
+          <div v-else-if="detail.data.acceptanceStatus === 'REJECT'" class="ts-tip-bar ts-tip-bar--warning mb-3">验收未通过：{{ latestOpinion || '—' }}。请补充交付物后重新发起验收。</div>
+          <div v-else-if="detail.data.projectStatus === 'CLOSED'" class="ts-tip-bar mb-3">已结项（{{ fmtTime(detail.data.closeTime) }}）：{{ detail.data.closeDesc || '—' }}。项目已归档为只读。</div>
+          <div v-else-if="detail.data.projectStatus === 'TERMINATED'" class="ts-tip-bar ts-tip-bar--plain mb-3">已终止：{{ detail.data.closeDesc || '—' }}。项目已归档为只读。</div>
+          <div v-if="detail.data.riskFlag === '1'" class="ts-tip-bar ts-tip-bar--warning mb-3">风险：{{ detail.data.riskDesc }}</div>
+
+          <div class="ts-two-col detail-cols" style="--ts-aside-w: 300px">
+            <div class="detail-main">
+              <el-tabs v-model="tab">
+                <el-tab-pane :label="`项目计划 (${detail.data.milestones?.length || 0})`" name="milestone">
+                  <div class="pane-bar">
+                    <span class="pane-bar__hint">最多 10 个；首次制定计划后项目进入「进行中」；勾选即标记完成</span>
+                    <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:plan']" type="primary" size="small" @click="openMilestone()">+ 新建里程碑</el-button>
                   </div>
-                  <div class="gantt-row__bar"><div class="gantt-bar" :style="ganttStyle(m)"><span>{{ m.planDate }}</span></div></div>
-                  <div class="gantt-row__ops">
-                    <template v-if="detail.data.canEdit && hasPermi('ts:project:plan')">
-                      <el-button link size="small" icon="Top" title="上移" :disabled="idx === 0 || sorting" @click="moveMilestone(idx, -1)" />
-                      <el-button link size="small" icon="Bottom" title="下移" :disabled="idx === detail.data.milestones!.length - 1 || sorting" @click="moveMilestone(idx, 1)" />
-                      <el-button link type="primary" size="small" @click="openMilestone(m)">编辑</el-button>
-                      <el-button link type="danger" size="small" @click="doRemoveMilestone(m)">删除</el-button>
-                    </template>
+                  <div v-if="detail.data.milestones?.length" class="gantt">
+                    <div v-for="(m, idx) in detail.data.milestones" :key="m.milestoneId" class="gantt-row" :class="{ 'gantt-row--done': m.doneFlag === '1', 'gantt-row--overdue': m.overdue }" :data-milestone-id="m.milestoneId">
+                      <div class="gantt-row__name">
+                        <el-checkbox :model-value="m.doneFlag === '1'" :disabled="!detail.data.canEdit || !hasPermi('ts:project:plan')" @change="(v: any) => toggleMilestone(m, !!v)" />
+                        <span class="ml-2">{{ idx + 1 }}. {{ m.milestoneName }}</span>
+                        <span v-if="m.ownerName" class="ts-tag ts-tag--grey ml-2">{{ m.ownerName }}</span>
+                      </div>
+                      <div class="gantt-row__bar"><div class="gantt-bar" :style="ganttStyle(m)"><span>{{ m.planDate }}</span></div></div>
+                      <div class="gantt-row__state"><span :class="pillClass(m.doneFlag === '1' ? 'CLOSED' : m.overdue ? 'DELAYED' : 'IN_PROGRESS')">{{ m.doneFlag === '1' ? '已完成' : m.overdue ? '已超期' : '进行中' }}</span></div>
+                      <div class="gantt-row__ops ts-ops">
+                        <template v-if="detail.data.canEdit && hasPermi('ts:project:plan')">
+                          <el-button link size="small" title="上移" :disabled="idx === 0 || sorting" @click="moveMilestone(idx, -1)">↑</el-button>
+                          <el-button link size="small" title="下移" :disabled="idx === detail.data.milestones!.length - 1 || sorting" @click="moveMilestone(idx, 1)">↓</el-button>
+                          <el-button link type="primary" size="small" @click="openMilestone(m)">编辑</el-button>
+                          <el-button link type="danger" size="small" @click="doRemoveMilestone(m)">删除</el-button>
+                        </template>
+                      </div>
+                    </div>
+                    <div class="gantt-axis"><span>{{ detail.data.planStartDate }}</span><span>{{ detail.data.planEndDate }}</span></div>
                   </div>
+                  <div v-else class="ts-empty">尚未制定里程碑计划</div>
+                </el-tab-pane>
+
+                <el-tab-pane :label="`周报 (${detail.data.weeklies?.length || 0})`" name="weekly">
+                  <div v-if="detail.data.canEdit && hasPermi('ts:project:weekly')" class="ts-card weekly-card">
+                    <div class="ts-card__title">填报周报<span class="ts-card__sub">同一周重复填报将覆盖</span></div>
+                    <el-form ref="weeklyRef" :model="weekly.data" :rules="weeklyRules" label-position="top">
+                      <el-row :gutter="16">
+                        <el-col :span="8"><el-form-item label="年周" prop="yearWeek"><el-input v-model="weekly.data.yearWeek" placeholder="如 2026W50" /></el-form-item></el-col>
+                        <el-col :span="16"><el-form-item label="进度 %" prop="progress"><el-slider v-model="weekly.data.progress" :min="0" :max="100" :step="5" show-input /></el-form-item></el-col>
+                        <el-col :span="24"><el-form-item label="本周完成" prop="doneContent"><el-input v-model="weekly.data.doneContent" type="textarea" :rows="2" maxlength="1000" show-word-limit /></el-form-item></el-col>
+                        <el-col :span="12"><el-form-item label="下周计划" prop="nextPlan"><el-input v-model="weekly.data.nextPlan" type="textarea" :rows="2" maxlength="1000" /></el-form-item></el-col>
+                        <el-col :span="12"><el-form-item label="风险问题" prop="riskIssue"><el-input v-model="weekly.data.riskIssue" type="textarea" :rows="2" maxlength="500" /></el-form-item></el-col>
+                      </el-row>
+                      <div class="text-right"><el-button type="primary" :loading="weekly.saving" @click="saveWeeklyForm">提交周报</el-button></div>
+                    </el-form>
+                  </div>
+                  <ul v-if="detail.data.weeklies?.length" class="ts-timeline mt-3">
+                    <li v-for="(w, i) in detail.data.weeklies" :key="w.weeklyId" :class="{ 'is-active': i === 0 }">
+                      <span class="ts-timeline__dot" />
+                      <div class="ts-timeline__body">
+                        <div class="ts-timeline__title">{{ w.yearWeek }} · 进度 {{ w.progress }}%</div>
+                        <div class="ts-timeline__meta">{{ w.reportUserName }} · {{ fmtTime(w.reportTime) }}</div>
+                        <div class="ts-timeline__text">完成：{{ w.doneContent }}<template v-if="w.nextPlan">
+计划：{{ w.nextPlan }}</template><template v-if="w.riskIssue">
+风险：{{ w.riskIssue }}</template></div>
+                      </div>
+                    </li>
+                  </ul>
+                  <div v-else class="ts-empty">暂无周报</div>
+                </el-tab-pane>
+
+                <el-tab-pane :label="`交付物管理 (${detail.data.deliverables?.length || 0})`" name="deliverable">
+                  <div class="pane-bar">
+                    <span class="pane-bar__hint">同一标题再次上传即生成新版本</span>
+                    <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:deliverable']" type="primary" size="small" @click="openDeliverable">+ 提交交付物</el-button>
+                  </div>
+                  <div v-if="detail.data.deliverables?.length" class="file-list">
+                    <div v-for="d in detail.data.deliverables" :key="d.deliverableId" class="ts-file-card">
+                      <span class="ts-file-card__icon"><el-icon><Document /></el-icon></span>
+                      <div class="ts-file-card__body">
+                        <div class="ts-file-card__name">{{ d.title }} <span class="ts-tag ts-tag--grey">v{{ d.version }}</span> <span class="ts-tag">{{ dictLabel(ts_project_deliverable_type, d.deliverableType) }}</span></div>
+                        <div class="ts-file-card__meta">{{ d.fileName || d.description || '—' }} · {{ d.uploadUserName }} · {{ fmtTime(d.uploadTime) }}</div>
+                      </div>
+                      <div class="ts-file-card__ops ts-ops">
+                        <el-link v-if="d.url" type="primary" :underline="false" :href="d.url" target="_blank">下载</el-link>
+                        <el-button v-if="detail.data.canEdit && hasPermi('ts:project:deliverable')" link type="danger" size="small" @click="doRemoveDeliverable(d)">删除</el-button>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else class="ts-file-card is-empty">暂无交付物</div>
+                </el-tab-pane>
+
+                <el-tab-pane :label="`沟通纪要 (${detail.data.minutes?.length || 0})`" name="minutes">
+                  <div class="pane-bar">
+                    <span class="pane-bar__hint">对项目各方（平台 / 买方 / 卖方）跨部门可见</span>
+                    <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:minutes']" type="primary" size="small" @click="minutes.visible = true">+ 添加沟通纪要</el-button>
+                  </div>
+                  <ul v-if="detail.data.minutes?.length" class="ts-timeline">
+                    <li v-for="(m, i) in detail.data.minutes" :key="m.minutesId" :class="{ 'is-active': i === 0 }">
+                      <span class="ts-timeline__dot" />
+                      <div class="ts-timeline__body">
+                        <div class="ts-timeline__title">{{ m.title }}</div>
+                        <div class="ts-timeline__meta">{{ fmtTime(m.meetingTime) }} · {{ m.recordUserName }}<template v-if="m.attendees"> · 参会：{{ m.attendees }}</template></div>
+                        <div class="ts-timeline__text">{{ m.content }}</div>
+                      </div>
+                    </li>
+                  </ul>
+                  <div v-else class="ts-empty">暂无沟通纪要</div>
+                </el-tab-pane>
+
+                <el-tab-pane :label="`验收记录 (${detail.data.acceptances?.length || 0})`" name="acceptance">
+                  <el-table :data="detail.data.acceptances" class="ts-table" size="small">
+                    <el-table-column label="类型" width="80"><template #default="{ row }"><span class="ts-tag ts-tag--grey">{{ row.acceptanceType === 'ACCEPT' ? '验收' : '结项' }}</span></template></el-table-column>
+                    <el-table-column label="发起" width="200"><template #default="{ row }">{{ row.initiateUserName }} · {{ fmtTime(row.initiateTime) }}</template></el-table-column>
+                    <el-table-column label="结果" width="90"><template #default="{ row }"><span v-if="row.result" :class="pillClass(row.result === 'PASS' ? 'APPROVED' : 'REJECTED')">{{ row.result === 'PASS' ? '通过' : '不通过' }}</span><span v-else :class="pillClass('PENDING')">待确认</span></template></el-table-column>
+                    <el-table-column label="确认" width="200"><template #default="{ row }"><template v-if="row.confirmTime">{{ row.confirmUserName }} · {{ fmtTime(row.confirmTime) }}</template><span v-else class="dotc">—</span></template></el-table-column>
+                    <el-table-column prop="opinion" label="意见" min-width="160" show-overflow-tooltip />
+                  </el-table>
+                </el-tab-pane>
+
+                <el-tab-pane :label="`成员 (${detail.data.members?.length || 0})`" name="member">
+                  <div class="member-list">
+                    <span v-for="m in detail.data.members" :key="m.id" class="member-item"><span class="ts-avatar ts-avatar--sm" :class="{ 'is-success': m.roleName === '项目经理' }">{{ (m.userName || '?').slice(0, 1) }}</span>{{ m.userName }}<span class="ts-tag" :class="m.roleName === '项目经理' ? '' : 'ts-tag--grey'">{{ m.roleName }}</span></span>
+                  </div>
+                  <div class="pane-bar__hint mt-2">成员在「编辑项目」中维护（≤20 人）</div>
+                </el-tab-pane>
+              </el-tabs>
+            </div>
+
+            <div class="detail-aside">
+              <div class="ts-card">
+                <div class="ts-card__title">立项信息</div>
+                <div class="ts-desc ts-desc--cols-1">
+                  <div class="ts-desc__item"><div class="ts-desc__label">项目类型</div><div class="ts-desc__value"><span class="ts-tag">平台项目</span></div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">关联订单</div><div class="ts-desc__value">{{ detail.data.orderNo }}</div></div>
+                  <!-- F-17：赢单商机已不在商机默认列表，此处只读弹窗查看 -->
+                  <div class="ts-desc__item"><div class="ts-desc__label">来源商机</div><div class="ts-desc__value"><el-link v-if="detail.data.opportunityId" type="primary" :underline="false" @click="openSrcOpp(detail.data!.opportunityId)">{{ detail.data.opportunityNo || detail.data.opportunityId }}</el-link><span v-else>—</span></div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ detail.data.customerName }}</div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">签约金额</div><div class="ts-desc__value">{{ fmtAmount(detail.data.signAmount) }} 元</div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">项目负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">项目周期</div><div class="ts-desc__value">{{ detail.data.planStartDate }} ~ {{ detail.data.planEndDate }}<div class="ts-cell-sub" :class="{ 'od-text': detail.data.overdue }">{{ remainText(detail.data) }}</div></div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">实际完成</div><div class="ts-desc__value">{{ detail.data.actualEndDate || '—' }}</div></div>
+                  <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">交付内容</div><div class="ts-desc__value pre-wrap">{{ detail.data.deliveryContent }}</div></div>
                 </div>
-                <div class="gantt-axis"><span>{{ detail.data.planStartDate }}</span><span>{{ detail.data.planEndDate }}</span></div>
               </div>
-              <div v-else class="empty-tip">尚未制定里程碑计划</div>
-            </el-tab-pane>
-
-            <el-tab-pane :label="`周报 (${detail.data.weeklies?.length || 0})`" name="weekly">
-              <el-card v-if="detail.data.canEdit && hasPermi('ts:project:weekly')" shadow="never" class="mb-3 weekly-card">
-                <template #header><b>填报周报</b><span class="text-xs text-gray-400 ml-2">同一周重复填报将覆盖</span></template>
-                <el-form ref="weeklyRef" :model="weekly.data" :rules="weeklyRules" label-width="80px">
-                  <el-row :gutter="16">
-                    <el-col :span="8"><el-form-item label="年周" prop="yearWeek"><el-input v-model="weekly.data.yearWeek" placeholder="如 2026W50" /></el-form-item></el-col>
-                    <el-col :span="16"><el-form-item label="进度 %" prop="progress"><el-slider v-model="weekly.data.progress" :min="0" :max="100" :step="5" show-input /></el-form-item></el-col>
-                    <el-col :span="24"><el-form-item label="本周完成" prop="doneContent"><el-input v-model="weekly.data.doneContent" type="textarea" :rows="2" maxlength="1000" show-word-limit /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="下周计划" prop="nextPlan"><el-input v-model="weekly.data.nextPlan" type="textarea" :rows="2" maxlength="1000" /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="风险问题" prop="riskIssue"><el-input v-model="weekly.data.riskIssue" type="textarea" :rows="2" maxlength="500" /></el-form-item></el-col>
-                  </el-row>
-                  <div class="text-right"><el-button type="primary" :loading="weekly.saving" @click="saveWeeklyForm">提交周报</el-button></div>
-                </el-form>
-              </el-card>
-              <el-timeline v-if="detail.data.weeklies?.length">
-                <el-timeline-item v-for="w in detail.data.weeklies" :key="w.weeklyId" :timestamp="`${w.yearWeek} · ${w.reportUserName} · ${fmtTime(w.reportTime)}`" placement="top">
-                  <div class="flex items-center gap-2 mb-1"><el-progress :percentage="w.progress" :stroke-width="6" style="width: 200px" /></div>
-                  <div><b>完成：</b><span class="pre-wrap">{{ w.doneContent }}</span></div>
-                  <div v-if="w.nextPlan" class="text-gray-600"><b>计划：</b>{{ w.nextPlan }}</div>
-                  <div v-if="w.riskIssue" class="text-red-500"><b>风险：</b>{{ w.riskIssue }}</div>
-                </el-timeline-item>
-              </el-timeline>
-              <div v-else class="empty-tip">暂无周报</div>
-            </el-tab-pane>
-
-            <el-tab-pane :label="`交付物 (${detail.data.deliverables?.length || 0})`" name="deliverable">
-              <div class="flex items-center mb-2">
-                <span class="text-xs text-gray-400">同一标题再次上传即生成新版本</span>
-                <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:deliverable']" type="primary" size="small" icon="Upload" class="ml-auto" @click="openDeliverable">添加交付物</el-button>
+              <div class="ts-card mt-3">
+                <div class="ts-card__title">交付进度</div>
+                <el-progress :percentage="detail.data.progress" :stroke-width="8" :status="detail.data.projectStatus === 'CLOSED' ? 'success' : detail.data.overdue ? 'exception' : undefined" />
+                <div class="pane-bar__hint mt-1">整体进度 {{ detail.data.progress }}%（里程碑 {{ detail.data.milestoneDone }} / {{ detail.data.milestoneTotal }}）</div>
+                <div class="mini-grid">
+                  <div class="mini-grid__item"><b>{{ detail.data.milestoneDone }}</b><small>/ {{ detail.data.milestoneTotal }}</small><span>里程碑完成</span></div>
+                  <div class="mini-grid__item"><b>{{ detail.data.weeklies?.length || 0 }}</b><span>周报</span></div>
+                  <div class="mini-grid__item"><b>{{ detail.data.deliverables?.length || 0 }}</b><span>交付物</span></div>
+                  <div class="mini-grid__item"><b>{{ detail.data.minutes?.length || 0 }}</b><span>沟通纪要</span></div>
+                </div>
               </div>
-              <el-table :data="detail.data.deliverables" size="small" border>
-                <el-table-column label="类型" width="100"><template #default="{ row }">{{ dictLabel(ts_project_deliverable_type, row.deliverableType) }}</template></el-table-column>
-                <el-table-column prop="title" label="标题" min-width="180" />
-                <el-table-column label="版本" width="70" align="center"><template #default="{ row }">v{{ row.version }}</template></el-table-column>
-                <el-table-column label="文件" min-width="160"><template #default="{ row }"><el-link v-if="row.url" type="primary" :href="row.url" target="_blank">{{ row.fileName || '下载' }}</el-link><span v-else class="text-gray-400">{{ row.description || '—' }}</span></template></el-table-column>
-                <el-table-column prop="uploadUserName" label="上传人" width="90" />
-                <el-table-column label="上传时间" width="150"><template #default="{ row }">{{ fmtTime(row.uploadTime) }}</template></el-table-column>
-                <el-table-column v-if="detail.data.canEdit" label="操作" width="70"><template #default="{ row }"><el-button v-hasPermi="['ts:project:deliverable']" link type="danger" size="small" @click="doRemoveDeliverable(row)">删除</el-button></template></el-table-column>
-              </el-table>
-            </el-tab-pane>
-
-            <el-tab-pane :label="`纪要 (${detail.data.minutes?.length || 0})`" name="minutes">
-              <div class="flex items-center mb-2"><el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:minutes']" type="primary" size="small" icon="Plus" class="ml-auto" @click="minutes.visible = true">添加纪要</el-button></div>
-              <el-timeline v-if="detail.data.minutes?.length">
-                <el-timeline-item v-for="m in detail.data.minutes" :key="m.minutesId" :timestamp="`${fmtTime(m.meetingTime)} · ${m.recordUserName}`" placement="top">
-                  <b>{{ m.title }}</b><span v-if="m.attendees" class="text-xs text-gray-400 ml-2">参会：{{ m.attendees }}</span>
-                  <div class="pre-wrap text-gray-600 mt-1">{{ m.content }}</div>
-                </el-timeline-item>
-              </el-timeline>
-              <div v-else class="empty-tip">暂无沟通纪要</div>
-            </el-tab-pane>
-
-            <el-tab-pane :label="`验收记录 (${detail.data.acceptances?.length || 0})`" name="acceptance">
-              <el-table :data="detail.data.acceptances" size="small" border>
-                <el-table-column label="类型" width="80"><template #default="{ row }">{{ row.acceptanceType === 'ACCEPT' ? '验收' : '结项' }}</template></el-table-column>
-                <el-table-column label="发起" width="200"><template #default="{ row }">{{ row.initiateUserName }} · {{ fmtTime(row.initiateTime) }}</template></el-table-column>
-                <el-table-column label="结果" width="90"><template #default="{ row }"><span v-if="row.result" :class="pillClass(row.result === 'PASS' ? 'APPROVED' : 'REJECTED')">{{ row.result === 'PASS' ? '通过' : '不通过' }}</span><span v-else :class="pillClass('PENDING')">待确认</span></template></el-table-column>
-                <el-table-column label="确认" width="200"><template #default="{ row }"><template v-if="row.confirmTime">{{ row.confirmUserName }} · {{ fmtTime(row.confirmTime) }}</template><span v-else class="text-gray-300">—</span></template></el-table-column>
-                <el-table-column prop="opinion" label="意见" min-width="160" show-overflow-tooltip />
-              </el-table>
-            </el-tab-pane>
-
-            <el-tab-pane :label="`成员 (${detail.data.members?.length || 0})`" name="member">
-              <el-tag v-for="m in detail.data.members" :key="m.id" class="mr-2 mb-2" :type="m.roleName === '项目经理' ? 'primary' : 'info'" effect="plain">{{ m.userName }} · {{ m.roleName }}</el-tag>
-              <div class="text-xs text-gray-400 mt-2">成员在「编辑项目」中维护（≤20 人）</div>
-            </el-tab-pane>
-          </el-tabs>
+            </div>
+          </div>
         </template>
       </div>
       <template #footer>
-        <div class="flex justify-between w-full">
-          <div class="flex gap-2">
-            <el-button v-if="detail.data?.canEdit && canTerminate" v-hasPermi="['ts:project:terminate']" type="danger" plain @click="terminate.visible = true">终止项目</el-button>
-            <el-button v-if="detail.data?.canEdit" v-hasPermi="['ts:project:edit']" :type="detail.data?.riskFlag === '1' ? 'default' : 'warning'" plain @click="openRisk">{{ detail.data?.riskFlag === '1' ? '解除风险' : '标记风险' }}</el-button>
-          </div>
-          <div class="flex gap-2">
-            <el-button @click="detail.visible = false">关闭</el-button>
-            <template v-if="detail.data?.canEdit">
-              <el-button v-hasPermi="['ts:project:edit']" @click="openForm(detail.data!)">编辑</el-button>
-              <el-button v-if="['IN_PROGRESS', 'DELAYED'].includes(detail.data!.projectStatus) && detail.data!.acceptanceStatus !== 'PENDING'" v-hasPermi="['ts:project:acceptance']" type="success" @click="openAccept(detail.data!, 'ACCEPT')">发起验收</el-button>
-              <el-button v-if="detail.data!.projectStatus === 'DELIVERED' && detail.data!.acceptanceStatus !== 'CLOSING'" v-hasPermi="['ts:projectClose:close']" type="success" @click="openAccept(detail.data!, 'CLOSE')">发起结项</el-button>
-            </template>
-            <el-button v-if="detail.data?.canConfirm" type="primary" @click="router.push({ path: '/eco-admin/crm/acceptance', query: { projectId: String(detail.data!.projectId) } })">去确认</el-button>
-          </div>
+        <el-button @click="detail.visible = false">关闭</el-button>
+        <template v-if="detail.data?.canEdit">
+          <el-button v-if="canTerminate" v-hasPermi="['ts:project:terminate']" type="danger" plain @click="terminate.visible = true">终止项目</el-button>
+          <el-button v-hasPermi="['ts:project:edit']" :type="detail.data?.riskFlag === '1' ? 'default' : 'warning'" plain @click="openRisk">{{ detail.data?.riskFlag === '1' ? '解除风险' : '标记风险' }}</el-button>
+          <el-button v-hasPermi="['ts:project:edit']" @click="openForm(detail.data!)">编辑</el-button>
+          <!-- 四态主操作：待交付 → 新建计划；交付中 → 发起验收；已交付 → 发起结项；已结项 / 已终止 → 只读 -->
+          <el-button v-if="detail.data!.projectStatus === 'PENDING'" v-hasPermi="['ts:project:plan']" type="primary" @click="openMilestone()">+ 新建计划</el-button>
+          <el-button v-else-if="['IN_PROGRESS', 'DELAYED'].includes(detail.data!.projectStatus) && detail.data!.acceptanceStatus !== 'PENDING'" v-hasPermi="['ts:project:acceptance']" type="primary" @click="openAccept(detail.data!, 'ACCEPT')">发起验收</el-button>
+          <el-button v-else-if="detail.data!.projectStatus === 'DELIVERED' && detail.data!.acceptanceStatus !== 'CLOSING'" v-hasPermi="['ts:projectClose:close']" type="primary" @click="openAccept(detail.data!, 'CLOSE')">发起结项</el-button>
+        </template>
+        <el-button v-if="detail.data?.canConfirm" type="primary" @click="router.push({ path: '/eco-admin/crm/acceptance', query: { projectId: String(detail.data!.projectId) } })">去确认</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- F-17 来源商机（只读） -->
+    <el-dialog v-model="srcOpp.visible" class="ts-dialog ts-dialog--md project-src-opp-dialog" align-center destroy-on-close append-to-body>
+      <template #header>
+        <div class="ts-dialog__head">
+          <b class="ts-dialog__head-title">来源商机 · {{ srcOpp.data?.opportunityNo || '' }}{{ srcOpp.data ? ` · ${srcOpp.data.opportunityName}` : '' }}</b>
+          <span class="ts-dialog__head-tags"><span class="ts-tag ts-tag--grey">只读</span></span>
         </div>
       </template>
-    </el-drawer>
-
-    <!-- 里程碑 -->
-    <el-dialog v-model="milestone.visible" :title="milestone.data.milestoneId ? '编辑里程碑' : '新建里程碑'" width="520px" destroy-on-close append-to-body>
-      <el-form ref="milestoneRef" :model="milestone.data" :rules="milestoneRules" label-width="90px">
-        <el-form-item label="名称" prop="milestoneName"><el-input v-model="milestone.data.milestoneName" maxlength="60" /></el-form-item>
-        <el-form-item label="计划日期" prop="planDate"><el-date-picker v-model="milestone.data.planDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
-        <el-form-item label="负责人" prop="ownerUserId">
-          <el-select v-model="milestone.data.ownerUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="选填" style="width: 100%">
-            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="milestone.data.milestoneId" label="已完成"><el-switch v-model="milestone.data.doneFlag" active-value="1" inactive-value="0" /></el-form-item>
+      <div v-loading="srcOpp.loading">
+        <template v-if="srcOpp.data">
+          <div class="ts-desc">
+            <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ srcOpp.data.customerName }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">阶段</div><div class="ts-desc__value"><span :class="pillClass(srcOpp.data.stage)">{{ dictLabel(ts_opp_stage, srcOpp.data.stage) }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">签约金额</div><div class="ts-desc__value">{{ fmtAmount(srcOpp.data.signAmount || srcOpp.data.expectedAmount) }} 元</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">签约日期</div><div class="ts-desc__value">{{ fmtDate(srcOpp.data.signDate) }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ srcOpp.data.ownerName || '—' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">来源线索</div><div class="ts-desc__value">{{ srcOpp.data.clueNo || '—' }}</div></div>
+          </div>
+          <div class="ts-section-title mt-3">阶段记录</div>
+          <ul v-if="srcOpp.data.stageLogs?.length" class="ts-timeline">
+            <li v-for="(l, i) in srcOpp.data.stageLogs" :key="l.logId" :class="{ 'is-active': i === 0 }">
+              <span class="ts-timeline__dot" />
+              <div class="ts-timeline__body">
+                <div class="ts-timeline__title">{{ l.fromStage ? dictLabel(ts_opp_stage, l.fromStage) + ' → ' : '' }}{{ dictLabel(ts_opp_stage, l.toStage) }}</div>
+                <div class="ts-timeline__meta">{{ fmtTime(l.operateTime) }} · {{ l.operatorName || '' }}</div>
+                <div class="ts-timeline__text">{{ l.description }}</div>
+              </div>
+            </li>
+          </ul>
+          <div v-else class="ts-empty">暂无阶段记录</div>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="srcOpp.visible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+    <!-- 里程碑（墨刀 104 新建计划任务） -->
+    <el-dialog v-model="milestone.visible" :title="milestone.data.milestoneId ? '编辑里程碑' : '新建计划任务'" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="milestoneRef" :model="milestone.data" :rules="milestoneRules" label-position="top">
+        <el-row :gutter="16">
+          <el-col :span="24"><el-form-item label="名称" prop="milestoneName"><el-input v-model="milestone.data.milestoneName" maxlength="60" placeholder="如：生产环境接入" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="计划日期" prop="planDate"><el-date-picker v-model="milestone.data.planDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
+            <el-select v-model="milestone.data.ownerUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="选填" style="width: 100%">
+              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+            </el-select>
+          </el-form-item></el-col>
+          <el-col v-if="milestone.data.milestoneId" :span="24"><el-form-item label="已完成"><el-switch v-model="milestone.data.doneFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
+        </el-row>
       </el-form>
+      <div class="ts-tip-bar ts-tip-bar--warning">保存后写入项目计划并按顺序编号；首次制定计划后项目进入「进行中」，最多 10 个里程碑。</div>
       <template #footer>
         <el-button @click="milestone.visible = false">取消</el-button>
         <el-button type="primary" :loading="milestone.saving" @click="saveMilestoneForm">保存</el-button>
       </template>
     </el-dialog>
 
-    <!-- 交付物 -->
-    <el-dialog v-model="deliverable.visible" title="添加交付物" width="560px" destroy-on-close append-to-body>
-      <el-form ref="deliverableRef" :model="deliverable.data" :rules="{ title: [{ required: true, message: '请输入标题', trigger: 'blur' }] }" label-width="80px">
+    <!-- 交付物（墨刀 106 提交交付物） -->
+    <el-dialog v-model="deliverable.visible" title="提交交付物" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="deliverableRef" :model="deliverable.data" :rules="{ title: [{ required: true, message: '请输入标题', trigger: 'blur' }] }" label-position="top">
         <el-form-item label="类型"><el-radio-group v-model="deliverable.data.deliverableType"><el-radio v-for="d in ts_project_deliverable_type" :key="d.value" :value="d.value">{{ d.label }}</el-radio></el-radio-group></el-form-item>
-        <el-form-item label="标题" prop="title"><el-input v-model="deliverable.data.title" maxlength="100" placeholder="同标题再次上传即新版本" /></el-form-item>
+        <el-form-item label="交付物名称" prop="title"><el-input v-model="deliverable.data.title" maxlength="100" placeholder="同标题再次上传即新版本" /></el-form-item>
         <el-form-item label="文件"><file-upload v-model="deliverable.oss" :limit="1" :file-size="50" :file-type="['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg']" /></el-form-item>
-        <el-form-item label="说明"><el-input v-model="deliverable.data.description" type="textarea" :rows="2" maxlength="500" /></el-form-item>
+        <el-form-item label="完成说明"><el-input v-model="deliverable.data.description" type="textarea" :rows="2" maxlength="500" placeholder="简述交付内容、验证方式与遗留问题" /></el-form-item>
       </el-form>
+      <div class="ts-tip-bar">提交后写入交付物清单（含版本号），验收时逐项勾选确认。</div>
       <template #footer>
         <el-button @click="deliverable.visible = false">取消</el-button>
         <el-button type="primary" :loading="deliverable.saving" @click="saveDeliverableForm">保存</el-button>
       </template>
     </el-dialog>
 
-    <!-- 纪要 -->
-    <el-dialog v-model="minutes.visible" title="添加沟通纪要" width="600px" destroy-on-close append-to-body>
-      <el-form ref="minutesRef" :model="minutes.data" :rules="minutesRules" label-width="80px">
-        <el-form-item label="标题" prop="title"><el-input v-model="minutes.data.title" maxlength="100" /></el-form-item>
-        <el-form-item label="会议时间" prop="meetingTime"><el-date-picker v-model="minutes.data.meetingTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%" /></el-form-item>
-        <el-form-item label="参会人"><el-input v-model="minutes.data.attendees" maxlength="300" /></el-form-item>
-        <el-form-item label="内容" prop="content"><el-input v-model="minutes.data.content" type="textarea" :rows="4" maxlength="2000" show-word-limit /></el-form-item>
+    <!-- 纪要（墨刀 107 添加沟通纪要） -->
+    <el-dialog v-model="minutes.visible" title="添加沟通纪要" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <el-form ref="minutesRef" :model="minutes.data" :rules="minutesRules" label-position="top">
+        <el-row :gutter="16">
+          <el-col :span="12"><el-form-item label="沟通主题" prop="title"><el-input v-model="minutes.data.title" maxlength="100" placeholder="如：生产部署方案评审会" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="沟通时间" prop="meetingTime"><el-date-picker v-model="minutes.data.meetingTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%" /></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="参与方"><el-input v-model="minutes.data.attendees" maxlength="300" placeholder="如：吴主任（买方）· 赵成（卖方）· 李强（平台）" /></el-form-item></el-col>
+          <el-col :span="24"><el-form-item label="纪要内容" prop="content"><el-input v-model="minutes.data.content" type="textarea" :rows="4" maxlength="2000" show-word-limit placeholder="请记录沟通要点、各方结论与遗留问题…" /></el-form-item></el-col>
+        </el-row>
       </el-form>
+      <div class="ts-tip-bar ts-tip-bar--warning">保存后写入项目沟通纪要时间轴，对项目各方（平台 / 买方 / 卖方）跨部门可见。</div>
       <template #footer>
         <el-button @click="minutes.visible = false">取消</el-button>
-        <el-button type="primary" :loading="minutes.saving" @click="saveMinutesForm">保存</el-button>
+        <el-button type="primary" :loading="minutes.saving" @click="saveMinutesForm">保存纪要</el-button>
       </template>
     </el-dialog>
 
     <!-- 风险 -->
-    <el-dialog v-model="risk.visible" :title="risk.flag ? '标记风险' : '解除风险'" width="480px" destroy-on-close append-to-body>
-      <el-form v-if="risk.flag" label-width="80px"><el-form-item label="风险说明" required><el-input v-model="risk.desc" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item></el-form>
+    <el-dialog v-model="risk.visible" :title="risk.flag ? '标记风险' : '解除风险'" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form v-if="risk.flag" label-position="top"><el-form-item label="风险说明" required><el-input v-model="risk.desc" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item></el-form>
       <div v-else>确认解除该项目的风险标记？</div>
       <template #footer>
         <el-button @click="risk.visible = false">取消</el-button>
@@ -320,22 +453,42 @@
       </template>
     </el-dialog>
 
-    <!-- 发起验收 / 结项 -->
-    <el-dialog v-model="accept.visible" :title="accept.type === 'ACCEPT' ? '发起验收' : '发起结项'" width="560px" destroy-on-close append-to-body>
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="accept.type === 'ACCEPT' ? '提交后由部门负责人确认；通过后项目进入「已交付」，可发起结项。' : '提交后由部门负责人确认；通过后项目「已结项」并转为只读。'" />
-      <el-form label-width="90px">
-        <el-form-item :label="accept.type === 'ACCEPT' ? '验收说明' : '结项说明'"><el-input v-model="accept.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item>
-        <el-form-item :label="accept.type === 'ACCEPT' ? '验收单' : '结项报告'"><file-upload v-model="accept.oss" :limit="3" :file-size="50" :file-type="['pdf', 'doc', 'docx', 'zip', 'png', 'jpg']" /></el-form-item>
+    <!-- 发起验收 / 结项（墨刀 108 / 110） -->
+    <el-dialog v-model="accept.visible" :title="accept.type === 'ACCEPT' ? '发起验收' : '发起结项'" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
+      <template v-if="accept.type === 'ACCEPT'">
+        <div class="ts-section-title">验收交付物</div>
+        <div v-if="detail.data?.deliverables?.length" class="file-list mb-3">
+          <div v-for="d in detail.data.deliverables" :key="d.deliverableId" class="ts-file-card">
+            <span class="ts-file-card__icon"><el-icon><Document /></el-icon></span>
+            <div class="ts-file-card__body"><div class="ts-file-card__name">{{ d.title }} <span class="ts-tag ts-tag--grey">v{{ d.version }}</span></div><div class="ts-file-card__meta">{{ d.fileName || d.description || '—' }}</div></div>
+          </div>
+        </div>
+        <div v-else class="ts-file-card is-empty mb-3">暂无交付物（可在详情「交付物管理」中提交）</div>
+      </template>
+      <template v-else>
+        <div class="ts-section-title">结项摘要</div>
+        <div v-if="detail.data" class="ts-desc mb-3">
+          <div class="ts-desc__item"><div class="ts-desc__label">里程碑</div><div class="ts-desc__value">{{ detail.data.milestoneDone }} / {{ detail.data.milestoneTotal }}</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">交付物</div><div class="ts-desc__value">{{ detail.data.deliverables?.length || 0 }} 项</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">签约金额</div><div class="ts-desc__value">{{ fmtAmount(detail.data.signAmount) }} 元</div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">项目周期</div><div class="ts-desc__value">{{ detail.data.planStartDate }} ~ {{ detail.data.planEndDate }}</div></div>
+        </div>
+      </template>
+      <el-form label-position="top">
+        <el-form-item :label="accept.type === 'ACCEPT' ? '验收说明' : '结项摘要说明'"><el-input v-model="accept.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="accept.type === 'ACCEPT' ? '简述交付完成情况、客户确认方式' : '简述成果、经验与遗留事项'" /></el-form-item>
+        <el-form-item :label="accept.type === 'ACCEPT' ? '验收单附件' : '结项报告 / 沉淀附件'"><file-upload v-model="accept.oss" :limit="3" :file-size="50" :file-type="['pdf', 'doc', 'docx', 'zip', 'png', 'jpg']" /></el-form-item>
       </el-form>
+      <div class="ts-tip-bar ts-tip-bar--warning">{{ accept.type === 'ACCEPT' ? '提交后由部门负责人在「交付与结项」页确认；通过后项目进入「已交付」，可发起结项；驳回后可补充交付物重新发起。' : '提交后由部门负责人在「交付与结项」页确认；通过后项目「已结项」并转为只读归档，成果沉淀进入知识库。' }}</div>
       <template #footer>
         <el-button @click="accept.visible = false">取消</el-button>
-        <el-button type="success" :loading="accept.saving" @click="doAccept">提交</el-button>
+        <el-button type="primary" :loading="accept.saving" @click="doAccept">提交</el-button>
       </template>
     </el-dialog>
 
     <!-- 终止 -->
-    <el-dialog v-model="terminate.visible" title="终止项目" width="480px" destroy-on-close append-to-body>
-      <el-form label-width="80px"><el-form-item label="终止原因" required><el-input v-model="terminate.reason" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item></el-form>
+    <el-dialog v-model="terminate.visible" title="终止项目" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <el-form label-position="top"><el-form-item label="终止原因" required><el-input v-model="terminate.reason" type="textarea" :rows="3" maxlength="500" show-word-limit /></el-form-item></el-form>
+      <div class="ts-tip-bar ts-tip-bar--warning">终止后项目转为只读归档，不可恢复；关联订单可被其它项目重新关联。</div>
       <template #footer>
         <el-button @click="terminate.visible = false">取消</el-button>
         <el-button type="danger" :loading="terminate.saving" :disabled="!terminate.reason.trim()" @click="doTerminate">确认终止</el-button>
@@ -348,6 +501,8 @@
 import { addDeliverable, addMinutes, addProject, editProject, getProject, initiateAcceptance, initiateClose, listProject, markRisk, removeDeliverable, removeMilestone, saveMilestone, overdueScan, saveWeekly, sortMilestones, terminateProject } from '@/api/trustspace/project';
 import { isProjectReadonly } from '@/api/trustspace/project/types';
 import type { ProjectQuick, TsProjectBo, TsProjectDeliverableBo, TsProjectDeliverableVo, TsProjectMilestoneBo, TsProjectMilestoneVo, TsProjectMinutesBo, TsProjectQuery, TsProjectVo, TsProjectWeeklyBo } from '@/api/trustspace/project/types';
+import { getOpportunity } from '@/api/trustspace/opportunity';
+import type { TsOpportunityVo } from '@/api/trustspace/opportunity/types';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { pillClass } from '@/enums/trustspace';
@@ -361,19 +516,29 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
-const { ts_project_status, ts_project_deliverable_type } = toRefs<any>(proxy?.useDict('ts_project_status', 'ts_project_deliverable_type'));
+const { ts_project_status, ts_project_deliverable_type, ts_opp_stage } = toRefs<any>(proxy?.useDict('ts_project_status', 'ts_project_deliverable_type', 'ts_opp_stage'));
 const dictLabel = (dict: any[] | undefined, v?: string | null) => dict?.find((d) => d.value === v)?.label ?? v ?? '—';
 const hasPermi = (p: string) => !!proxy?.$auth.hasPermi(p);
 const canReassign = computed(() => hasPermi('ts:project:terminate'));
 const canTerminate = computed(() => hasPermi('ts:project:terminate'));
+const fmtDate = (t?: string | null) => (t ? String(t).slice(0, 10) : '—');
+/** 范围快捷筛选（原 check-tag → 筛选区下拉） */
 const QUICKS: { label: string; value: ProjectQuick }[] = [
   { label: '我负责的', value: 'MINE' },
   { label: '本部门', value: 'DEPT' },
   { label: '已超期', value: 'OVERDUE' },
   { label: '待确认', value: 'ACCEPTING' }
 ];
-const ACC_LABEL: Record<string, string> = { PENDING: '待验收', PASS: '已验收', REJECT: '验收未过', CLOSING: '待结项', CLOSED: '已结项' };
-const accPill = (s: string) => ({ PENDING: 'PENDING', PASS: 'APPROVED', REJECT: 'REJECTED', CLOSING: 'PENDING', CLOSED: 'CLOSED' })[s] || s;
+/** 状态页签（墨刀 102：全部 / 待交付 / 交付中 / 已交付 / 已结项 / 有风险）→ statusList / riskOnly */
+const STATUS_TABS: { label: string; value: string; statuses?: string[]; riskOnly?: boolean }[] = [
+  { label: '全部项目', value: 'ALL' },
+  { label: '待交付', value: 'PENDING', statuses: ['PENDING'] },
+  { label: '交付中', value: 'ACTIVE', statuses: ['IN_PROGRESS', 'DELAYED'] },
+  { label: '已交付', value: 'DELIVERED', statuses: ['DELIVERED'] },
+  { label: '已结项', value: 'CLOSED', statuses: ['CLOSED', 'TERMINATED'] },
+  { label: '有风险', value: 'RISK', riskOnly: true }
+];
+const ACC_LABEL: Record<string, string> = { PENDING: '待验收确认', PASS: '已验收', REJECT: '验收未过', CLOSING: '待结项确认', CLOSED: '已结项' };
 const remainText = (p: TsProjectVo) => (isProjectReadonly(p.projectStatus) ? (p.actualEndDate ? `实际完成 ${p.actualEndDate}` : '已归档') : p.remainDays! < 0 ? `已超期 ${-p.remainDays!} 天` : `剩余 ${p.remainDays} 天`);
 const rowClass = ({ row }: { row: TsProjectVo }) => (row.overdue ? 'row-overdue' : '');
 
@@ -389,8 +554,24 @@ const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: r
 const syncQuery = () => { query.planEndFrom = dateRange.value?.[0]; query.planEndTo = dateRange.value?.[1]; };
 const load = () => { syncQuery(); return rawLoad(); };
 const search = () => { syncQuery(); return rawSearch(); };
-const handleReset = () => { dateRange.value = null; return reset(); };
-const toggleQuick = (v: ProjectQuick) => { query.quick = query.quick === v ? '' : v; search(); };
+const handleReset = () => { dateRange.value = null; statusTabValue.value = 'ALL'; return reset(); };
+const statusTabValue = ref('ALL');
+const statusTab = computed<string>({
+  get: () => statusTabValue.value,
+  set: (v) => {
+    statusTabValue.value = v;
+    const t = STATUS_TABS.find((x) => x.value === v);
+    query.statusList = t?.statuses ? [...t.statuses] : [];
+    query.riskOnly = !!t?.riskOnly;
+    search();
+  }
+});
+/** 顶部指标（本页结果口径，纯展示） */
+const stats = computed(() => ({
+  active: rows.value.filter((p) => ['IN_PROGRESS', 'DELAYED'].includes(p.projectStatus)).length,
+  confirming: rows.value.filter((p) => p.acceptanceStatus === 'PENDING' || p.acceptanceStatus === 'CLOSING').length,
+  risk: rows.value.filter((p) => p.overdue || p.riskFlag === '1').length
+}));
 /** 超期扫描（台账 W5-R4-4）：与定时任务同逻辑，同日幂等 */
 const scanning = ref(false);
 const handleOverdueScan = async () => {
@@ -453,8 +634,19 @@ const saveForm = async () => {
 
 // ---------------------------------------------------------------- 详情
 const detail = reactive<{ visible: boolean; loading: boolean; data?: TsProjectVo }>({ visible: false, loading: false });
-const tab = ref('overview');
+const tab = ref('milestone');
 const latestOpinion = computed(() => detail.data?.acceptances?.find((a) => a.acceptanceType === 'ACCEPT' && a.result === 'REJECT')?.opinion || '');
+/** 五步骤条：项目立项 → 计划排期 → 交付实施 → 验收确认 → 结项复盘 */
+const stepActive = computed(() => {
+  const d = detail.data;
+  if (!d) return 0;
+  if (d.projectStatus === 'CLOSED') return 5;
+  if (d.projectStatus === 'TERMINATED') return d.milestoneTotal ? 2 : 1;
+  if (d.projectStatus === 'DELIVERED') return 4;
+  if (d.acceptanceStatus === 'PENDING') return 3;
+  if (['IN_PROGRESS', 'DELAYED'].includes(d.projectStatus)) return 2;
+  return d.milestoneTotal ? 1 : 0;
+});
 const loadDetail = async (id: number | string) => {
   detail.loading = true;
   try {
@@ -463,7 +655,7 @@ const loadDetail = async (id: number | string) => {
   } finally { detail.loading = false; }
 };
 const openDetail = async (id: number | string, focus?: string) => {
-  tab.value = focus || 'overview';
+  tab.value = focus === 'overview' || !focus ? 'milestone' : focus;
   detail.visible = true;
   await loadDetail(id);
 };
@@ -475,6 +667,14 @@ const ganttStyle = (m: TsProjectMilestoneVo) => {
   const t = new Date(m.planDate).getTime();
   const pct = e > s ? Math.min(100, Math.max(0, ((t - s) / (e - s)) * 100)) : 0;
   return { width: `${Math.max(pct, 2)}%` };
+};
+
+// ---------------------------------------------------------------- F-17 来源商机（只读弹窗）
+const srcOpp = reactive<{ visible: boolean; loading: boolean; data?: TsOpportunityVo }>({ visible: false, loading: false });
+const openSrcOpp = async (id: number | string) => {
+  srcOpp.visible = true;
+  srcOpp.loading = true;
+  try { srcOpp.data = (await getOpportunity(id)).data; } finally { srcOpp.loading = false; }
 };
 
 // ---------------------------------------------------------------- 里程碑
@@ -495,6 +695,7 @@ const saveMilestoneForm = async () => {
     await saveMilestone({ ...milestone.data, doneFlag: milestone.data.doneFlag || undefined });
     ElMessage.success('已保存');
     milestone.visible = false;
+    tab.value = 'milestone';
     await refreshDetail();
   } finally { milestone.saving = false; }
 };
@@ -582,7 +783,11 @@ const doRisk = async () => {
   } finally { risk.saving = false; }
 };
 const accept = reactive<{ visible: boolean; saving: boolean; type: 'ACCEPT' | 'CLOSE'; projectId: number | string; opinion: string; oss: string }>({ visible: false, saving: false, type: 'ACCEPT', projectId: '', opinion: '', oss: '' });
-const openAccept = (p: TsProjectVo, type: 'ACCEPT' | 'CLOSE') => { accept.type = type; accept.projectId = p.projectId; accept.opinion = ''; accept.oss = ''; accept.visible = true; };
+const openAccept = async (p: TsProjectVo, type: 'ACCEPT' | 'CLOSE') => {
+  accept.type = type; accept.projectId = p.projectId; accept.opinion = ''; accept.oss = ''; accept.visible = true;
+  // 从列表行发起时补拉详情，供弹窗内交付物清单 / 结项摘要展示
+  if (!detail.data || detail.data.projectId !== p.projectId) await loadDetail(p.projectId);
+};
 const doAccept = async () => {
   accept.saving = true;
   try {
@@ -613,19 +818,41 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.quick-bar { display: flex; align-items: center; }
-.font-600 { font-weight: 600; }
+/* 全部走 Element / ts Token，无写死颜色 */
 .pre-wrap { white-space: pre-wrap; word-break: break-all; }
-:deep(.el-table .row-overdue) td { background: #fff1f0 !important; }
-.gantt { border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px 12px; }
-.gantt-row {
-  display: grid; grid-template-columns: 260px 1fr 110px; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #f0f0f0; font-size: 13px;
-  &__name { display: flex; align-items: center; }
-  &__bar { background: #f5f7fa; border-radius: 4px; height: 20px; position: relative; }
-  &__ops { text-align: right; }
-  &--done .gantt-bar { background: #52c41a; }
-  &--overdue .gantt-bar { background: #f5222d; }
+.od-text { color: var(--el-color-danger); font-weight: 600; }
+.od-legend { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; color: var(--el-text-color-secondary); }
+.od-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--el-color-danger-light-7); }
+:deep(.el-table .row-overdue) td { background: var(--el-color-danger-light-9) !important; }
+.owner-cell { display: inline-flex; align-items: center; gap: 6px; &__name { display: flex; flex-direction: column; line-height: 1.3; small { color: var(--el-text-color-secondary); font-size: 11px; } } }
+
+/* 详情弹窗 */
+.crm-project-dialog {
+  .head-progress { width: 180px; }
+  .dlg-sub { font-size: 12px; color: var(--el-text-color-secondary); margin: -4px 0 12px; }
+  .detail-cols { margin-top: 4px; }
+  .detail-main { min-width: 0; }
+  .pane-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; &__hint { font-size: 12px; color: var(--el-text-color-secondary); } }
+  .file-list { display: grid; gap: 8px; }
+  .member-list { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+  .member-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .mini-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+    &__item { padding: 8px 10px; background: var(--el-fill-color-lighter); border-radius: var(--app-radius-base, 4px); display: flex; flex-direction: column; b { font-size: 18px; font-weight: 600; color: var(--el-color-primary); line-height: 1.2; } small { color: var(--el-text-color-secondary); font-size: 11px; } span { font-size: 12px; color: var(--el-text-color-secondary); margin-top: 2px; } }
+  }
 }
-.gantt-bar { height: 100%; background: var(--el-color-primary); border-radius: 4px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: #fff; font-size: 11px; white-space: nowrap; min-width: 86px; }
-.gantt-axis { display: flex; justify-content: space-between; font-size: 11px; color: #bfbfbf; padding-top: 6px; }
+/* 里程碑甘特（保留 .gantt-row / __name 供 e2e） */
+.gantt { border: 1px solid var(--el-border-color-lighter); border-radius: var(--app-radius-base, 4px); padding: 8px 12px; }
+.gantt-row {
+  display: grid; grid-template-columns: 240px 1fr 76px 150px; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--el-border-color-lighter); font-size: 13px;
+  &:last-of-type { border-bottom: 0; }
+  &__name { display: flex; align-items: center; min-width: 0; }
+  &__bar { background: var(--el-fill-color-light); border-radius: var(--app-radius-base, 4px); height: 20px; position: relative; }
+  &__state { text-align: center; }
+  &__ops { justify-content: flex-end; }
+  &--done .gantt-bar { background: var(--el-color-success); }
+  &--overdue .gantt-bar { background: var(--el-color-danger); }
+}
+.gantt-bar { height: 100%; background: var(--el-color-primary); border-radius: var(--app-radius-base, 4px); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; color: var(--el-color-white); font-size: 11px; white-space: nowrap; min-width: 86px; }
+.gantt-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--el-text-color-placeholder); padding-top: 6px; }
 </style>
