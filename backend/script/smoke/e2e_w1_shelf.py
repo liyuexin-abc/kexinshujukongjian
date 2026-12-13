@@ -275,7 +275,9 @@ def main():
         assert new_row.locator('.el-upload-list__item').count() == 1, 'Banner 图片上传后应出现缩略图'
         new_row.locator('input[placeholder*="标题"]').fill('E2E Banner')
         new_row.locator('input[placeholder*="链接"]').fill('/space/fin/trade')
-        # 推荐伙伴：先全部移除，再选 2 个候选推荐
+        # 推荐数商：先全部移除，再选 2 个候选推荐（R6 UI：穿梭框位于「推荐数商」页签，墨刀 007）
+        page.locator('.el-tabs__item', has_text='推荐数商').click()
+        page.wait_for_timeout(500)
         panels = page.locator('.el-transfer-panel')
         right_n = panels.nth(1).locator('.el-transfer-panel__list .el-checkbox').count()
         if right_n:
@@ -325,8 +327,11 @@ def main():
         PHASE[0] = 'p04-columns'
         print('== 6. P04 栏目排序 / 开关 + Banner 文案 → 保存 → 发布 → 匿名 /space/fin/home 断言 → 还原')
         page.goto(a.base + '/space-admin/space/portal-config')
-        page.wait_for_selector('.col-row', timeout=20000)
+        page.wait_for_selector('.banner-row, .empty-tip', timeout=20000)
         page.wait_for_timeout(1000)
+        page.locator('.el-tabs__item', has_text='门户栏目').click()   # R6 UI：栏目位于「门户栏目」页签（墨刀 007）
+        page.wait_for_selector('.col-row', timeout=10000)
+        page.wait_for_timeout(300)
         before6 = ctx.request.get(a.base + f'/dev-api/trustspace/space/portal/{FIN}', headers=api_headers(page, FIN)).json()['data']
         cols_before = [c['code'] for c in json.loads(before6['columnsJson'])]
         assert cols_before[:3] == ['home', 'trade', 'demand'], f'种子栏目顺序应为 home,trade,demand：{cols_before}'
@@ -336,6 +341,8 @@ def main():
         rows6.filter(has_text='/join').locator('.el-switch').click()   # 关闭「入驻申请」
         page.wait_for_timeout(200)
         banner_title = f'E2E横幅{time.strftime("%H%M%S")}'
+        page.locator('.el-tabs__item', has_text='轮播图管理').click()   # R6 UI：切回「轮播图管理」页签
+        page.wait_for_selector('.banner-row', timeout=10000)
         page.locator('.banner-row').first.locator('input[placeholder*="标题"]').fill(banner_title)
         shot(page, 'p04_columns_edited')
         page.locator('.page-head button', has_text='保存配置').click()
