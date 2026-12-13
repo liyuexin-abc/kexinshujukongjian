@@ -70,7 +70,7 @@ public class TsShelfItemController extends BaseController {
         return R.ok(itemService.off(itemId, reason));
     }
 
-    /** 候选资源（经一期 Gateway 检索，叠加本空间在架状态；selectableOnly=true 仅未上架 / 已下架） */
+    /** 候选资源（F-4：按目标空间 spaceId 展示 —— 行业与空间一致的一期对象 + 该空间在架状态；管理员 / 运营可切换空间；selectableOnly=true 仅未上架 / 已下架） */
     @SaCheckPermission("ts:shelf:search")
     @GetMapping("/candidate/resources")
     public TableDataInfo<TsShelfCandidateVo> candidateResources(TsShelfCandidateQueryBo bo, PageQuery pageQuery) {

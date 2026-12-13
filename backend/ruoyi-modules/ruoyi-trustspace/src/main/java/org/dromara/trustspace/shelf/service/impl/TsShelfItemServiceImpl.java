@@ -31,6 +31,7 @@ import org.dromara.trustspace.shelf.mapper.TsShelfItemMapper;
 import org.dromara.trustspace.shelf.service.ITsShelfApplyService;
 import org.dromara.trustspace.shelf.service.ITsShelfItemService;
 import org.dromara.trustspace.shelf.service.support.ShelfScopeSupport;
+import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,8 @@ import java.util.stream.Collectors;
 /**
  * 在架对象实现：列表 / 详情 / 下架（走申请流）/ 候选检索（经 Gateway）
  * <p>
- * 版本：v2.0.0-m1  创建：AI研发（W1）  日期：2026-12-11
+ * 版本：v2.1.0  创建：AI研发（W1）  日期：2026-12-11
+ * 修改记录：2026-12-13 v2.1.0 架构师 F-4：候选按目标空间展示（空间行业过滤 + 访问权校验 + 回填 spaceId/spaceName）
  *
  * @author AI研发
  */
@@ -133,6 +135,17 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
     @Override
     public TableDataInfo<TsShelfCandidateVo> candidates(ShelfObjTypeEnum type, TsShelfCandidateQueryBo bo, PageQuery pageQuery) {
         Long spaceId = scope.resolveSpaceId(bo == null ? null : bo.getSpaceId());
+        // F-4：候选按目标空间展示。管理员 / 运营可切换任意空间；其他角色须对该空间有访问权（卖方 / 服务商按伙伴空间不再校验成员）
+        TsSpace targetSpace = null;
+        if (spaceId != null) {
+            targetSpace = spaceService.getEntity(spaceId);
+            if (targetSpace == null) {
+                throw new ServiceException("子空间不存在");
+            }
+            if (scope.subjectScope() == null) {
+                spaceService.checkAccess(spaceId);
+            }
+        }
         P1PageQuery q = new P1PageQuery();
         q.setPageNum(pageQuery.getPageNum() == null ? 1 : pageQuery.getPageNum());
         q.setPageSize(Math.min(pageQuery.getPageSize() == null ? 10 : pageQuery.getPageSize(), TsConstants.MAX_PAGE_SIZE));
@@ -140,6 +153,10 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
             q.setKeyword(StringUtils.substring(StringUtils.trimToNull(bo.getKeyword()), 0, 50));
             q.setIndustryCode(StringUtils.trimToNull(bo.getIndustryCode()));
             q.setSubjectId(bo.getSubjectId());
+        }
+        // 一期对象无空间属性：所属空间 = 行业编码与空间行业一致（ts_space.industry_code 与一期 industry_code 同字典）
+        if (targetSpace != null) {
+            q.setIndustryCode(targetSpace.getIndustryCode());
         }
         // 卖方 / 服务商只检索本主体对象
         Long subject = scope.subjectScope();
@@ -165,6 +182,10 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
             String st = status.get(c.getObjId());
             c.setSpaceShelfStatus(st);
             c.setSelectable(st == null || "OFF".equals(st));
+            if (targetSpace != null) {
+                c.setSpaceId(targetSpace.getSpaceId());
+                c.setSpaceName(targetSpace.getSpaceName());
+            }
         }
         if (bo != null && Boolean.TRUE.equals(bo.getSelectableOnly())) {
             rows = rows.stream().filter(c -> Boolean.TRUE.equals(c.getSelectable())).collect(Collectors.toList());
@@ -185,6 +206,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
         c.setSubjectId(p.getSubjectId());
         c.setSubjectName(p.getSubjectName());
         c.setVersion(p.getVersion());
+        c.setIndustryCode(p.getIndustryCode());
         c.setUpdateTime(p.getUpdateTime());
         return c;
     }
@@ -199,6 +221,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
         c.setSourceDept(r.getSourceDept());
         c.setSubjectId(r.getSubjectId());
         c.setSubjectName(r.getSubjectName());
+        c.setIndustryCode(r.getIndustryCode());
         c.setUpdateTime(r.getUpdateTime());
         return c;
     }

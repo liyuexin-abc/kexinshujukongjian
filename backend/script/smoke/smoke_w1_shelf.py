@@ -68,6 +68,34 @@ class SpaceClient(Client):
         return h
 
 
+BAK = 'smoke_w1_item_bak'   # F-4 后 FIN 候选仅限 FIN 行业对象（种子全在架）：临时置 OFF 造候选，末尾整行还原
+
+
+def bak_off(obj_type, n, space_id=FIN):
+    """把 n 条在架 ON 对象整行备份到 BAK 后置 OFF（模拟历史下架），返回 obj_id 列表；已备份过的不重复选"""
+    sql(f"create table if not exists {BAK} (like ts_shelf_item including all)")
+    ids = [x for x in sql(f"select item_id from ts_shelf_item where space_id={space_id} and obj_type='{obj_type}' and shelf_status='ON' "
+                          f"and item_id not in (select item_id from {BAK}) order by obj_id desc limit {n}").split('\n') if x]
+    if not ids:
+        return []
+    sql(f"insert into {BAK} select * from ts_shelf_item where item_id in ({','.join(ids)})")
+    sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id in ({','.join(ids)})")
+    return [x for x in sql(f"select obj_id from ts_shelf_item where item_id in ({','.join(ids)}) order by obj_id desc").split('\n') if x]
+
+
+def bak_restore():
+    """按 item_id 删除现行行并从 BAK 整行还原，再删 BAK；返回 (还原条数, 还原后仍为 ON 的条数)"""
+    if sql(f"select count(*) from information_schema.tables where table_name='{BAK}'") != '1':
+        return 0, 0
+    ids = sql(f"select coalesce(string_agg(item_id::text, ','), '0') from {BAK}")
+    n = int(sql(f"select count(*) from {BAK}") or 0)
+    sql(f"delete from ts_shelf_item where item_id in (select item_id from {BAK})")
+    sql(f"insert into ts_shelf_item select * from {BAK}")
+    sql(f"drop table {BAK}")
+    on = int(sql(f"select count(*) from ts_shelf_item where item_id in ({ids}) and shelf_status='ON'") or 0)
+    return n, on
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default=os.environ.get('TS_BASE', 'http://localhost:8080'))
@@ -76,6 +104,7 @@ def main():
     suffix = ''.join(random.choices(string.ascii_uppercase, k=4))
 
     print('== 0. 登录')
+    bak_restore()   # 上次中断遗留的备份先还原
     admin = SpaceClient(a.base, a.redis_pwd, FIN)
     admin.login('ts_admin', 'admin123')
     seller = SpaceClient(a.base, a.redis_pwd, FIN)
@@ -96,6 +125,28 @@ def main():
        str([x.get('spaceId') for x in r.get('rows', [])])[:100])
     r = seller_noctx.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=20)
     ok('卖方无 X-Space-Id：候选产品仍叠加伙伴空间在架状态', r.get('code') == 200 and any(x.get('spaceShelfStatus') for x in r.get('rows', [])), str(r)[:200])
+
+    print('== 0.6 F-4 候选按所属空间展示（空间行业过滤 + 管理员可切换 + 访问权）')
+    r = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=100)
+    fin_rows = r.get('rows') or []
+    ok('FIN 候选全部 industryCode=FIN 且回填 spaceId/spaceName', r.get('code') == 200 and fin_rows
+       and all(x.get('industryCode') == 'FIN' and str(x.get('spaceId')) == str(FIN) and x.get('spaceName') for x in fin_rows), str(fin_rows[:2])[:300])
+    fin_total = int(sql("select count(*) from ts_p1_resource where industry_code='FIN' and shelf_status='ON'"))
+    ok(f'FIN 候选 total={fin_total} 与一期 FIN 在架资源数一致（Gateway 只返回一期 ON）', r.get('total') == fin_total, r.get('total'))
+    r = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=100, spaceId=1002)
+    cul_rows = r.get('rows') or []
+    ok('管理员显式 spaceId=1002 切换到 CUL：候选全部 industryCode=CUL / spaceId=1002', r.get('code') == 200 and cul_rows
+       and all(x.get('industryCode') == 'CUL' and str(x.get('spaceId')) == '1002' for x in cul_rows), str(cul_rows[:2])[:300])
+    ok('切换空间后在架状态按目标空间叠加（CUL 空间 ON 数一致）', sum(1 for x in cul_rows if x.get('spaceShelfStatus') == 'ON')
+       == int(sql("select count(*) from ts_shelf_item where space_id=1002 and obj_type='RESOURCE' and shelf_status='ON'")))
+    r = admin.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=100, spaceId=1002, industryCode='FIN')
+    ok('传入 industryCode 与目标空间不一致时以空间为准', r.get('code') == 200 and all(x.get('industryCode') == 'CUL' for x in r.get('rows') or []), str(r)[:200])
+    r = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=10, spaceId=999999)
+    ok('不存在空间被拒', r.get('code') != 200, str(r)[:200])
+    r = mgr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=10, spaceId=1002)
+    ok('FIN 空间负责人 ts_manager1 切到非成员空间 1002 被 checkAccess 拒绝', r.get('code') != 200, str(r)[:200])
+    r = mgr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=10)
+    ok('FIN 空间负责人本空间候选正常', r.get('code') == 200 and r.get('total', 0) > 0, str(r)[:200])
 
     print('== 1. P07 候选检索 → 卖方发起产品上架')
     # 种子中卖方主体的产品在 FIN 均已在架：先把其中 1 个置为 OFF（模拟历史下架），保证存在可勾选候选
@@ -151,6 +202,8 @@ def main():
     r = admin.post('/trustspace/shelf/apply/reject', {'applyId': apply_id})
     ok('驳回无意见被拦截', r.get('code') != 200 and '必填' in str(r.get('msg', '')), str(r)[:200])
     # 管理员自己提交一条资源上架，再自审 → 应失败
+    # F-4 后 FIN 候选仅限 FIN 行业资源，种子里全部 ON/AUDITING：先把 2 条置 OFF 模拟历史下架（末尾 bak_restore 还原）
+    bak_off('RESOURCE', 2)
     res_cand = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=50, selectableOnly='true')
     rc = [x for x in res_cand.get('rows', []) if x.get('selectable')]
     ok('管理员候选资源有可勾选项', len(rc) >= 2, str(res_cand)[:200])
@@ -202,7 +255,7 @@ def main():
     mgr_adm.login('ts_operator', 'admin123')
     r = mgr_adm.post('/trustspace/shelf/apply/reject', {'applyId': self_ids[0], 'remark': '字段未脱敏'})
     ok('操作员驳回成功', r.get('code') == 200, str(r)[:200])
-    ok('驳回后从未上架过的在架记录已删除', sql(f"select count(1) from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={rc[0]['objId']}") == '0')
+    ok('驳回后在架记录回滚（从未上架→删除 / 历史下架→OFF）', sql(f"select coalesce(min(shelf_status),'DELETED') from ts_shelf_item where space_id={FIN} and obj_type='RESOURCE' and obj_id={rc[0]['objId']}") in ('OFF', 'DELETED'))
     r = seller.put(f'/trustspace/shelf/apply/{self_ids[1]}/withdraw')
     ok('非本人撤回失败', r.get('code') != 200)
     r = admin.put(f'/trustspace/shelf/apply/{self_ids[1]}/withdraw')
@@ -424,6 +477,7 @@ def main():
     # 由 ts_operator 发起（ts_admin 发起会触发「提交人≠审核人」），空间上下文 FIN
     opr = SpaceClient(a.base, a.redis_pwd, FIN)
     opr.login('ts_operator', 'admin123')
+    bak_off('RESOURCE', 1)
     cand = opr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=50, selectableOnly='true')
     cands = [x for x in cand.get('rows') or [] if x.get('selectable')]
     ok('7.2 FIN 存在可上架资源候选', len(cands) >= 1, str(cand)[:200])
@@ -479,6 +533,7 @@ def main():
         from openpyxl import load_workbook as _lwb
     except ImportError:  # CI/沙盒未装 openpyxl 时退化：只校验 200 + 非空，不解析表头
         _lwb = None
+    bak_off('PRODUCT', 2)
     cand = opr.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=50, selectableOnly='true')
     pc = [x for x in cand.get('rows') or [] if x.get('selectable')]
     ok('8 FIN 可批量上架产品候选 ≥ 2', len(pc) >= 2, str(cand)[:200])
@@ -529,6 +584,7 @@ def main():
 
     # ------------------------------------------------------------------ R5 §9 证明材料附件（台账 W1-R4-3）
     print('== 9. 上架申请证明材料：3 个 ossId → 详情 attachments=3；6 个被拒；非 pdf/jpg/png 被拒；批量提交逐条绑定')
+    bak_off('PRODUCT', 3)
     cand = opr.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=50, selectableOnly='true')
     pc = [x for x in cand.get('rows') or [] if x.get('selectable')]
     ok('9 可上架产品候选 ≥ 2', len(pc) >= 2, str(cand)[:200])
@@ -559,6 +615,10 @@ def main():
         sql(f"delete from ts_shelf_apply where apply_id={ap_}")
     if a_ids:
         sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id in ({a_pick[0]},{a_pick[1]}) and last_apply_id in ({','.join(map(str, a_ids))})")
+    # F-4：§2 / §7.2 / §8 / §9 为造候选置 OFF（并被自清理删除）的在架对象整行还原，§10 起需要 FIN 在架产品
+    n_bak, n_on = bak_restore()
+    ok(f'F-4 造候选备份已整行还原（{n_bak} 条，全部回到 ON）并清理备份表', n_bak > 0 and n_on == n_bak
+       and sql(f"select count(*) from information_schema.tables where table_name='{BAK}'") == '0', f'{n_on}/{n_bak}')
 
     # ------------------------------------------------------------------ R5 §10 P05 咨询 / 订购意向（台账 W2-R4-6）
     print('== 10. W2 门户提交 ORDER 意向 → P05 咨询页签可见（脱敏）→ 回复 → status=REPLIED；ts_manager2 403；只改三列')
@@ -617,6 +677,8 @@ def main():
     ok('11 造数已清理', sql("select count(1) from ts_shelf_item where obj_code='SMOKE_W1_GUARD'") == '0')
     rr = admin.s.post(admin.base + '/trustspace/shelf/apply/export', headers=admin._h(), params={'objType': 'PRODUCT'})
     ok('11 审批清单导出（当前 ≤ 5000）正常 xlsx', rr.status_code == 200 and not rr.headers.get('Content-Type', '').startswith('application/json'))
+
+    bak_restore()   # 兜底（§9 后已还原，此处应为 0）
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
     sys.exit(1 if FAIL else 0)
