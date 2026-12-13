@@ -103,6 +103,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/spaceAdmin/shelf/manage/index.vue'),
         meta: { title: '上架管理', activeMenu: '/space-admin/shelf/manage' }
       },
+      // ---- R7 W1 F-3：子空间新闻管理（菜单 2015，path space-news） ----
+      {
+        path: 'space/space-news',
+        name: 'SpaceNews',
+        component: () => import('@/views/spaceAdmin/space/news/index.vue'),
+        meta: { title: '子空间新闻', activeMenu: '/space-admin/space/space-news' }
+      },
       {
         path: 'space/operation-center',
         name: 'SpaceOperationCenter',
