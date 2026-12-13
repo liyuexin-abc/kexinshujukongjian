@@ -2,7 +2,7 @@
 -- 山西（太原）可信数据空间 · 二期  —  核心域建表脚本（PostgreSQL / KingbaseES 兼容）
 -- 文件：01_schema_core.sql
 -- 范围：公共基础（序列号 / 附件 / 待办 / 访问埋点 / 敏感查看留痕）
---       子空间域（空间 / 创建申请 / 流转日志 / 行业模板 / 门户配置 / 轮播 / 推荐 / 成员）
+--       子空间域（空间 / 创建申请 / 流转日志 / 行业模板 / 门户配置 / 轮播 / 推荐 / 成员 / 新闻）
 --       上架域（上下架申请 / 在架对象 / 需求上架）
 --       一期适配层本地表（ts_p1_*：一期资源 / 字段 / 产品 / 订单 / 主体）
 -- 约定：
@@ -356,6 +356,45 @@ comment on table  ts_space_member             is '子空间成员';
 comment on column ts_space_member.member_role is 'SPACE_ADMIN 空间管理员 / OPERATOR 操作员 / VIEWER 只读';
 
 -- ---------------------------------------------------------------------
+-- 1.9 子空间新闻（F-3 / Q-F3：每子空间一套，门户「新闻中心」栏目 / 首页资讯区块；原 modules/c5_schema.sql，2026-12-13 并入以保证先于 06_seed 建表）
+drop table if exists ts_space_news;
+create table ts_space_news (
+    news_id        int8          not null,
+    space_id       int8          not null,
+    title          varchar(100)  not null,
+    summary        varchar(300),
+    cover_oss_id   int8,
+    content        text          not null,
+    source         varchar(100),
+    author         varchar(50),
+    publish_time   timestamp,
+    top_flag       char(1)       not null default '0',
+    read_count     int8          not null default 0,
+    publish_status varchar(10)   not null default 'DRAFT',
+    del_flag       char(1)       not null default '0',
+    create_dept    int8,
+    create_by      int8,
+    create_time    timestamp,
+    update_by      int8,
+    update_time    timestamp,
+    primary key (news_id)
+);
+create index idx_ts_space_news_q on ts_space_news (space_id, publish_status, top_flag, publish_time);
+comment on table  ts_space_news                is '子空间新闻（每子空间一套；门户「新闻中心」栏目 / 首页资讯区块）';
+comment on column ts_space_news.news_id        is '主键（雪花）';
+comment on column ts_space_news.space_id       is '所属子空间';
+comment on column ts_space_news.title          is '标题';
+comment on column ts_space_news.summary        is '摘要（≤300）';
+comment on column ts_space_news.cover_oss_id   is '封面图 sys_oss.oss_id（可空）';
+comment on column ts_space_news.content        is '正文富文本 HTML（后端 sanitize）';
+comment on column ts_space_news.source         is '来源';
+comment on column ts_space_news.author         is '作者 / 发布人展示名';
+comment on column ts_space_news.publish_time   is '发布时间（首次发布写入；撤回不清空）';
+comment on column ts_space_news.top_flag       is '置顶 0/1，同空间 ≤3';
+comment on column ts_space_news.read_count     is '阅读量（门户详情 +1 并写 ts_visit_log NEWS）';
+comment on column ts_space_news.publish_status is 'DRAFT 草稿 / PUBLISHED 已发布 / OFFLINE 已下线';
+comment on column ts_space_news.del_flag       is '0 正常 / 2 删除';
+
 -- 2. 上架域
 -- ---------------------------------------------------------------------
 

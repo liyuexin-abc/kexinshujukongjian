@@ -64,13 +64,27 @@ def sql(q):
 
 
 def prepare():
-    """把卖方主体在 FIN 的 1 个在架产品置 OFF（模拟历史下架），并清理其待审申请，保证存在可上架候选。"""
+    """保证卖方主体在 FIN 存在可上架候选：候选 = 一期在架(ON) 且本空间无在架记录或已 OFF 的本主体产品；
+    若全部在架，则把 1 条 ON/AUDITING 置 OFF（模拟历史下架）。同时清理其待审申请。
+    注：不能直接取本空间 OFF 记录——种子 63006 一期即 OFF，网关不会把它列为候选（R7 合并回归时暴露）。"""
     sql(f"update ts_shelf_apply set audit_status='WITHDRAWN' where space_id={FIN} and obj_type='PRODUCT' and subject_id={SELLER_SUBJECT} and audit_status='PENDING'")
-    sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where space_id={FIN} and obj_type='PRODUCT' and subject_id={SELLER_SUBJECT} "
-        f"and shelf_status in ('ON','AUDITING') and item_id=(select min(item_id) from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' "
-        f"and subject_id={SELLER_SUBJECT} and shelf_status in ('ON','AUDITING'))")
-    name = sql(f"select obj_name from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and subject_id={SELLER_SUBJECT} and shelf_status='OFF' order by item_id limit 1")
-    assert name, '准备失败：卖方主体在 FIN 无产品在架记录'
+    pick = (f"select p.product_name from ts_p1_product p left join ts_shelf_item i on i.space_id={FIN} and i.obj_type='PRODUCT' and i.obj_id=p.product_id "
+            f"where p.industry_code='FIN' and p.subject_id={SELLER_SUBJECT} and p.shelf_status='ON' and (i.item_id is null or i.shelf_status='OFF') "
+            f"order by p.product_id limit 1")
+    name = sql(pick)
+    if not name:
+        sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id=(select min(i.item_id) from ts_shelf_item i join ts_p1_product p on p.product_id=i.obj_id "
+            f"where i.space_id={FIN} and i.obj_type='PRODUCT' and i.subject_id={SELLER_SUBJECT} and i.shelf_status in ('ON','AUDITING') and p.shelf_status='ON')")
+        name = sql(pick)
+    assert name, '准备失败：卖方主体在 FIN 无一期在架产品可作候选'
+    # 步骤 8（ts_operator 批量选 2）还需 ≥2 个 FIN 候选（F-4 后仅限 FIN 行业、一期 ON）：不足则再把 ON 记录置 OFF 补足
+    extra = (f"select count(1) from ts_p1_product p left join ts_shelf_item i on i.space_id={FIN} and i.obj_type='PRODUCT' and i.obj_id=p.product_id "
+             f"where p.industry_code='FIN' and p.shelf_status='ON' and p.product_name<>'{name}' and (i.item_id is null or i.shelf_status='OFF')")
+    need = 2 - int(sql(extra) or 0)
+    if need > 0:
+        sql(f"update ts_shelf_item set shelf_status='OFF', off_time=now() where item_id in (select i.item_id from ts_shelf_item i join ts_p1_product p on p.product_id=i.obj_id "
+            f"where i.space_id={FIN} and i.obj_type='PRODUCT' and i.shelf_status in ('ON','AUDITING') and p.shelf_status='ON' and p.product_name<>'{name}' order by i.obj_id desc limit {need})")
+    assert int(sql(extra) or 0) >= 2, '准备失败：FIN 可上架候选不足 2 个（步骤 8 批量上架）'
     return name
 
 
