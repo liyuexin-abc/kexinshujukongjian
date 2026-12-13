@@ -1,31 +1,34 @@
 <!--
   标题：      ecoAdmin/support/knowledge/content.vue
-  功能：      知识正文区块（描述表 + 富文本 + 附件），被 detail.vue 的抽屉态与路由页态共用
+  功能：      知识正文区块（元信息行 + 富文本 + 附件），被 detail.vue 的弹窗态与路由页态共用
   说明：      富文本过滤 script / iframe / on* 后 v-html；附件下载按钮权限 ts:knowledge:download。
-  当前版本：   2.0
+              【阶段 2 UI】按墨刀 087_P09-政策法规详情二级页：元信息 13px 灰一行（分类 ts-tag / 来源 / 发布 / 更新 / 阅读）→ 摘要 ts-tip-bar → 正文 → 附件列表；
+              el-descriptions 去掉；颜色全部走 var(--el-*)。
+  当前版本：   3.0
   创建信息：   AI研发（W4） 2026-12-12
+  修改记录：
+    - 2026-12-13：UI 改版 R6
 -->
 <template>
-  <div>
-    <el-descriptions :column="3" border size="small" class="mb-4">
-      <el-descriptions-item label="栏目">{{ d.columnName }}</el-descriptions-item>
-      <el-descriptions-item label="来源">{{ d.source || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="生效日期">{{ d.effectiveDate || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="发布人">{{ d.createByName || '—' }}</el-descriptions-item>
-      <el-descriptions-item label="发布时间">{{ fmtTime(d.createTime) }}</el-descriptions-item>
-      <el-descriptions-item label="阅读量">{{ d.readCount || 0 }}</el-descriptions-item>
-      <el-descriptions-item label="标签" :span="3">
-        <template v-if="tags.length"><el-tag v-for="t in tags" :key="t" size="small" type="info" effect="plain" class="mr-1">{{ t }}</el-tag></template><span v-else>—</span>
-      </el-descriptions-item>
-      <el-descriptions-item v-if="d.summary" label="摘要" :span="3"><div class="pre-wrap">{{ d.summary }}</div></el-descriptions-item>
-    </el-descriptions>
+  <div class="k-content">
+    <div class="k-meta">
+      <span class="ts-tag ts-tag--grey">{{ d.columnName }}</span>
+      <span v-for="t in tags" :key="t" class="ts-tag">{{ t }}</span>
+      <span class="k-meta__sep" />
+      <span v-if="d.source">来源：{{ d.source }}</span>
+      <span>发布：{{ d.effectiveDate || fmtTime(d.createTime, '{y}-{m}-{d}') }}</span>
+      <span v-if="d.updateTime">更新：{{ fmtTime(d.updateTime, '{y}-{m}-{d}') }}</span>
+      <span>阅读：{{ d.readCount || 0 }}</span>
+      <span v-if="d.createByName">发布人：{{ d.createByName }}</span>
+    </div>
+    <div v-if="d.summary" class="ts-tip-bar ts-tip-bar--plain k-summary">{{ d.summary }}</div>
     <div class="rich" v-html="safeHtml(d.content)" />
-    <div v-if="d.attachments?.length" class="mt-4">
-      <div class="font-600 mb-2">附件（{{ d.attachments.length }}）</div>
+    <div v-if="d.attachments?.length" class="k-files">
+      <div class="ts-section-title">附件（{{ d.attachments.length }}）</div>
       <ul class="files">
         <li v-for="a in d.attachments" :key="a.attachmentId">
           <el-icon><Document /></el-icon>
-          <a v-if="a.url" v-hasPermi="['ts:knowledge:download']" :href="a.url" target="_blank" rel="noopener" class="link">{{ a.fileName }}</a>
+          <a v-if="a.url" v-hasPermi="['ts:knowledge:download']" :href="a.url" target="_blank" rel="noopener" class="ts-link">{{ a.fileName }}</a>
           <span v-else>{{ a.fileName }}</span>
         </li>
       </ul>
@@ -44,8 +47,17 @@ const safeHtml = (html?: string) =>
 </script>
 
 <style lang="scss" scoped>
-.pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
-.font-600 { font-weight: 600; }
-.rich { line-height: 1.9; color: #262626; word-break: break-word; :deep(img) { max-width: 100%; } :deep(h2) { font-size: 17px; margin: 14px 0 8px; } :deep(h3) { font-size: 15px; margin: 12px 0 6px; } :deep(p) { margin: 6px 0; } :deep(table) { border-collapse: collapse; td, th { border: 1px solid #ebeef5; padding: 4px 8px; } } }
-.files { list-style: none; padding: 0; margin: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px dashed #f0f0f0; } }
+.k-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--el-text-color-secondary); margin-bottom: 12px; }
+.k-meta__sep { width: 1px; height: 14px; background: var(--el-border-color); }
+.k-summary { margin-bottom: 16px; line-height: 1.8; }
+.rich {
+  line-height: 1.9; color: var(--el-text-color-primary); word-break: break-word; font-size: 14px;
+  :deep(img) { max-width: 100%; }
+  :deep(h2) { font-size: 17px; margin: 16px 0 8px; font-weight: 600; }
+  :deep(h3) { font-size: 15px; margin: 12px 0 6px; font-weight: 600; }
+  :deep(p) { margin: 6px 0; }
+  :deep(table) { border-collapse: collapse; td, th { border: 1px solid var(--el-border-color-lighter); padding: 4px 8px; } }
+}
+.k-files { margin-top: 20px; }
+.files { list-style: none; padding: 0; margin: 0; li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px dashed var(--el-border-color-lighter); font-size: 13px; } }
 </style>

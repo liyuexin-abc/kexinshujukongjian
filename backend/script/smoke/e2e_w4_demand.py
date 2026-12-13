@@ -341,10 +341,10 @@ def main():
         page.wait_for_selector('.el-dialog', timeout=20000)
         page.wait_for_timeout(1200)
         kd = page.locator('.el-dialog').last
-        kd.locator('.el-form-item', has_text='所属栏目').locator('.el-select').click()
+        kd.locator('.el-form-item', has_text='知识分类').locator('.el-select').click()
         page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='政策法规').first.click()
         kd.locator('.el-form-item', has_text='标题').locator('input').first.fill(ktitle)
-        kd.locator('.el-form-item', has_text='来源').locator('input').fill('E2E 来源')
+        kd.locator('.el-form-item', has_text='来源').locator('input').first.fill('E2E 来源')
         kd.locator('.ql-editor').click()
         page.keyboard.type('E2E 政策正文第一段。')
         shot(page, 'knowledge_form')
@@ -377,9 +377,9 @@ def main():
                 print('   置顶 / 取消置顶成功')
         row = page.locator('.el-table__row', has_text=ktitle).first
         row.locator('b.link').click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.knowledge-detail-dialog', timeout=10000)
         page.wait_for_timeout(600)
-        drawer = page.locator('.el-drawer.open').last
+        drawer = page.locator('.knowledge-detail-dialog').last
         assert 'E2E 政策正文' in drawer.inner_text(), '详情未显示正文'
         drawer.locator('button', has_text='独立页面').click()
         page.wait_for_url(lambda u: '/eco-admin/support/knowledge/' in u, timeout=10000)
