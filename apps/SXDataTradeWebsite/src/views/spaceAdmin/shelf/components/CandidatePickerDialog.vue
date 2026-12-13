@@ -2,36 +2,66 @@
   标题：      spaceAdmin/shelf/components/CandidatePickerDialog.vue
   功能：      发起上架弹窗：两步 —— ① 候选检索（经一期 Gateway，叠加本空间在架状态，仅 selectable 可勾选，跨页累计）→ ② 填写上架说明 + 证明材料（≤5，pdf/jpg/png）→ 批量提交（附件按申请逐条绑定）。
   说明：      数据来源 GET /trustspace/shelf/candidate/resources|products；提交 POST /trustspace/shelf/apply/submit（objIds ≤50）；成功 emit('submitted', ids)。
-  当前版本：   2.0
+  说明（UI）：【阶段 2 UI】按墨刀 _materials/ui/modao/space/015_P07-I03-弹窗-发起上架申请.png：ts-dialog--xl + ts-steps 两步；候选表 ts-table（无 border）；
+              第二步 ts-section-title + 表单 label-position=top + 浅蓝说明条；底部「取消 ｜ 上一步 ｜ 下一步 / 提交上架申请」。
+              保留 e2e 选择器：.el-dialog .el-table__row / .el-checkbox / textarea / 「下一步」/「提交上架申请」/ 「证明材料」el-form-item。
+              TODO(UI)：稿为单对象下拉选择 + 归属空间下拉；本实现保留批量候选检索（功能不变），归属空间固定为当前空间。
+  当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版 R6（版式与积木类名，功能不变）
 -->
 <template>
-  <el-dialog :model-value="modelValue" :title="`发起上架 · ${objType === 'PRODUCT' ? '数据产品' : '数据资源'}`" width="920px" destroy-on-close append-to-body @update:model-value="emit('update:modelValue', $event)">
-    <el-steps :active="step" simple class="mb-4">
-      <el-step title="选择对象" icon="Search" />
-      <el-step title="填写说明并提交" icon="Edit" />
+  <el-dialog
+    :model-value="modelValue"
+    class="ts-dialog ts-dialog--xl shelf-picker-dialog"
+    align-center
+    destroy-on-close
+    append-to-body
+    :close-on-click-modal="false"
+    @update:model-value="emit('update:modelValue', $event)"
+  >
+    <template #header>
+      <span class="el-dialog__title">发起上架申请 · {{ objType === 'PRODUCT' ? '数据产品' : '数据资源' }}</span>
+    </template>
+
+    <el-steps :active="step" align-center finish-status="success" class="ts-steps">
+      <el-step title="选择对象" description="从一期已上架对象中检索勾选，可跨页累计" />
+      <el-step title="填写说明并提交" description="上架说明 + 证明材料，提交后进入上下架审批" />
     </el-steps>
 
     <template v-if="step === 0">
-      <el-form inline @submit.prevent="search">
-        <el-form-item><el-input v-model="query.keyword" placeholder="名称 / 编码" clearable maxlength="50" style="width: 220px" @keyup.enter="search" /></el-form-item>
-        <el-form-item>
-          <el-select v-model="query.industryCode" clearable placeholder="所属行业" style="width: 140px">
-            <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
-          </el-select>
-        </el-form-item>
-        <el-form-item><el-checkbox v-model="query.selectableOnly" border>仅看可上架</el-checkbox></el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" :loading="loading" @click="search">检索</el-button>
-        </el-form-item>
-      </el-form>
-      <el-table ref="tableRef" v-loading="loading" :data="rows" border row-key="objId" height="380" @select="onSelect" @select-all="onSelectAll">
+      <div class="ts-filter" style="--ts-filter-cols: 4">
+        <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">关键字</label>
+            <el-input v-model="query.keyword" placeholder="名称 / 编码" clearable maxlength="50" @keyup.enter="search" />
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">所属行业</label>
+            <el-select v-model="query.industryCode" clearable placeholder="全部">
+              <el-option v-for="i in INDUSTRIES" :key="i.code" :label="i.name" :value="i.code" />
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">范围</label>
+            <el-checkbox v-model="query.selectableOnly" border>仅看可上架</el-checkbox>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">&nbsp;</label>
+            <el-button type="primary" :loading="loading" @click="search">检索</el-button>
+          </div>
+        </div>
+      </div>
+      <el-table ref="tableRef" v-loading="loading" :data="rows" class="ts-table" row-key="objId" height="360" @select="onSelect" @select-all="onSelectAll">
         <el-table-column type="selection" width="44" :selectable="(row: TsShelfCandidateVo) => !!row.selectable" reserve-selection />
         <el-table-column prop="objName" label="名称" min-width="220" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.objName }}<div class="text-xs text-gray-400">{{ row.objCode }}</div></template>
+          <template #default="{ row }"><span class="ts-cell-title">{{ row.objName }}</span><span class="ts-cell-sub">{{ row.objCode }}</span></template>
         </el-table-column>
-        <el-table-column prop="subjectName" label="所属主体" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="category" label="分类" width="120" show-overflow-tooltip />
+        <el-table-column prop="subjectName" label="提供方" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="category" label="分类" width="120" show-overflow-tooltip>
+          <template #default="{ row }"><span v-if="row.category" class="ts-tag ts-tag--grey">{{ row.category }}</span><span v-else class="text-gray-400">—</span></template>
+        </el-table-column>
         <el-table-column prop="version" label="版本" width="80"><template #default="{ row }">{{ row.version || '—' }}</template></el-table-column>
         <el-table-column prop="updateTime" label="一期更新" width="110"><template #default="{ row }">{{ fmtDate(row.updateTime) }}</template></el-table-column>
         <el-table-column label="本空间状态" width="110">
@@ -45,13 +75,13 @@
     </template>
 
     <template v-else>
-      <el-alert type="info" :closable="false" class="mb-3" :title="`已选择 ${picked.length} 个对象，提交后进入上下架审批（编号 ${objType === 'PRODUCT' ? 'CP' : 'SH'} 前缀）`" />
+      <div class="ts-section-title">申请对象<span class="text-gray-400 ml-2" style="font-weight: 400">已选择 {{ picked.length }} 个，提交后进入上下架审批（编号 {{ objType === 'PRODUCT' ? 'CP' : 'SH' }} 前缀）</span></div>
       <div class="picked mb-3">
         <el-tag v-for="c in picked" :key="c.objId" closable class="mr-2 mb-2" @close="unpick(c)">{{ c.objName }}</el-tag>
       </div>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-        <el-form-item label="上架说明" prop="shelfDesc">
-          <el-input v-model="form.shelfDesc" type="textarea" :rows="4" maxlength="300" show-word-limit placeholder="说明数据已脱敏 / 质量校验情况、面向本空间的应用价值等（≤300 字）" />
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+        <el-form-item label="申请说明" prop="shelfDesc">
+          <el-input v-model="form.shelfDesc" type="textarea" :rows="4" maxlength="300" show-word-limit placeholder="说明上架理由：数据已脱敏 / 质量校验情况、面向本空间的应用价值等（≤300 字）" />
         </el-form-item>
         <!-- R5 台账 W1-R4-3：证明材料 ≤5（pdf/jpg/png，单个 ≤10MB），走 AttachmentService biz=SHELF_APPLY；批量提交时每张申请各绑定一份 -->
         <el-form-item label="证明材料" prop="proofOssIds">
@@ -59,17 +89,15 @@
           <div class="text-xs text-gray-400 mt-1">脱敏证明 / 质量报告 / 授权文件等，最多 5 个；批量提交时每条申请均附带同一组材料</div>
         </el-form-item>
       </el-form>
+      <div class="ts-tip-bar">归属子空间的申请由对应子空间运营管理员审批；审批通过后自动进入公示（上架）或即时生效（下架）。</div>
     </template>
 
     <template #footer>
-      <div class="flex items-center">
-        <span class="text-sm text-gray-500">已选 <b>{{ picked.length }}</b> / 50</span>
-        <span class="flex-1" />
-        <el-button @click="emit('update:modelValue', false)">取消</el-button>
-        <el-button v-if="step === 1" @click="step = 0">上一步</el-button>
-        <el-button v-if="step === 0" type="primary" :disabled="!picked.length" @click="step = 1">下一步</el-button>
-        <el-button v-else type="primary" :loading="saving" :disabled="!picked.length" @click="submit">提交上架申请</el-button>
-      </div>
+      <span class="shelf-picker-dialog__count">已选 <b>{{ picked.length }}</b> / 50</span>
+      <el-button @click="emit('update:modelValue', false)">取消</el-button>
+      <el-button v-if="step === 1" @click="step = 0">上一步</el-button>
+      <el-button v-if="step === 0" type="primary" :disabled="!picked.length" @click="step = 1">下一步</el-button>
+      <el-button v-else type="primary" :loading="saving" :disabled="!picked.length" @click="submit">提交上架申请</el-button>
     </template>
   </el-dialog>
 </template>
@@ -156,5 +184,13 @@ watch(() => props.modelValue, (v) => {
 </script>
 
 <style lang="scss" scoped>
-.picked { min-height: 32px; }
+.shelf-picker-dialog__count {
+  float: left;
+  line-height: 32px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+.picked {
+  min-height: 28px;
+}
 </style>
