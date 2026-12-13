@@ -212,12 +212,12 @@ def main():
         steps_ok += 1
 
         PHASE[0] = 'task-detail'
-        print('== 5. 任务详情抽屉')
+        print('== 5. 任务详情弹窗（R5 UI 改版：抽屉 → ts-dialog）')
         page.locator('.el-table__row', has_text=title).first.locator('b.link').click()
-        page.wait_for_selector('.el-drawer:visible .el-descriptions', timeout=10000)
+        page.wait_for_selector('.el-dialog:visible .ts-desc', timeout=10000)
         page.wait_for_timeout(600)
-        d = page.locator('.el-drawer:visible').filter(has_text='报告任务')
-        assert '成功' in d.inner_text() and task_no in d.inner_text(), '详情抽屉状态 / 编号不符'
+        d = page.locator('.el-dialog:visible').filter(has_text='报告任务')
+        assert '成功' in d.inner_text() and task_no in d.inner_text(), '详情弹窗状态 / 编号不符'
         assert all(s in d.inner_text() for s in sections), '详情章节标签与勾选不一致'
         shot(page, 'task_detail')
         steps_ok += 1
@@ -225,9 +225,9 @@ def main():
         PHASE[0] = 'preview'
         print('== 6. 章节在线预览')
         d.locator('button', has_text='在线预览').click()
-        page.wait_for_selector('.el-drawer:visible .preview-toc', timeout=10000)
+        page.wait_for_selector('.el-dialog:visible .preview-toc', timeout=10000)
         page.wait_for_timeout(1500)
-        pv = page.locator('.el-drawer:visible').filter(has_text='报告预览')
+        pv = page.locator('.el-dialog:visible').filter(has_text='报告预览')
         toc = pv.locator('.preview-toc__item')
         assert toc.count() == 4, f'目录条数 {toc.count()} ≠ 4'
         assert pv.locator('.preview-section').count() == 4, '章节内容数 ≠ 4'
@@ -312,7 +312,7 @@ def main():
         steps_ok += 1
 
         PHASE[0] = 'customer'
-        print('== 9. P05 客户需求画像：列表 → 详情抽屉 → 查看完整联系人 → 立即刷新')
+        print('== 9. P05 客户需求画像：列表 → 详情弹窗 → 查看完整联系人 → 立即刷新')
         page.goto(a.base + '/eco-admin/demand/customer')
         page.wait_for_selector('.customer-page .el-table__row', timeout=20000)
         page.wait_for_timeout(1200)
@@ -321,10 +321,11 @@ def main():
         assert page.locator('.customer-page .status-pill').count() >= 1, '画像标签字典未渲染'
         shot(page, 'customer_list')
         rows.first.locator('b.link').click()
-        page.wait_for_selector('.el-drawer:visible .mini-stat', timeout=10000)
+        # R5 UI 改版：详情抽屉 → ts-dialog--lg
+        page.wait_for_selector('.el-dialog:visible .mini-stat', timeout=10000)
         page.wait_for_timeout(800)
-        dr = page.locator('.el-drawer:visible')
-        assert dr.locator('.el-tabs__item').count() >= 3, '详情抽屉缺少 关联需求 / 商机 / 跟进 Tab'
+        dr = page.locator('.el-dialog:visible')
+        assert dr.locator('.el-tabs__item').count() >= 3, '详情弹窗缺少 关联需求 / 商机 / 跟进 Tab'
         masked = dr.locator('.contact-phone').all_inner_texts()
         if masked and any('****' in m for m in masked):
             before_log = int(sql("select count(1) from ts_sensitive_view_log where obj_type='CUSTOMER_PROFILE'"))
@@ -336,7 +337,7 @@ def main():
             assert after_log == before_log + 1, f'敏感留痕未 +1 ({before_log}→{after_log})'
             print('   联系人明文 + 敏感留痕 +1')
         shot(page, 'customer_detail')
-        dr.locator('.el-drawer__header').click()
+        dr.locator('.el-dialog__header').click()
         page.keyboard.press('Escape')
         page.wait_for_timeout(500)
         rt_before = sql("select max(refresh_time) from ts_customer_profile")
