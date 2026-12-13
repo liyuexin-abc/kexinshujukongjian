@@ -68,7 +68,7 @@ def main():
                     save(page, name + '__preview')
                     page.keyboard.press('Escape')
             elif key == 'insight':
-                btn = page.locator('.insight-page button', has_text='领域明细')
+                btn = page.locator('.insight-page .hot-list__name')
                 if btn.count():
                     btn.first.click()
                     page.wait_for_selector('.el-dialog:visible', timeout=10000)
