@@ -11,6 +11,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-13：R7 右栏接入「待我审批」(/trustspace/todo/list?endType=SPACE&limit=5) 与「运营动态」(/trustspace/space/news/list PUBLISHED 5 条)；积木回收 ts-quick-card / ts-avatar / ts-timeline；近 6 月图表保留占位
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
 -->
 <template>
@@ -140,14 +141,48 @@
 
         <!-- 右：空间运营快捷入口 + 空间信息 -->
         <div class="opc-aside">
+          <!-- R7：待我审批（/trustspace/todo/list?endType=SPACE&limit=5） -->
+          <div class="ts-card opc-todo-card">
+            <div class="ts-card__title">待我审批<span class="ts-card__sub">空间端待办 · 最近 5 条</span></div>
+            <el-table v-loading="todoLoading" :data="todos" class="ts-table" size="small" :show-header="false">
+              <el-table-column prop="title" min-width="200" show-overflow-tooltip>
+                <template #default="{ row }"><span class="ts-cell-title">{{ row.title }}</span><span class="ts-cell-sub">{{ row.bizNo || row.bizType }} · {{ fmtTime(row.createTime) }}</span></template>
+              </el-table-column>
+              <el-table-column width="70" align="right">
+                <template #default="{ row }"><div class="ts-ops"><el-button link type="primary" :disabled="!canEnterTodo(row)" @click="enterTodo(row)">办理</el-button></div></template>
+              </el-table-column>
+            </el-table>
+            <div v-if="!todoLoading && !todos.length" class="ts-empty empty-tip">暂无待办</div>
+          </div>
           <div class="ts-card">
             <div class="ts-card__title">空间运营快捷入口</div>
             <div class="quick-grid">
-              <div v-for="q in quickLinks" :key="q.to" class="quick-card" @click="router.push(q.to)">
-                <div class="quick-card__title">{{ q.title }}</div>
-                <div class="quick-card__desc">{{ q.desc }}</div>
+              <div v-for="q in quickLinks" :key="q.to" class="ts-quick-card" @click="router.push(q.to)">
+                <div>
+                  <div class="ts-quick-card__title">{{ q.title }}</div>
+                  <div class="ts-quick-card__desc">{{ q.desc }}</div>
+                </div>
               </div>
             </div>
+          </div>
+          <!-- R7：运营动态（/trustspace/space/news/list?publishStatusList=PUBLISHED&pageSize=5）；近 6 月图表仍无接口 → 保留占位 -->
+          <div class="ts-card">
+            <div class="ts-card__title">运营动态<span class="ts-card__sub">已发布新闻 · 最近 5 条</span><el-link type="primary" :underline="false" class="opc-card-link" @click="router.push('/space-admin/space/space-news')">管理新闻 →</el-link></div>
+            <ul v-if="news.length" class="ts-timeline">
+              <li v-for="(n, i) in news" :key="n.newsId" :class="{ 'is-active': i === 0 }">
+                <span class="ts-timeline__dot" />
+                <div class="ts-timeline__body">
+                  <div class="ts-timeline__title"><span v-if="n.topFlag === '1'" class="ts-tag ts-tag--warning mr-1">置顶</span>{{ n.title }}</div>
+                  <div class="ts-timeline__meta">{{ n.source || '—' }} · {{ fmtTime(n.publishTime) }} · 阅读 {{ n.readCount ?? 0 }}</div>
+                </div>
+              </li>
+            </ul>
+            <div v-else class="ts-empty empty-tip">暂无已发布新闻</div>
+          </div>
+          <!-- TODO(UI)：近 6 月运营概览柱状图（墨刀 010 底部）需 W6 统计接口，本轮保留占位 → 回报【需架构师】 -->
+          <div class="ts-card opc-chart-placeholder">
+            <div class="ts-card__title">近 6 月运营概览<span class="ts-card__sub">待接入统计接口</span></div>
+            <div class="ts-empty empty-tip">图表数据接口待 W6 提供</div>
           </div>
           <div v-if="ov" class="ts-card">
             <div class="ts-card__title">空间信息</div>
@@ -189,7 +224,7 @@
       <el-table v-loading="mLoading" :data="members" class="ts-table member-table" row-key="memberId">
         <el-table-column prop="userName" label="成员" min-width="150">
           <template #default="{ row }">
-            <span class="member-avatar" :style="{ background: avatarColor(row.userName) }">{{ (row.userName || '?').slice(0, 1) }}</span>
+            <span class="ts-avatar ts-avatar--sm mr-2" :class="avatarClass(row.userName)">{{ (row.userName || '?').slice(0, 1) }}</span>
             <span class="ts-cell-title inline">{{ row.userName }}</span>
             <span v-if="row.owner" class="ts-tag ts-tag--warning ml-2">空间负责人</span>
           </template>
@@ -274,6 +309,10 @@ import { addSpaceMember, getOpCenterOverview, listSpaceConsults, listSpaceMember
 import type { MemberRole, TsOpCenterOverviewVo, TsSpaceConsultQuery, TsSpaceConsultVo, TsSpaceMemberVo } from '@/api/trustspace/member/types';
 import type { PageQuery } from '@/api/trustspace/types';
 import { listSpaceTemplates } from '@/api/trustspace/space';
+import { listSpaceNews } from '@/api/trustspace/space/news';
+import type { TsSpaceNewsVo } from '@/api/trustspace/space/news';
+import { listMyTodos } from '@/api/trustspace/workbench';
+import type { TsTodoVo } from '@/api/trustspace/workbench/types';
 import type { TsSpaceTemplateVo } from '@/api/trustspace/space/types';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { SpaceStatus, industryOf, pillClass } from '@/enums/trustspace';
@@ -304,9 +343,29 @@ const quickLinks = [
   { title: '生态伙伴', desc: '入驻伙伴与能力目录', to: '/space-admin/eco/partner' },
   { title: '我的工作台', desc: '待办 / 消息 / 快捷操作', to: '/space-admin/workbench' }
 ];
-/** 成员首字头像底色：按姓名哈希取主色阶（仅视觉，无业务含义） */
-const AVATAR_VARS = ['var(--el-color-primary)', 'var(--el-color-success)', 'var(--el-color-warning)', 'var(--el-color-danger)', 'var(--el-color-primary-light-3)'];
-const avatarColor = (name?: string) => AVATAR_VARS[(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_VARS.length];
+/** 成员首字头像（积木 ts-avatar v3.1）：按姓名哈希取 默认 / is-success / is-warning 三档（仅视觉） */
+const AVATAR_CLASSES = ['', 'is-success', 'is-warning'];
+const avatarClass = (name?: string) => AVATAR_CLASSES[(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_CLASSES.length];
+
+// ---------------------------------------------------------------- R7：待我审批 / 运营动态（仅读接口；失败不阻断页面）
+const todos = ref<TsTodoVo[]>([]);
+const todoLoading = ref(false);
+const news = ref<TsSpaceNewsVo[]>([]);
+const canEnterTodo = (t: TsTodoVo) => !!t.routePath && (!t.perms || checkPermi([t.perms]));
+const enterTodo = (t: TsTodoVo) => { if (canEnterTodo(t)) router.push(t.routePath as string); };
+const loadAside = async () => {
+  todoLoading.value = true;
+  try {
+    const [t, n] = await Promise.all([
+      listMyTodos({ endType: 'SPACE', spaceId: spaceStore.currentSpaceId || undefined, limit: 5 }).then((r) => r.data || []).catch(() => []),
+      listSpaceNews({ pageNum: 1, pageSize: 5, publishStatusList: ['PUBLISHED'] }).then((r) => r.rows || []).catch(() => [])
+    ]);
+    todos.value = t.slice(0, 5);
+    news.value = n;
+  } finally {
+    todoLoading.value = false;
+  }
+};
 const editable = computed(() => ov.value?.space?.status === SpaceStatus.EFFECTIVE);
 
 const cards = computed(() => {
@@ -447,11 +506,11 @@ const parseColumns = (json?: string): string[] => {
 const onSwitch = (id: string) => { spaceStore.setCurrentSpace(id); };
 const openPortal = () => { if (ov.value?.space?.portalUrl) window.open(ov.value.space.portalUrl, '_blank'); };
 
-watch(() => spaceStore.currentSpaceId, () => refreshAll());
+watch(() => spaceStore.currentSpaceId, () => Promise.all([refreshAll(), loadAside()]));
 
 onMounted(async () => {
   templates.value = (await listSpaceTemplates()).data || [];
-  await refreshAll();
+  await Promise.all([refreshAll(), loadAside()]);
 });
 </script>
 
@@ -465,24 +524,11 @@ onMounted(async () => {
 }
 .opc-switch__name { flex: 1; }
 .opc-switch__status { margin-left: 16px; font-size: 12px; color: var(--el-text-color-secondary); }
-/* TODO(UI)：快捷入口小卡可沉淀为积木 ts-quick-grid / ts-quick-card（建议：2 列、浅灰底 --el-fill-color-light、1px --el-border-color-lighter、4px 圆角） */
+/* R7 积木回收：quick-card → ts-quick-card、member-avatar → ts-avatar（v3.1）；仅保留 2 列网格（无对应积木 ts-quick-grid） */
 .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.quick-card {
-  padding: 12px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: var(--app-radius-md, 4px);
-  background: var(--el-fill-color-light);
-  cursor: pointer;
-  transition: border-color 0.2s;
-  &:hover { border-color: var(--el-color-primary-light-5); }
-  &__title { font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); }
-  &__desc { font-size: 12px; color: var(--el-text-color-secondary); margin-top: 4px; }
-}
-.member-avatar {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; border-radius: 50%; margin-right: 8px; vertical-align: middle;
-  color: var(--el-color-white); font-size: 12px;
-}
+.ts-card__sub { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--el-text-color-secondary); }
+.opc-card-link { float: right; font-size: 12px; }
+.opc-todo-card .ts-table { margin-top: 4px; }
 .ts-cell-title.inline { display: inline; }
 .obj-card--current { box-shadow: 0 0 0 2px var(--el-color-success) inset; }
 </style>
