@@ -690,6 +690,47 @@ def main():
         shot(page, 'p05_consult_replied')
         sql(f"delete from ts_portal_consult where consult_id={cid14}")
         print('   咨询已回复 → REPLIED；临时数据已清理')
+
+        # ------------------------------------------------------------ 15. R7 F-3：子空间新闻管理页 新增（存草稿）→ 发布 → 门户可见 → 清理
+        PHASE[0] = 'p-news'
+        print('== 15. ts_admin 子空间新闻页：新增草稿 → 列表 → 发布 → 门户 /space/fin/news 可见 → 清理')
+        page.goto(a.base + '/space-admin/space/space-news')
+        page.wait_for_selector('.table-card .el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        shot(page, 'p_news_list')
+        ntitle = f'E2E新闻{int(time.time()) % 1000000}'
+        page.locator('.page-head button', has_text='新增新闻').click()
+        page.wait_for_selector('.space-news-dialog', timeout=10000)
+        page.wait_for_timeout(600)
+        ndlg = page.locator('.space-news-dialog').last
+        ndlg.locator('.el-form-item', has_text='标题').locator('input').first.fill(ntitle)
+        ndlg.locator('.el-form-item', has_text='摘要').locator('textarea').fill('E2E 自动化新闻摘要')
+        ndlg.locator('.ql-editor').fill('E2E 自动化新闻正文')
+        shot(page, 'p_news_form')
+        ndlg.locator('.el-dialog__footer button', has_text='存草稿').click()
+        page.wait_for_timeout(1500)
+        page.locator('.query-card input').first.fill(ntitle)
+        page.locator('.query-card button', has_text='查询').click()
+        page.wait_for_timeout(1000)
+        nrow = page.locator('.table-card .el-table__row', has_text=ntitle).first
+        assert nrow.count() and '草稿' in nrow.inner_text(), '新增新闻应为草稿'
+        nrow.locator('button', has_text='发布').click()
+        page.wait_for_timeout(1500)
+        nrow = page.locator('.table-card .el-table__row', has_text=ntitle).first
+        assert nrow.count() and '已发布' in nrow.inner_text(), '发布后应为已发布'
+        shot(page, 'p_news_published')
+        nid = sql(f"select news_id from ts_space_news where title='{ntitle}' and del_flag='0' limit 1")
+        assert nid, '新闻应已入库'
+        assert sql(f"select publish_status from ts_space_news where news_id={nid}") == 'PUBLISHED', 'DB 应为 PUBLISHED'
+        # P05 运营动态应出现该新闻
+        page.goto(a.base + '/space-admin/space/operation-center')
+        page.wait_for_selector('.stat-grid', timeout=20000)
+        page.wait_for_timeout(1500)
+        assert ntitle in page.locator('.ts-timeline').first.inner_text(), 'P05 运营动态应显示新发布新闻'
+        shot(page, 'p05_news_timeline')
+        # 清理：下线 + 删除（经 SQL，避免依赖按钮顺序）
+        sql(f"delete from ts_space_news where news_id={nid}")
+        print('   新闻新增 / 发布 / P05 运营动态可见；临时数据已清理')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')

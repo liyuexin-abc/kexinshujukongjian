@@ -685,6 +685,35 @@ def main():
     rr = admin.s.post(admin.base + '/trustspace/shelf/apply/export', headers=admin._h(), params={'objType': 'PRODUCT'})
     ok('11 审批清单导出（当前 ≤ 5000）正常 xlsx', rr.status_code == 200 and not rr.headers.get('Content-Type', '').startswith('application/json'))
 
+    # ------------------------------------------------------------------ §12 R7 F-3 子空间新闻管理（新增草稿 → 门户不可见 → 发布 → 可见 → 置顶 → 下线 → 删除，自清理）
+    print('== 12. F-3 子空间新闻：草稿 → 门户 /trustspace/portal/fin/news 不可见 → 发布 → 可见 → 置顶 → 下线 → 删除')
+    anon = SpaceClient(a.base, a.redis_pwd, None)
+    title12 = f'W1冒烟新闻{suffix}'
+    r = admin.post('/trustspace/space/news', {'spaceId': FIN, 'title': title12, 'summary': '冒烟摘要', 'content': '<p>冒烟正文</p>', 'source': '冒烟', 'saveAsDraft': True})
+    ok('12 新增草稿', r.get('code') == 200 and r.get('data'), str(r)[:200])
+    nid = r.get('data')
+    r = admin.get('/trustspace/space/news/list', pageNum=1, pageSize=50, keyword=title12)
+    ok('12 管理列表可见且 DRAFT', r.get('code') == 200 and any(str(x.get('newsId')) == str(nid) and x.get('publishStatus') == 'DRAFT' for x in r.get('rows', [])), str(r)[:200])
+    r = anon.get('/trustspace/portal/fin/news', pageNum=1, pageSize=100)
+    ok('12 草稿门户不可见', r.get('code') == 200 and not any(x.get('title') == title12 for x in r.get('rows', [])), str(r)[:200])
+    ok('12 发布', admin.put(f'/trustspace/space/news/{nid}/publish', {}).get('code') == 200)
+    r = anon.get('/trustspace/portal/fin/news', pageNum=1, pageSize=100)
+    ok('12 发布后门户可见', r.get('code') == 200 and any(x.get('title') == title12 for x in r.get('rows', [])), str(r)[:200])
+    ok('12 置顶', admin.put(f'/trustspace/space/news/{nid}/top', {}).get('code') == 200)
+    r = admin.get(f'/trustspace/space/news/{nid}')
+    ok('12 详情 topFlag=1 / PUBLISHED', r.get('code') == 200 and (r.get('data') or {}).get('topFlag') == '1' and (r.get('data') or {}).get('publishStatus') == 'PUBLISHED', str(r)[:200])
+    r = admin.get('/trustspace/space/news/list', pageNum=1, pageSize=5, publishStatusList='PUBLISHED')
+    ok('12 P05 运营动态数据源（PUBLISHED 5 条）含新发布新闻', r.get('code') == 200 and any(str(x.get('newsId')) == str(nid) for x in r.get('rows', [])), str(r)[:200])
+    r = admin.delete(f'/trustspace/space/news/{nid}')
+    ok('12 已发布不可直接删除', r.get('code') != 200, str(r)[:200])
+    ok('12 下线', admin.put(f'/trustspace/space/news/{nid}/offline', {}).get('code') == 200)
+    r = anon.get('/trustspace/portal/fin/news', pageNum=1, pageSize=100)
+    ok('12 下线后门户不可见', r.get('code') == 200 and not any(x.get('title') == title12 for x in r.get('rows', [])), str(r)[:200])
+    ok('12 删除', admin.delete(f'/trustspace/space/news/{nid}').get('code') == 200)
+    ok('12 新闻已清理', sql(f"select count(1) from ts_space_news where news_id={nid} and del_flag='0'") == '0')
+    r = seller.post('/trustspace/space/news', {'spaceId': FIN, 'title': '卖方越权', 'content': '<p>x</p>', 'saveAsDraft': True})
+    ok('12 卖方无 ts:spaceNews:add 被拒', r.get('code') != 200, str(r)[:200])
+
     bak_restore()   # 兜底（§9 后已还原，此处应为 0）
 
     print(f'\n== 结果：PASS={PASS} FAIL={FAIL}')
