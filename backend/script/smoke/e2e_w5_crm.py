@@ -211,8 +211,11 @@ def main():
             shot(page, 'opp_board')
             card = page.locator('.opp-card', has_text=clue_name).first
             assert card.count(), '看板未出现新商机'
+            # 阶段 2 UI：看板上方多了统计卡 + 竖排筛选，先把看板滚到视口顶部，避免 Playwright 在 mousedown 后自动滚动导致 dragstart 命中错误卡片
+            page.evaluate("document.querySelector('.board').scrollIntoView({ block: 'start' })")
+            page.wait_for_timeout(400)
             target = page.locator('.board-col').nth(1)
-            card.drag_to(target.locator('.board-col__body'))
+            card.drag_to(target.locator('.board-col__body'), target_position={'x': 60, 'y': 40})
             page.wait_for_selector('.el-dialog', timeout=10000)
             page.wait_for_timeout(500)
             sdlg = page.locator('.el-dialog').last
@@ -229,19 +232,21 @@ def main():
             PHASE[0] = 'win'
             print('== 7. 详情关联订单并赢单')
             page.locator('.board-col').nth(1).locator('.opp-card', has_text=clue_name).first.click()
-            odr = drawer_of(page, '商机编号')
+            odr = dialog_of(page, '商机详情')
             page.wait_for_timeout(800)
             assert odr.locator('.el-timeline-item').count() >= 2, '阶段日志不足 2 条'
             shot(page, 'opp_detail')
-            odr.locator('.el-drawer__footer button', has_text='赢单').click()
-            page.wait_for_selector('.el-dialog', timeout=10000)
-            wdlg = page.locator('.el-dialog').last
-            wdlg.locator('.order-picker .el-select').click()
-            page.wait_for_timeout(300)
-            wdlg.locator('.order-picker input').first.fill(order_no)
-            page.wait_for_timeout(1200)
-            page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text=order_no).first.click()
+            odr.locator('.el-dialog__footer button', has_text='赢单').click()
             page.wait_for_timeout(500)
+            wdlg = page.locator('.el-dialog:visible').filter(has_text='关联订单并生成项目').first
+            wdlg.wait_for(state='visible', timeout=10000)
+            # 阶段 2 UI：orderPicker 由下拉改为「搜索 + 表格单选」
+            wdlg.locator('.order-picker input').first.fill(order_no)
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(1200)
+            wdlg.locator('.order-picker .el-table__row', has_text=order_no).first.click()
+            page.wait_for_timeout(500)
+            assert order_no in (wdlg.locator('.order-picker__picked').inner_text() if wdlg.locator('.order-picker__picked').count() else ''), '订单未选中'
             shot(page, 'win_dialog')
             wdlg.locator('button', has_text='确认赢单').click()
             page.wait_for_selector('.el-message-box', timeout=15000)
@@ -249,7 +254,7 @@ def main():
             page.locator('.el-message-box button', has_text='留在本页').click()
             page.wait_for_timeout(1500)
             shot(page, 'won_detail')
-            assert '已赢单' in drawer_of(page, '商机编号').inner_text(), '详情未显示已赢单'
+            assert '已赢单' in dialog_of(page, '商机详情').inner_text(), '详情未显示已赢单'
             passed += 1
 
             PHASE[0] = 'verify'
