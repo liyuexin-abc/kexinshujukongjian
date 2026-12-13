@@ -56,7 +56,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
 
     private static final String BIZ = TsConstants.ApproveBiz.SHELF_APPLY;
     private static final String TODO_TYPE = "SHELF_APPLY";
-    private static final String ROUTE_AUDIT = "/space-admin/shelf/audit";
+    private static final String ROUTE_AUDIT = "/space-admin/shelf/manage";   // F-5：P06 并入 P07，待办直达上架管理
     private static final String PENDING = "PENDING";
     private static final String APPROVED = "APPROVED";
     private static final String REJECTED = "REJECTED";

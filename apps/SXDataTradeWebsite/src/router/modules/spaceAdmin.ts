@@ -90,17 +90,25 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '申请详情', activeMenu: '/space-admin/space/apply' }
       },
       // ---- W1：上架（P06 审批 / P07 管理）与运营中心（P05），静态登记保证待办直达可用 ----
+      // R7 W1 F-5：P06 上下架审批并入 P07。待办 route_path 仍为 /space-admin/shelf/audit?applyId=… → redirect 到上架管理并保留 query
       {
         path: 'shelf/audit',
         name: 'ShelfAudit',
-        component: () => import('@/views/spaceAdmin/shelf/audit/index.vue'),
-        meta: { title: '上下架审批', activeMenu: '/space-admin/shelf/audit' }
+        redirect: (to) => ({ path: '/space-admin/shelf/manage', query: to.query }),
+        meta: { title: '上下架审批', activeMenu: '/space-admin/shelf/manage' }
       },
       {
         path: 'shelf/manage',
         name: 'ShelfManage',
         component: () => import('@/views/spaceAdmin/shelf/manage/index.vue'),
         meta: { title: '上架管理', activeMenu: '/space-admin/shelf/manage' }
+      },
+      // ---- R7 W1 F-3：子空间新闻管理（菜单 2015，path space-news） ----
+      {
+        path: 'space/space-news',
+        name: 'SpaceNews',
+        component: () => import('@/views/spaceAdmin/space/news/index.vue'),
+        meta: { title: '子空间新闻', activeMenu: '/space-admin/space/space-news' }
       },
       {
         path: 'space/operation-center',

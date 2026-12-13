@@ -8,7 +8,8 @@
               单张 ts-card「配置信息」（右上 选择子空间 + 生效状态 pill）→ 区块「基础与主题」（label-position=top 4 列：空间名称 / 标识 / 门户状态 / 门户标题 / 域名 / 标语 / Logo；主题色方案色块）
               → 页签「轮播图管理 n/5 ｜ 门户栏目 ｜ 推荐数商 n/6」→ ts-tip-bar 设计说明。
               保留 e2e 选择器：.page-head button（保存配置 / 发布）、「门户标题」el-form-item、.banner-row + input[placeholder*=标题|链接] + .el-upload-list__item、「添加 Banner」、.col-row（第 2 个按钮 = 下移、.el-switch）、.el-transfer-panel、.empty-tip。
-              TODO(UI)：稿中「推荐产品 / 推荐方案 / 空间资讯」页签无对应接口（W1 仅推荐数商），本轮不做 → 回报【需架构师】。
+              R7 F-3：新增「空间资讯」页签（只读本空间最新 5 条 + 置顶标记 + 「管理新闻 →」→ /space-admin/space/space-news）。
+              TODO(UI)：稿中「推荐产品 / 推荐方案」页签无对应接口，本轮不做 → 回报【需架构师】。
   当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
@@ -124,6 +125,24 @@
                 </template>
               </el-transfer>
             </el-tab-pane>
+
+            <!-- R7 W1 F-3：空间资讯（只读：本空间最新 5 条 + 置顶标记；管理在「子空间新闻」页） -->
+            <el-tab-pane name="news">
+              <template #label>空间资讯<span class="pc-tab-count">{{ newsTotal }}</span></template>
+              <div class="pc-tab-head">
+                <span class="pc-tab-desc">门户「新闻中心」展示已发布新闻；此处只读预览本空间最新 5 条。</span>
+                <el-link type="primary" :underline="false" class="pc-news-manage" @click="goNews">管理新闻 →</el-link>
+              </div>
+              <div v-if="newsRows.length" class="news-list">
+                <div v-for="n in newsRows" :key="n.newsId" class="news-row">
+                  <span v-if="n.topFlag === '1'" class="ts-tag ts-tag--warning">置顶</span>
+                  <span :class="pillClass(n.publishStatus)">{{ newsStatusLabel(n.publishStatus) }}</span>
+                  <span class="news-row__title ts-cell-title">{{ n.title }}</span>
+                  <span class="news-row__meta">{{ n.source || '—' }} · {{ fmtTime(n.publishTime || n.updateTime) }} · 阅读 {{ n.readCount ?? 0 }}</span>
+                </div>
+              </div>
+              <div v-else class="ts-empty empty-tip">暂无新闻，点击「管理新闻 →」发布第一条</div>
+            </el-tab-pane>
           </el-tabs>
         </div>
       </div>
@@ -138,6 +157,8 @@
 <script setup lang="ts" name="SpacePortalConfig">
 import { listPartner } from '@/api/trustspace/partner';
 import { getPortalConfig, publishPortalConfig, savePortalConfig } from '@/api/trustspace/portalConfig';
+import { listSpaceNews } from '@/api/trustspace/space/news';
+import type { TsSpaceNewsVo } from '@/api/trustspace/space/news';
 import type { PortalColumn, TsPortalConfigVo } from '@/api/trustspace/portalConfig/types';
 import { INDUSTRIES, SpaceStatus, pillClass } from '@/enums/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
@@ -162,6 +183,22 @@ const origin = window.location.origin;
 
 const spaceStore = useSpaceStore();
 const space = computed(() => spaceStore.currentSpace);
+// ---------------------------------------------------------------- F-3：空间资讯页签（只读）
+const router = useRouter();
+const newsRows = ref<TsSpaceNewsVo[]>([]);
+const newsTotal = ref(0);
+const newsStatusLabel = (s?: string) => (({ DRAFT: '草稿', PUBLISHED: '已发布', OFFLINE: '已下线' }) as Record<string, string>)[s || ''] ?? s ?? '—';
+const loadNews = async () => {
+  try {
+    const r = await listSpaceNews({ pageNum: 1, pageSize: 5, orderByColumn: 'publishTime', isAsc: 'desc' } as any);
+    newsRows.value = r.rows || [];
+    newsTotal.value = r.total || 0;
+  } catch {
+    newsRows.value = [];
+    newsTotal.value = 0;
+  }
+};
+const goNews = () => router.push('/space-admin/space/space-news');
 const loading = ref(false);
 const saving = ref(false);
 const publishing = ref(false);
@@ -292,8 +329,8 @@ const preview = () => {
 };
 const switchSpace = (id: string) => spaceStore.setCurrentSpace(id);
 
-watch(() => spaceStore.currentSpaceId, load);
-onMounted(load);
+watch(() => spaceStore.currentSpaceId, () => Promise.all([load(), loadNews()]));
+onMounted(() => Promise.all([load(), loadNews()]));
 </script>
 
 <style lang="scss" scoped>
@@ -333,6 +370,8 @@ onMounted(load);
 .pc-tab-desc { font-size: 13px; color: var(--el-text-color-secondary); }
 .pc-tab-count { margin-left: 6px; font-size: 12px; color: var(--el-color-primary); }
 .col-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--el-border-color-lighter); &:last-child { border-bottom: 0; } &__name { font-size: 14px; } }
+// F-3 空间资讯只读列表（复用 col-row 节奏）
+.news-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--el-border-color-lighter); &:last-child { border-bottom: 0; } &__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } &__meta { font-size: 12px; color: var(--el-text-color-secondary); white-space: nowrap; } }
 .ts-cell-sub.inline { display: inline; }
 .banner-row {
   display: flex; align-items: flex-start; gap: 12px; padding: 12px; margin-bottom: 10px;

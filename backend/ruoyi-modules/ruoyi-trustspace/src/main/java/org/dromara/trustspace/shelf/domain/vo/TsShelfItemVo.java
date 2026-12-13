@@ -55,5 +55,10 @@ public class TsShelfItemVo implements Serializable {
     @ExcelProperty(value = "上架人")
     private String shelfUserName;
     private Long lastApplyId;
+    /** F-5：最近一次申请摘要（列表回填，不入库）—— 行内「审核」/ 批量审批判断 lastAuditStatus == PENDING */
+    private String lastApplyNo;
+    private String lastApplyType;
+    private String lastAuditStatus;
+    private String lastApplicantName;
     private Date createTime;
 }

@@ -6,7 +6,7 @@
 用途：
   真实浏览器跑通上架核心链路：
     1. ts_seller 登录 → P07 上架管理（产品页签）→ 发起上架弹窗 → 候选检索勾选本主体可上架产品 → 填说明 → 提交
-    2. ts_admin 登录 → P06 上下架审批（产品页签）→ 勾选该申请 → 批量通过
+    2. ts_admin 登录 → P07 上架管理（产品页签，R7 F-5 审批已并入）→ 行内审核弹窗 / 驳回拦截 → 勾选该对象 → 批量审批
     3. P07 在架列表（状态=在架）可见该产品；P05 运营中心概览卡渲染
     4. 匿名打开子空间门户 /space/fin/trade（W2 页面）：断言未被重定向 + 门户布局渲染 + 公开接口 /trustspace/portal/fin/trade 含该产品
     5. ts_admin 打开 P04 门户配置：改标题 + 添加 1 条 Banner（el-upload 走 route mock，沙箱无 MinIO）+ 推荐伙伴改选 2 个 → 保存
@@ -108,6 +108,13 @@ def main():
         page.wait_for_timeout(1200)
         dlg = page.locator('.el-dialog').last
         shot(page, 'p07_picker')
+        # R7 F-4：「所属行业」改「所属空间」下拉；卖方锁定本空间（禁用）且默认显示金融空间
+        assert dlg.locator('.ts-filter__label', has_text='所属空间').count() == 1, '候选弹窗应有「所属空间」下拉'
+        assert dlg.locator('.ts-filter__label', has_text='所属行业').count() == 0, '候选弹窗不应再有「所属行业」'
+        sp_sel = dlg.locator('.picker-space-select')
+        assert sp_sel.locator('.is-disabled').count() >= 1, '卖方「所属空间」下拉应禁用（锁定本空间）'
+        assert '金融' in sp_sel.inner_text(), f'卖方默认所属空间应为金融空间：{sp_sel.inner_text()}'
+        assert dlg.locator('.el-table__header').inner_text().find('所属空间') >= 0, '候选表应有「所属空间」列'
         row = dlg.locator('.el-table__row', has_text=target).first
         assert row.count(), f'候选列表未出现目标产品 {target}'
         row.locator('.el-checkbox').click()
@@ -138,22 +145,25 @@ def main():
 
         # ------------------------------------------------------------ 2. 管理员批量通过
         PHASE[0] = 'login-admin'
-        print('== 2. ts_admin 登录 → P06 批量通过')
+        print('== 2. ts_admin 登录 → P07 行内审核 / 批量审批（R7 F-5：P06 并入 P07）')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
         PHASE[0] = 'p06-audit'
+        # F-6：旧路由 /shelf/audit?tab=PRODUCT 经 redirect 到 P07 并保留 query；卖方提交后管理员首行即为该待审对象（待审优先）
         page.goto(a.base + '/space-admin/shelf/audit?tab=PRODUCT')
         page.wait_for_selector('.table-card .el-table', timeout=20000)
         page.wait_for_timeout(1200)
-        shot(page, 'p06_list')
+        assert '/space-admin/shelf/manage' in page.url, f'旧审批路由应 redirect 到上架管理：{page.url}'
+        shot(page, 'p07_audit_list')
         row = page.locator('.table-card .el-table__row', has_text=target).first
-        assert row.count(), '审批队列未看到申请'
-        assert '待审批' in row.inner_text(), '申请应为待审批'
+        assert row.count(), 'P07 未看到待审对象'
+        assert '待审批' in row.inner_text(), '对象应为待审批'
+        assert page.locator('.table-card .el-table__row').first.inner_text().find('待审批') >= 0, 'F-6：待审批对象应排在首行'
         # 审批弹窗（阶段 2 UI：P06 由抽屉改为居中 el-dialog.shelf-audit-dialog）：快照 + 流转
-        row.locator('.el-link', has_text=target).click()
+        row.locator('button', has_text='审核').click()
         page.wait_for_selector('.shelf-audit-dialog', timeout=10000)
         page.wait_for_timeout(800)
-        shot(page, 'p06_detail_dialog')
+        shot(page, 'p07_audit_dialog')
         dlg_text = page.locator('.shelf-audit-dialog').first.inner_text()
         assert '一期对象快照' in dlg_text and '流转记录' in dlg_text, '审批弹窗缺少快照 / 流转'
         page.locator('.shelf-audit-dialog .el-dialog__footer button', has_text='关闭').click()
@@ -165,23 +175,23 @@ def main():
         page.locator('.el-message-box button', has_text='确定').click()
         page.wait_for_timeout(400)
         assert page.locator('.el-message-box .el-message-box__errormsg', has_text='必填').count(), '驳回无意见应被拦截'
-        shot(page, 'p06_reject_blocked')
+        shot(page, 'p07_reject_blocked')
         page.locator('.el-message-box button', has_text='取消').click()
         page.wait_for_timeout(400)
-        # 批量通过
-        row = page.locator('.table-card .el-table__row', has_text=apply_no).first
+        # 批量审批（P07 工具行）
+        row = page.locator('.table-card .el-table__row', has_text=target).first
         row.locator('.el-checkbox').click()
         page.wait_for_timeout(300)
-        page.locator('.table-toolbar button', has_text='批量通过').click()
+        page.locator('.table-toolbar button', has_text='批量审批').click()
         page.wait_for_selector('.el-message-box', timeout=5000)
         page.locator('.el-message-box button', has_text='通过').click()
         page.wait_for_timeout(1500)
-        shot(page, 'p06_batch_approved')
-        page.locator('.query-card input').first.fill(apply_no)
+        shot(page, 'p07_batch_approved')
+        page.locator('.query-card input').first.fill(target[:6])
         page.locator('.query-card button', has_text='查询').click()
         page.wait_for_timeout(1000)
-        row = page.locator('.table-card .el-table__row', has_text=apply_no).first
-        assert row.count() and '通过' in row.inner_text() and '李明' in row.inner_text(), '批量通过后状态应为通过且含审批人'
+        row = page.locator('.table-card .el-table__row', has_text=target).first
+        assert row.count() and '在架' in row.inner_text() and '待审批' not in row.inner_text(), '批量审批后对象应为在架'
         assert sql(f"select audit_status from ts_shelf_apply where apply_no='{apply_no}'") == 'APPROVED', 'DB 中申请应为 APPROVED'
         print('   批量通过完成')
 
@@ -398,13 +408,13 @@ def main():
                                                    'contactName': 'E2E', 'contactPhone': '13900000009'}).get('data')
         sid = mgr.post('/trustspace/demand/publish', {'demandId': did, 'shelfDesc': 'E2E 发布', 'spaceId': FIN}).get('data')
         assert did and sid, 'W4 发布需求失败'
-        page.goto(a.base + '/space-admin/shelf/audit?tab=DEMAND')
+        page.goto(a.base + '/space-admin/shelf/manage?tab=DEMAND')
         page.wait_for_selector('.table-card .el-table', timeout=20000)
         page.wait_for_timeout(1200)
         row = page.locator('.table-card .el-table__row', has_text=dname).first
-        assert row.count(), 'P06 需求页签未见 W4 发布的需求'
-        shot(page, 'p06_demand_tab')
-        row.locator('button', has_text='通过').click()
+        assert row.count(), 'P07 需求页签未见 W4 发布的需求'
+        shot(page, 'p07_demand_tab')
+        row.locator('button', has_text='审核通过').click()
         page.wait_for_selector('.el-message-box', timeout=5000)
         page.locator('.el-message-box button', has_text='通过').click()
         page.wait_for_timeout(1200)
@@ -421,9 +431,9 @@ def main():
                   f"delete from ts_demand_shelf where shelf_id={sid}", f"delete from ts_demand_follow where demand_id={did}", f"delete from ts_demand where demand_id={did}"):
             sql(q)
 
-        # ------------------------------------------------------------ 8. P07 批量上架（ts_operator 选 2 条）→ P06 批量通过 → P07 两条在架 → 导出下载
+        # ------------------------------------------------------------ 8. P07 批量上架（ts_operator 选 2 条）→ P07 批量审批 → P07 两条在架 → 导出下载
         PHASE[0] = 'p07-batch'
-        print('== 8. ts_operator P07 批量发起 2 条产品上架 → ts_admin P06 批量通过 → P07 在架 + 导出')
+        print('== 8. ts_operator P07 批量发起 2 条产品上架 → ts_admin P07 批量审批 → P07 在架 + 导出')
         login(page, a.base, a.redis_pwd, 'ts_operator', 'admin123')
         page.evaluate(f"localStorage.setItem('ts-current-space-id', '{FIN}')")
         page.goto(a.base + '/space-admin/shelf/manage?objType=PRODUCT')
@@ -450,17 +460,17 @@ def main():
         print('   批量提交 2 条：', names8)
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
-        page.goto(a.base + '/space-admin/shelf/audit?tab=PRODUCT')
+        page.goto(a.base + '/space-admin/shelf/manage?tab=PRODUCT')
         page.wait_for_selector('.table-card .el-table', timeout=20000)
         page.wait_for_timeout(1200)
         for nm in names8:
             page.locator('.table-card .el-table__row', has_text=nm).first.locator('.el-checkbox').click()
             page.wait_for_timeout(200)
-        page.locator('.table-toolbar button', has_text='批量通过').click()
+        page.locator('.table-toolbar button', has_text='批量审批').click()
         page.wait_for_selector('.el-message-box', timeout=5000)
         page.locator('.el-message-box button', has_text='通过').click()
         page.wait_for_timeout(1500)
-        shot(page, 'p06_batch_approved_2')
+        shot(page, 'p07_batch_approved_2')
         assert sql(f"select count(1) from ts_shelf_apply where apply_id in ({ids8}) and audit_status='APPROVED'") == '2', '两条申请应 APPROVED'
         page.goto(a.base + '/space-admin/shelf/manage?objType=PRODUCT')
         page.wait_for_selector('.table-card .el-table', timeout=20000)
@@ -570,9 +580,8 @@ def main():
         txt = page.locator('.table-card .el-table').inner_text()
         assert '山西金信征信' in txt and '晋商银行' not in txt, '卖方应只见本主体'
         assert page.locator('.page-head button', has_text='导出上架清单').count() == 0, '卖方不应有导出按钮'
-        page.goto(a.base + '/space-admin/shelf/audit')
-        page.wait_for_timeout(2000)
-        assert '/space-admin/shelf/audit' not in page.url or page.locator('.table-toolbar button', has_text='批量通过').count() == 0, '卖方不应能批量通过'
+        # F-5：卖方在 P07 无「批量审批」按钮（ts:shelfAudit:batch）
+        assert page.locator('.table-toolbar button', has_text='批量审批').count() == 0, '卖方不应有批量审批'
         shot(page, 'p07_seller_scope')
         print('   卖方数据范围与按钮权限正确')
 
@@ -629,14 +638,14 @@ def main():
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
         page.goto(a.base + '/space-admin/shelf/audit?tab=PRODUCT&applyId=' + id13)
-        # 阶段 2 UI：P06 直达 ?applyId= 打开居中审批弹窗（.shelf-audit-dialog）
+        # R7 F-5：待办旧路由 redirect 到 P07 并保留 ?applyId= → 自动打开居中审批弹窗（.shelf-audit-dialog）
         page.wait_for_selector('.shelf-audit-dialog', timeout=20000)
         page.wait_for_timeout(1200)
         drawer = page.locator('.shelf-audit-dialog').last
         dtxt = drawer.inner_text()
-        assert '证明材料' in dtxt and 'license-3.pdf' in dtxt and 'cert-4.pdf' in dtxt, f'P06 审批弹窗应显示 2 个附件：{dtxt[:300]}'
+        assert '证明材料' in dtxt and 'license-3.pdf' in dtxt and 'cert-4.pdf' in dtxt, f'P07 审批弹窗应显示 2 个附件：{dtxt[:300]}'
         assert drawer.locator('.proof-item[href*="license-3.pdf"]').count() == 1, '附件应为可下载链接'
-        shot(page, 'p06_proof_dialog')
+        shot(page, 'p07_proof_dialog')
         # 清理（经审批驳回会留历史，这里直接 SQL 清理临时数据）
         sql(f"delete from ts_attachment where biz_type='SHELF_APPLY' and biz_id={id13}")
         sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={id13}")
@@ -681,6 +690,47 @@ def main():
         shot(page, 'p05_consult_replied')
         sql(f"delete from ts_portal_consult where consult_id={cid14}")
         print('   咨询已回复 → REPLIED；临时数据已清理')
+
+        # ------------------------------------------------------------ 15. R7 F-3：子空间新闻管理页 新增（存草稿）→ 发布 → 门户可见 → 清理
+        PHASE[0] = 'p-news'
+        print('== 15. ts_admin 子空间新闻页：新增草稿 → 列表 → 发布 → 门户 /space/fin/news 可见 → 清理')
+        page.goto(a.base + '/space-admin/space/space-news')
+        page.wait_for_selector('.table-card .el-table', timeout=20000)
+        page.wait_for_timeout(1000)
+        shot(page, 'p_news_list')
+        ntitle = f'E2E新闻{int(time.time()) % 1000000}'
+        page.locator('.page-head button', has_text='新增新闻').click()
+        page.wait_for_selector('.space-news-dialog', timeout=10000)
+        page.wait_for_timeout(600)
+        ndlg = page.locator('.space-news-dialog').last
+        ndlg.locator('.el-form-item', has_text='标题').locator('input').first.fill(ntitle)
+        ndlg.locator('.el-form-item', has_text='摘要').locator('textarea').fill('E2E 自动化新闻摘要')
+        ndlg.locator('.ql-editor').fill('E2E 自动化新闻正文')
+        shot(page, 'p_news_form')
+        ndlg.locator('.el-dialog__footer button', has_text='存草稿').click()
+        page.wait_for_timeout(1500)
+        page.locator('.query-card input').first.fill(ntitle)
+        page.locator('.query-card button', has_text='查询').click()
+        page.wait_for_timeout(1000)
+        nrow = page.locator('.table-card .el-table__row', has_text=ntitle).first
+        assert nrow.count() and '草稿' in nrow.inner_text(), '新增新闻应为草稿'
+        nrow.locator('button', has_text='发布').click()
+        page.wait_for_timeout(1500)
+        nrow = page.locator('.table-card .el-table__row', has_text=ntitle).first
+        assert nrow.count() and '已发布' in nrow.inner_text(), '发布后应为已发布'
+        shot(page, 'p_news_published')
+        nid = sql(f"select news_id from ts_space_news where title='{ntitle}' and del_flag='0' limit 1")
+        assert nid, '新闻应已入库'
+        assert sql(f"select publish_status from ts_space_news where news_id={nid}") == 'PUBLISHED', 'DB 应为 PUBLISHED'
+        # P05 运营动态应出现该新闻
+        page.goto(a.base + '/space-admin/space/operation-center')
+        page.wait_for_selector('.stat-grid', timeout=20000)
+        page.wait_for_timeout(1500)
+        assert ntitle in page.locator('.ts-timeline').first.inner_text(), 'P05 运营动态应显示新发布新闻'
+        shot(page, 'p05_news_timeline')
+        # 清理：下线 + 删除（经 SQL，避免依赖按钮顺序）
+        sql(f"delete from ts_space_news where news_id={nid}")
+        print('   新闻新增 / 发布 / P05 运营动态可见；临时数据已清理')
         browser.close()
 
     noise = ('favicon', 'sse', '/resource/sse', 'unreadCount')
