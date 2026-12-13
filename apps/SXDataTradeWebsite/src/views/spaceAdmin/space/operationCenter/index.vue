@@ -297,7 +297,7 @@ const tab = ref(checkPermi(['ts:opCenter:consult']) ? 'consults' : 'templates');
 const memberDlg = reactive({ visible: false });
 /** 空间运营快捷入口（墨刀 010 右侧 6 格；只做路由跳转） */
 const quickLinks = [
-  { title: '上架审批', desc: '审核本空间上下架申请', to: '/space-admin/shelf/audit' },
+  { title: '上架审批', desc: '审核本空间上下架申请（已并入上架管理）', to: '/space-admin/shelf/manage' },
   { title: '上架管理', desc: '在架资源 / 产品维护', to: '/space-admin/shelf/manage' },
   { title: '门户配置', desc: '标题 / Banner / 栏目 / 推荐', to: '/space-admin/space/portal-config' },
   { title: '空间总览', desc: '子空间建设进度一览', to: '/space-admin/space/overview' },
@@ -318,7 +318,7 @@ const cards = computed(() => {
     { key: 'product', label: '在架产品', value: o.productCount, unit: '项', hint: '数据产品', to: '/space-admin/shelf/manage?objType=PRODUCT' },
     { key: 'partner', label: '生态伙伴', value: o.partnerCount, unit: '家', hint: '合作中', to: '/space-admin/eco/partner' },
     { key: 'demand', label: '需求', value: o.demandCount, unit: '条', hint: '非草稿需求', to: '/space-admin/demand/pool' },
-    { key: 'pendingShelf', label: '待审批上架', value: o.pendingShelfCount, unit: '条', hint: '资源 / 产品 / 需求', to: '/space-admin/shelf/audit' },
+    { key: 'pendingShelf', label: '待审批上架', value: o.pendingShelfCount, unit: '条', hint: '资源 / 产品 / 需求', to: '/space-admin/shelf/manage' },
     { key: 'todo', label: '我的待办', value: o.pendingTodoCount, unit: '条', hint: '本空间', to: '/space-admin/workbench' }
   ];
 });

@@ -19,6 +19,7 @@ import org.dromara.trustspace.phase1.dto.P1ResourceDTO;
 import org.dromara.trustspace.phase1.gateway.Phase1ProductGateway;
 import org.dromara.trustspace.phase1.gateway.Phase1ResourceGateway;
 import org.dromara.trustspace.reslib.service.support.ReslibEnricher;
+import org.dromara.trustspace.shelf.domain.TsShelfApply;
 import org.dromara.trustspace.shelf.domain.TsShelfItem;
 import org.dromara.trustspace.shelf.domain.bo.TsShelfCandidateQueryBo;
 import org.dromara.trustspace.shelf.domain.bo.TsShelfItemQueryBo;
@@ -45,6 +46,8 @@ import java.util.stream.Collectors;
  * <p>
  * 版本：v2.1.0  创建：AI研发（W1）  日期：2026-12-11
  * 修改记录：2026-12-13 v2.1.0 架构师 F-4：候选按目标空间展示（空间行业过滤 + 访问权校验 + 回填 spaceId/spaceName）
+ *          2026-12-13 v2.2.0 W1 F-5/F-6：P06 并入 P07 —— 列表默认排序「待审批（AUDITING / 待审下架）优先 → 更新时间倒序」；
+ *                     Vo 回填最近一次申请（lastApplyNo / lastApplyType / lastAuditStatus / lastApplicantName）供行内「审核」与批量审批
  *
  * @author AI研发
  */
@@ -73,7 +76,30 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
         LambdaQueryWrapper<TsShelfItem> lqw = buildWrapper(bo);
         applyOrder(lqw, pageQuery);
         Page<TsShelfItemVo> page = itemMapper.selectVoPage(pageQuery.build(), lqw);
+        fillLastApply(page.getRecords());
         return TableDataInfo.build(page);
+    }
+
+    /** F-5：回填最近一次申请摘要（P07 行内「审核」/ 批量审批依赖 lastAuditStatus == PENDING） */
+    private void fillLastApply(List<TsShelfItemVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(TsShelfItemVo::getLastApplyId).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        Map<Long, TsShelfApply> applies = applyMapper.selectList(Wrappers.<TsShelfApply>lambdaQuery().in(TsShelfApply::getApplyId, ids))
+            .stream().collect(Collectors.toMap(TsShelfApply::getApplyId, a -> a, (a, b) -> a));
+        for (TsShelfItemVo vo : rows) {
+            TsShelfApply a = vo.getLastApplyId() == null ? null : applies.get(vo.getLastApplyId());
+            if (a != null) {
+                vo.setLastApplyNo(a.getApplyNo());
+                vo.setLastApplyType(a.getApplyType());
+                vo.setLastAuditStatus(a.getAuditStatus());
+                vo.setLastApplicantName(a.getApplicantName());
+            }
+        }
     }
 
     @Override
@@ -284,7 +310,10 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
                 default -> lqw.orderBy(true, asc, TsShelfItem::getShelfTime);
             }
         } else {
-            lqw.orderByDesc(TsShelfItem::getShelfTime).orderByDesc(TsShelfItem::getCreateTime);
+            // F-5/F-6 默认排序：待审批（在架 AUDITING，或最近申请仍 PENDING 的待审下架）优先，其后按更新时间倒序
+            lqw.last("order by case when shelf_status = 'AUDITING' or exists (select 1 from ts_shelf_apply a "
+                + "where a.apply_id = ts_shelf_item.last_apply_id and a.audit_status = 'PENDING' and a.del_flag = '0') then 0 else 1 end, "
+                + "update_time desc nulls last, create_time desc");
         }
         pageQuery.setOrderByColumn(null);
     }

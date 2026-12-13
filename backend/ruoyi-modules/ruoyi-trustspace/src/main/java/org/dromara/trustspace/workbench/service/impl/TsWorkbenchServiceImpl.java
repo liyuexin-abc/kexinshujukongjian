@@ -90,7 +90,7 @@ public class TsWorkbenchServiceImpl implements ITsWorkbenchService {
         vo.setMetrics(List.of(
             MetricVo.of("shelfResource", "已上架资源数", shelfRes, null, "COUNT", "/space-admin/shelf/manage?tab=RESOURCE", "ts:shelf:list"),
             MetricVo.of("shelfProduct", "已上架产品数", shelfPrd, null, "COUNT", "/space-admin/shelf/manage?tab=PRODUCT", "ts:shelf:list"),
-            MetricVo.of("pendingShelf", "待处理上架申请", pendingShelf, null, "COUNT", "/space-admin/shelf/audit", "ts:shelfAudit:list"),
+            MetricVo.of("pendingShelf", "待处理上架申请", pendingShelf, null, "COUNT", "/space-admin/shelf/manage", "ts:shelfAudit:list"),
             MetricVo.of("orderCount", "累计订单数", cur.getOrderCount(), prev.getOrderCount(), "COUNT", null, null),
             MetricVo.of("orderAmount", "交易额（元）", cur.getOrderAmount(), prev.getOrderAmount(), "AMOUNT", null, null),
             MetricVo.of("newDemand", "新增需求数", newDemand, prevDemand, "COUNT", "/eco-admin/demand/library", "ts:demand:list"),

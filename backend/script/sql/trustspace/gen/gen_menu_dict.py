@@ -61,9 +61,10 @@ def dir_menu(mid, name, parent, path, icon, order, roles):
     MENUS.append(dict(id=mid, name=name, parent=parent, path=path, component=None,
                       type='M', perms=None, icon=icon, order=order, roles=roles))
 
-def page(mid, name, parent, path, component, perms, icon, order, roles, buttons):
+def page(mid, name, parent, path, component, perms, icon, order, roles, buttons, visible='0'):
+    # visible：sys_menu.visible（'0' 显示 / '1' 隐藏）；R7 W1 F-5：2101 审批页并入 P07 后保留权限码但隐藏菜单
     MENUS.append(dict(id=mid, name=name, parent=parent, path=path, component=component,
-                      type='C', perms=perms, icon=icon, order=order, roles=roles))
+                      type='C', perms=perms, icon=icon, order=order, roles=roles, visible=visible))
     base = perms.rsplit(':', 1)[0]
     for seq, bname, suffix, broles in buttons:
         MENUS.append(dict(id=mid * 100 + seq, name=bname, parent=mid, path='', component=None,
@@ -113,8 +114,8 @@ page(2013, '门户配置', 2010, 'portal-config', 'spaceAdmin/space/portalConfig
          (4, '勾选推荐数仓', 'recommend', ADMIN_LIKE | {14}),
          (5, '预览门户效果', 'preview', ALL_STAFF),
      ])
-# ---- 阶段 C.5（架构师）：F-3 子空间新闻（P04 门户配置「新闻中心」页签；页面复用 portalConfig，仅登记按钮权限，菜单隐藏） ----
-page(2015, '子空间新闻', 2010, 'space-news', 'spaceAdmin/space/portalConfig/index', 'ts:spaceNews:list', 'documentation', 9,
+# ---- 阶段 C.5（架构师）：F-3 子空间新闻；R7 W1：独立管理页 views/spaceAdmin/space/news/index.vue ----
+page(2015, '子空间新闻', 2010, 'space-news', 'spaceAdmin/space/news/index', 'ts:spaceNews:list', 'documentation', 9,
      ALL_STAFF, [
          (1, '查看新闻', 'query', ALL_STAFF),
          (2, '新增新闻', 'add', ADMIN_LIKE | {14}),
@@ -134,7 +135,8 @@ page(2014, '子空间运营中心', 2010, 'operation-center', 'spaceAdmin/space/
      ])
 
 dir_menu(2100, '上架', 2000, 'shelf', 'shopping', 3, ALL_STAFF | SELLER_LIKE)
-page(2101, '上下架审批', 2100, 'audit', 'spaceAdmin/shelf/audit/index', 'ts:shelfAudit:list', 'checkbox', 1,
+# ---- R7 W1 F-5：P06 并入 P07。菜单 2101 保留（9 个 ts:shelfAudit:* 权限码后端 @SaCheckPermission 与待办 perms 在用，不得改名），改为隐藏菜单 ----
+page(2101, '上下架审批（已并入上架管理）', 2100, 'audit', 'spaceAdmin/shelf/manage/index', 'ts:shelfAudit:list', 'checkbox', 1,
      ADMIN_LIKE, [
          (1, '查看审批队列', 'query', ADMIN_LIKE),
          (2, '审批通过', 'approve', ADMIN_LIKE),
@@ -145,7 +147,7 @@ page(2101, '上下架审批', 2100, 'audit', 'spaceAdmin/shelf/audit/index', 'ts
          (7, '驳回需求', 'demandReject', ADMIN_LIKE),
          (8, '下架需求', 'demandOffline', ADMIN_LIKE),
          (9, '导出审批清单', 'export', ADMIN_LIKE),
-     ])
+     ], visible='1')
 page(2102, '上架管理', 2100, 'manage', 'spaceAdmin/shelf/manage/index', 'ts:shelf:list', 'list', 2,
      ALL_STAFF | SELLER_LIKE, [
          (1, '查看已上架对象列表', 'query', ALL_STAFF | SELLER_LIKE),
@@ -528,7 +530,7 @@ def gen_menu_role():
             "insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, "
             "menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values "
             f"({m['id']}, {q(m['name'])}, {m['parent']}, {m['order']}, {q(m['path'])}, {q(m['component'])}, null, '{is_frame}', '{is_cache}', "
-            f"'{m['type']}', '0', '0', {q(m['perms'])}, {q(m['icon'])}, 103, 1, {NOW}, null, null, '');"
+            f"'{m['type']}', '{m.get('visible', '0')}', '0', {q(m['perms'])}, {q(m['icon'])}, 103, 1, {NOW}, null, null, '');"
         )
     lines += ["", "-- ---------------- 角色 ----------------",
               "delete from sys_user_role where role_id between 11 and 17;",

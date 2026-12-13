@@ -97,6 +97,11 @@ export interface TsShelfItemVo {
   shelfUserId?: number | string;
   shelfUserName?: string;
   lastApplyId?: number | string;
+  /** R7 F-5：最近一次申请摘要（后端列表回填）—— 行内「审核」/ 批量审批判断 lastAuditStatus === 'PENDING' */
+  lastApplyNo?: string;
+  lastApplyType?: 'ON' | 'OFF' | string;
+  lastAuditStatus?: string;
+  lastApplicantName?: string;
   createTime?: string;
 }
 

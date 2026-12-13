@@ -1,26 +1,30 @@
 <!--
   标题：      spaceAdmin/shelf/manage/index.vue
-  功能：      P07 上架管理：资源 / 产品 / 需求 三页签；在架列表（状态筛选 / 关键字 / 排序）；「发起上架」候选检索弹窗（批量）；在架详情抽屉；
-              发起下架（单条 / 批量）；导出上架清单；「我的申请」快捷查看本人上下架申请。卖方 / 服务商仅见本主体对象（后端数据权限）。
-  说明：      数据来源 /trustspace/shelf/item/*、/trustspace/shelf/candidate/*、/trustspace/shelf/apply/*；需求页签为需求超市在架需求只读（上架需求由 W4 需求域发起）。
+  功能：      P07 上架管理（R7 F-5/F-6：原 P06 上下架审批并入本页）：资源 / 产品 / 需求 三页签；列表 = 本空间全部对象（管理员 / 运营看全部，卖方 / 服务商仅本主体），
+              默认排序「待审批优先 → 更新时间倒序」（后端）；行内：待审批行「审核（复用 ApplyDetailDialog .shelf-audit-dialog，弹窗内通过 / 驳回）/ 驳回 / 详情」，
+              在架行「详情 / 门户查看 / 下架申请」；工具行「批量审批（ts:shelfAudit:batch）/ 发起下架 / 我的申请」；页头「导出审批清单（ts:shelfAudit:export）/ 导出上架清单 / 发起上架」；
+              需求页签：审核通过 / 驳回 / 下架（/trustspace/shelf/demand/*，ts:shelfAudit:demand*）。支持 ?applyId= 直达打开审核弹窗（待办）与 ?tab= / ?objType= 定位页签。
+  说明：      数据来源 /trustspace/shelf/item/*（Vo 回填 lastApplyNo / lastApplyType / lastAuditStatus / lastApplicantName）、/trustspace/shelf/apply/*、/trustspace/shelf/candidate/*、/trustspace/shelf/demand/*。
   说明（UI）：【阶段 2 UI】按墨刀 _materials/ui/modao/space/016_P07-上架管理.png 照抄 P06 样板骨架：ts-page → ts-page-head（右侧空间 ts-tag + 导出 / 发起上架）→
               单张 ts-card--tabs（页签 → 状态速览 stat-card → ts-filter 4 列 → 工具行「查询 重置 ｜ 发起下架 我的申请」+ 共 N 条 → ts-table 无 border → 分页）→ ts-tip-bar。
               列顺序对齐稿：名称 / 类型 / 归属空间 / 提供方 / 状态 / 上架时间 / 操作（详情 · 门户查看 · 下架申请）。在架详情 / 发起下架 / 我的申请均改为居中 ts-dialog。
               保留 .query-card / .table-card / .table-toolbar / .page-head / .stat-card 类名（AppMain 内滚 + e2e_w1_shelf.py）。
-  当前版本：   3.0
+  当前版本：   4.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
+    - 2026-12-13：R7 F-5/F-6 取消 P06，审批能力并入本页（审核 / 驳回 / 批量审批 / 导出审批清单 / 需求审核 / ?applyId 直达）
 -->
 <template>
   <div class="ts-page list-page">
     <div class="ts-page-head page-head">
       <div class="ts-page-head__main">
         <div class="ts-page-head__title page-head__title">上架管理</div>
-        <div class="ts-page-head__desc page-head__desc">已归属本空间的在架数据资源、数据产品与数据需求；支持发起上下架申请（需子空间运营审批）。</div>
+        <div class="ts-page-head__desc page-head__desc">本空间全部数据资源、数据产品与数据需求的上架 / 审批 / 下架一站式管理；待审批对象置顶，管理员可在行内直接审核。</div>
       </div>
       <div class="ts-page-head__extra">
         <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+        <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelfAudit:export']" @click="handleExportAudit">导出审批清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:export']" @click="handleExport">导出上架清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:add', 'ts:shelf:batchAdd']" type="primary" @click="picker.visible = true">+ 发起上架</el-button>
       </div>
@@ -28,9 +32,9 @@
 
     <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="tab" @tab-change="onTabChange">
-        <el-tab-pane name="RESOURCE"><template #label>数据资源<span v-if="tab === 'RESOURCE' && total" class="ml-1">（{{ total }}）</span></template></el-tab-pane>
-        <el-tab-pane name="PRODUCT"><template #label>数据产品<span v-if="tab === 'PRODUCT' && total" class="ml-1">（{{ total }}）</span></template></el-tab-pane>
-        <el-tab-pane name="DEMAND"><template #label>数据需求<span v-if="tab === 'DEMAND' && dTotal" class="ml-1">（{{ dTotal }}）</span></template></el-tab-pane>
+        <el-tab-pane name="RESOURCE"><template #label>数据资源<el-badge v-if="pendingCount.RESOURCE" :value="pendingCount.RESOURCE" class="ml-1" /></template></el-tab-pane>
+        <el-tab-pane name="PRODUCT"><template #label>数据产品<el-badge v-if="pendingCount.PRODUCT" :value="pendingCount.PRODUCT" class="ml-1" /></template></el-tab-pane>
+        <el-tab-pane name="DEMAND"><template #label>数据需求<el-badge v-if="pendingCount.DEMAND" :value="pendingCount.DEMAND" class="ml-1" /></template></el-tab-pane>
       </el-tabs>
 
       <!-- ============ 资源 / 产品 ============ -->
@@ -73,17 +77,20 @@
               <el-button type="primary" :loading="loading" @click="search">查询</el-button>
               <el-button @click="handleReset">重置</el-button>
               <el-divider direction="vertical" />
+              <el-button v-hasPermi="['ts:shelfAudit:batch']" :disabled="!selectedPending.length" :loading="batching" @click="handleBatchApprove">
+                批量审批<span v-if="selectedPending.length">（{{ selectedPending.length }}）</span>
+              </el-button>
               <el-button v-hasPermi="['ts:shelf:offline']" :disabled="!selectedOn.length" :loading="batching" @click="handleBatchOff">
                 发起下架<span v-if="selectedOn.length">（{{ selectedOn.length }}）</span>
               </el-button>
               <el-button @click="openMyApplies">我的申请</el-button>
             </div>
-            <div class="ts-table-toolbar__right">共 {{ total }} 条</div>
+            <div class="ts-table-toolbar__right">共 {{ total }} 条，待审批优先</div>
           </div>
         </div>
 
         <el-table ref="tableRef" v-loading="loading" :data="rows" class="ts-table" row-key="itemId" @selection-change="onSelection" @sort-change="onSortChange">
-          <el-table-column type="selection" width="44" :selectable="(row: TsShelfItemVo) => row.shelfStatus === 'ON'" />
+          <el-table-column type="selection" width="44" :selectable="(row: TsShelfItemVo) => isPending(row) || row.shelfStatus === 'ON'" />
           <el-table-column prop="objName" label="名称" min-width="220" sortable="custom">
             <template #default="{ row }">
               <el-link type="primary" :underline="false" class="ts-cell-title" @click="openDetail(row.itemId)">{{ row.objName }}</el-link>
@@ -98,7 +105,10 @@
           </el-table-column>
           <el-table-column prop="subjectName" label="提供方" min-width="160" show-overflow-tooltip />
           <el-table-column prop="shelfStatus" label="状态" width="100" sortable="custom">
-            <template #default="{ row }"><span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span></template>
+            <template #default="{ row }">
+              <span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span>
+              <span v-if="isPending(row)" class="ts-cell-sub">待审批 · {{ row.lastApplyType === 'OFF' ? '下架申请' : '上架申请' }}<template v-if="row.lastApplicantName"> · {{ row.lastApplicantName }}</template></span>
+            </template>
           </el-table-column>
           <el-table-column prop="shelfTime" label="上架时间" width="150" sortable="custom">
             <template #default="{ row }">{{ fmtTime(row.shelfTime) }}<span v-if="row.shelfUserName" class="ts-cell-sub">{{ row.shelfUserName }}</span></template>
@@ -106,11 +116,19 @@
           <el-table-column label="操作" width="170" fixed="right">
             <template #default="{ row }">
               <div class="ts-ops">
-                <el-button v-hasPermi="['ts:shelf:detail']" link type="primary" @click="openDetail(row.itemId)">详情</el-button>
-                <el-button v-if="row.shelfStatus === 'ON' && portalHref(row)" link type="primary" @click="openPortal(row)">门户查看</el-button>
-                <el-button v-if="row.shelfStatus === 'ON'" v-hasPermi="['ts:shelf:offline']" link type="danger" @click="handleOff(row)">下架申请</el-button>
-                <el-button v-else-if="row.shelfStatus === 'AUDITING' && row.lastApplyId" link type="primary" @click="openApply(row.lastApplyId)">审批中</el-button>
-                <el-button v-else-if="row.shelfStatus === 'OFF'" v-hasPermi="['ts:shelf:add']" link type="primary" @click="handleReOn(row)">重新上架</el-button>
+                <!-- 待审批行（F-5）：审核（弹窗内通过 / 驳回）· 驳回 · 详情；无审批权限者看「审批中」 -->
+                <template v-if="isPending(row)">
+                  <el-button v-if="canApprove" link type="primary" @click="openApply(row.lastApplyId!)">审核</el-button>
+                  <el-button v-else link type="primary" @click="openApply(row.lastApplyId!)">审批中</el-button>
+                  <el-button v-if="canReject" link type="danger" @click="handleReject(row)">驳回</el-button>
+                  <el-button v-hasPermi="['ts:shelf:detail']" link type="primary" @click="openDetail(row.itemId)">详情</el-button>
+                </template>
+                <template v-else>
+                  <el-button v-hasPermi="['ts:shelf:detail']" link type="primary" @click="openDetail(row.itemId)">详情</el-button>
+                  <el-button v-if="row.shelfStatus === 'ON' && portalHref(row)" link type="primary" @click="openPortal(row)">门户查看</el-button>
+                  <el-button v-if="row.shelfStatus === 'ON'" v-hasPermi="['ts:shelf:offline']" link type="danger" @click="handleOff(row)">下架申请</el-button>
+                  <el-button v-else-if="row.shelfStatus === 'OFF'" v-hasPermi="['ts:shelf:add']" link type="primary" @click="handleReOn(row)">重新上架</el-button>
+                </template>
               </div>
             </template>
           </el-table-column>
@@ -118,7 +136,7 @@
         <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
       </template>
 
-      <!-- ============ 需求（需求超市在架需求，只读） ============ -->
+      <!-- ============ 需求（需求超市：审核通过 / 驳回 / 下架，F-5 并入） ============ -->
       <template v-else>
         <div class="ts-filter query-card" style="--ts-filter-cols: 4">
           <div class="ts-filter__grid">
@@ -127,7 +145,13 @@
               <el-input v-model="dq.keyword" placeholder="需求名称 / 编号" clearable maxlength="50" @keyup.enter="dSearch" />
             </div>
             <div class="ts-filter__row">
-              <label class="ts-filter__label">状态</label>
+              <label class="ts-filter__label">审核状态</label>
+              <el-select v-model="dq.auditStatusList" multiple collapse-tags clearable placeholder="全部">
+                <el-option v-for="s in ts_audit_status" :key="s.value" :label="s.label" :value="s.value" />
+              </el-select>
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">在架状态</label>
               <el-select v-model="dq.shelfStatusList" multiple collapse-tags clearable placeholder="全部">
                 <el-option v-for="s in ts_shelf_status" :key="s.value" :label="s.label" :value="s.value" />
               </el-select>
@@ -146,21 +170,36 @@
             <template #default="{ row }"><span class="ts-cell-title">{{ row.demandName || `需求 #${row.demandId}` }}</span><span class="ts-cell-sub">{{ row.demandNo }}</span></template>
           </el-table-column>
           <el-table-column label="类型" width="90"><template #default><span class="ts-tag ts-tag--warning">需求</span></template></el-table-column>
-          <el-table-column label="归属空间" min-width="170">
+          <el-table-column label="归属空间" min-width="150">
             <template #default><span v-if="space"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span></template>
           </el-table-column>
           <el-table-column prop="proposerName" label="提出方" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="urgency" label="紧急度" width="90"><template #default="{ row }">{{ dictLabel(ts_urgency, row.urgency) }}</template></el-table-column>
-          <el-table-column prop="shelfStatus" label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span></template></el-table-column>
+          <el-table-column prop="urgency" label="紧急度" width="90">
+            <template #default="{ row }"><span class="ts-tag" :class="urgencyClass(row.urgency)">{{ dictLabel(ts_urgency, row.urgency) }}</span></template>
+          </el-table-column>
+          <el-table-column prop="auditStatus" label="审核状态" width="100"><template #default="{ row }"><span :class="pillClass(row.auditStatus)">{{ dictLabel(ts_audit_status, row.auditStatus) }}</span></template></el-table-column>
+          <el-table-column prop="shelfStatus" label="在架状态" width="100"><template #default="{ row }"><span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span></template></el-table-column>
           <el-table-column prop="publishTime" label="上架时间" width="150"><template #default="{ row }">{{ fmtTime(row.publishTime) }}</template></el-table-column>
           <el-table-column prop="validUntil" label="有效期至" width="110" />
+          <el-table-column prop="auditRemark" label="审核意见" min-width="140" show-overflow-tooltip />
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <div class="ts-ops">
+                <template v-if="row.auditStatus === 'PENDING'">
+                  <el-button v-hasPermi="['ts:shelfAudit:demandApprove']" link type="primary" @click="handleDemandApprove(row)">审核通过</el-button>
+                  <el-button v-hasPermi="['ts:shelfAudit:demandReject']" link type="danger" @click="handleDemandReject(row)">驳回</el-button>
+                </template>
+                <el-button v-else-if="row.shelfStatus === 'ON'" v-hasPermi="['ts:shelfAudit:demandOffline']" link type="danger" @click="handleDemandOffline(row)">下架</el-button>
+              </div>
+            </template>
+          </el-table-column>
         </el-table>
         <pagination v-show="dTotal > 0" v-model:page="dPageNum" v-model:limit="dPageSize" :total="dTotal" @pagination="dLoad" />
       </template>
     </div>
 
     <div class="ts-tip-bar">
-      <span>设计说明：列表为一期已上架对象叠加本空间在架状态过滤后的视图，页面本身无新表；<b>「审批中」复用上下架审批流程</b>；需求超市上架由需求域「需求库」发起，此处只读，审核在「上下架审批 · 数据需求」完成。</span>
+      <span>规则说明：审批通过仅改变对象在本空间门户的归属与展示，<b>不改变基础支撑平台的登记 / 凭证状态</b>；驳回须填写意见，申请人可在「我的申请」查看并重新发起；需求超市上架由需求域「需求库」或门户「发布需求」发起，审核在「数据需求」页签完成。</span>
     </div>
 
     <!-- 我的申请 -->
@@ -184,9 +223,13 @@
 </template>
 
 <script setup lang="ts" name="ShelfManage">
-import { listDemandShelf, listShelfApply, listShelfItem, offShelfItem, SHELF_ITEM_EXPORT_URL, submitShelfApply } from '@/api/trustspace/shelf';
+import {
+  approveDemandShelf, batchApproveShelfApply, listDemandShelf, listShelfApply, listShelfItem, normalizeShelfQuery, offlineDemandShelf, offShelfItem,
+  rejectDemandShelf, rejectShelfApply, SHELF_APPLY_EXPORT_URL, SHELF_ITEM_EXPORT_URL, submitShelfApply
+} from '@/api/trustspace/shelf';
 import type { TsDemandShelfQuery, TsDemandShelfVo, TsShelfApplyVo, TsShelfItemQuery, TsShelfItemVo } from '@/api/trustspace/shelf/types';
 import { pillClass } from '@/enums/trustspace';
+import { checkPermi } from '@/utils/permission';
 import { usePageList } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { fmtTime } from '@/utils/trustspace/format';
@@ -200,9 +243,15 @@ import ShelfOffDialog from '../components/ShelfOffDialog.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_shelf_status, ts_apply_type, ts_audit_status, ts_urgency } = toRefs<any>(proxy?.useDict('ts_shelf_status', 'ts_apply_type', 'ts_audit_status', 'ts_urgency'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
+const urgencyClass = (u?: string) => (({ URGENT: 'ts-tag--danger', HIGH: 'ts-tag--warning', MEDIUM: '', LOW: 'ts-tag--grey' }) as Record<string, string>)[u || ''] ?? 'ts-tag--grey';
 const route = useRoute();
 const spaceStore = useSpaceStore();
 const space = computed(() => spaceStore.currentSpace);
+// F-5：审批能力（原 P06）—— 权限码不变
+const canApprove = checkPermi(['ts:shelfAudit:approve']);
+const canReject = checkPermi(['ts:shelfAudit:reject']);
+/** 待审批行：在架 AUDITING（上架申请中）或最近一次申请仍 PENDING（待审下架） */
+const isPending = (row: TsShelfItemVo) => !!row.lastApplyId && (row.shelfStatus === 'AUDITING' || row.lastAuditStatus === 'PENDING');
 /** 门户详情路径：/space/{slug}/trade/{product|resource}/{objId}（slug 取空间 portalUrl 第二段） */
 const portalHref = (row: TsShelfItemVo) => {
   const slug = (space.value?.portalUrl || '').split('/')[2];
@@ -214,6 +263,19 @@ type Tab = 'RESOURCE' | 'PRODUCT' | 'DEMAND';
 const tab = ref<Tab>('RESOURCE');
 const tableRef = ref<TableInstance>();
 const dateRange = ref<[string, string] | null>(null);
+/** 页签角标：待审批数（无权限 403 / 失败记 0，不抛未处理异常） */
+const pendingCount = reactive<Record<Tab, number>>({ RESOURCE: 0, PRODUCT: 0, DEMAND: 0 });
+const safeTotal = (p: Promise<{ total?: number }>) => p.then((r) => r.total || 0).catch(() => 0);
+const refreshPending = async () => {
+  const [r, p, d] = await Promise.all([
+    safeTotal(listShelfApply({ pageNum: 1, pageSize: 1, objType: 'RESOURCE', auditStatusList: ['PENDING'] })),
+    safeTotal(listShelfApply({ pageNum: 1, pageSize: 1, objType: 'PRODUCT', auditStatusList: ['PENDING'] })),
+    safeTotal(listDemandShelf({ pageNum: 1, pageSize: 1, auditStatusList: ['PENDING'] }))
+  ]);
+  pendingCount.RESOURCE = r;
+  pendingCount.PRODUCT = p;
+  pendingCount.DEMAND = d;
+};
 
 // ---------------------------------------------------------------- 在架列表
 const { loading, rows, total, pageNum, pageSize, query, load, search, reset, onSortChange, buildParams } = usePageList<TsShelfItemQuery, TsShelfItemVo>({
@@ -237,8 +299,70 @@ const refreshStats = async () => {
 
 const selected = ref<TsShelfItemVo[]>([]);
 const onSelection = (list: TsShelfItemVo[]) => { selected.value = list; };
-const selectedOn = computed(() => selected.value.filter((r) => r.shelfStatus === 'ON'));
+const selectedOn = computed(() => selected.value.filter((r) => r.shelfStatus === 'ON' && !isPending(r)));
+const selectedPending = computed(() => selected.value.filter((r) => isPending(r)));
 const batching = ref(false);
+
+// ---------------------------------------------------------------- 审批（F-5：原 P06 能力，接口 / 权限码不变）
+const promptReason = async (title: string, msg: string) => {
+  try {
+    const { value } = await ElMessageBox.prompt(msg, title, {
+      inputType: 'textarea', inputPlaceholder: '请填写意见（必填，≤500 字）', confirmButtonText: '确定', cancelButtonText: '取消',
+      inputValidator: (v: string) => (!!v && !!v.trim() && v.trim().length <= 500) || '意见必填且不超过 500 字'
+    });
+    return (value || '').trim();
+  } catch { return null; }
+};
+const handleReject = async (row: TsShelfItemVo) => {
+  if (!row.lastApplyId) return;
+  const remark = await promptReason('驳回申请', `驳回「${row.objName}」的${row.lastApplyType === 'OFF' ? '下架' : '上架'}申请，请填写驳回意见：`);
+  if (remark === null) return;
+  await rejectShelfApply({ applyId: row.lastApplyId, remark });
+  ElMessage.success('已驳回');
+  await afterChange();
+};
+const handleBatchApprove = async () => {
+  const ids = selectedPending.value.map((r) => r.lastApplyId!).filter(Boolean);
+  if (!ids.length) return;
+  try {
+    await ElMessageBox.confirm(`确定批量通过选中的 ${ids.length} 条待审批申请？任一条失败将整体回滚。`, '批量审批', { type: 'warning', confirmButtonText: '通过' });
+  } catch { return; }
+  batching.value = true;
+  try {
+    const n = (await batchApproveShelfApply({ applyIds: ids, remark: '批量通过' })).data;
+    ElMessage.success(`已通过 ${n} 条`);
+    tableRef.value?.clearSelection();
+    await afterChange();
+  } finally {
+    batching.value = false;
+  }
+};
+const handleExportAudit = () => {
+  const params = normalizeShelfQuery({ pageNum: 1, pageSize: 100, objType: tab.value === 'DEMAND' ? undefined : tab.value, keyword: query.keyword || undefined });
+  proxy?.download(SHELF_APPLY_EXPORT_URL, params, `上下架审批清单_${tab.value}_${Date.now()}.xlsx`);
+};
+const handleDemandApprove = async (row: TsDemandShelfVo) => {
+  try {
+    await ElMessageBox.confirm(`确定通过需求「${row.demandName}」发布到需求超市？`, '审核通过', { type: 'info', confirmButtonText: '通过' });
+  } catch { return; }
+  await approveDemandShelf({ shelfId: row.shelfId });
+  ElMessage.success('审核通过');
+  await afterChange();
+};
+const handleDemandReject = async (row: TsDemandShelfVo) => {
+  const remark = await promptReason('驳回需求发布', `驳回需求「${row.demandName}」的发布申请，请填写驳回意见：`);
+  if (remark === null) return;
+  await rejectDemandShelf({ shelfId: row.shelfId, remark });
+  ElMessage.success('已驳回');
+  await afterChange();
+};
+const handleDemandOffline = async (row: TsDemandShelfVo) => {
+  const reason = await promptReason('下架需求', `将需求「${row.demandName}」从需求超市下架，请填写原因：`);
+  if (reason === null) return;
+  await offlineDemandShelf(row.shelfId, reason);
+  ElMessage.success('已下架');
+  await afterChange();
+};
 
 // 发起下架：单条 / 批量共用 ShelfOffDialog（原因可选 ≤300 字，校验不变）；逐条提交 PUT /shelf/item/{id}/off（后端无批量端点）
 const off = reactive<{ visible: boolean; items: TsShelfItemVo[] }>({ visible: false, items: [] });
@@ -297,9 +421,9 @@ const handleExport = () => {
   proxy?.download(SHELF_ITEM_EXPORT_URL, { ...buildParams(), objType: tab.value }, `上架清单_${tab.value}_${Date.now()}.xlsx`);
 };
 
-// ---------------------------------------------------------------- 需求（只读）
+// ---------------------------------------------------------------- 需求（审核 / 下架）
 const { loading: dLoading, rows: dRows, total: dTotal, pageNum: dPageNum, pageSize: dPageSize, query: dq, load: dLoad, search: dSearch, reset: dReset } =
-  usePageList<TsDemandShelfQuery, TsDemandShelfVo>({ fetcher: listDemandShelf, initialQuery: () => ({ keyword: '', shelfStatusList: [] }), immediate: false });
+  usePageList<TsDemandShelfQuery, TsDemandShelfVo>({ fetcher: listDemandShelf, initialQuery: () => ({ keyword: '', auditStatusList: [], shelfStatusList: [] }), immediate: false });
 
 // ---------------------------------------------------------------- 我的申请 / 弹窗 / 抽屉
 const mine = reactive<{ visible: boolean; loading: boolean; rows: TsShelfApplyVo[] }>({ visible: false, loading: false, rows: [] });
@@ -318,15 +442,19 @@ const applyDetail = reactive<{ visible: boolean; id?: number | string }>({ visib
 const openDetail = (id: number | string) => { detail.id = id; detail.visible = true; };
 const openApply = (id: number | string) => { applyDetail.id = id; applyDetail.visible = true; };
 
-const onTabChange = () => (tab.value === 'DEMAND' ? dSearch() : Promise.all([search(), refreshStats()]));
-const afterChange = async () => { await onTabChange(); };
+const onTabChange = () => { selected.value = []; return tab.value === 'DEMAND' ? dSearch() : Promise.all([search(), refreshStats()]); };
+const afterChange = async () => { await Promise.all([onTabChange(), refreshPending()]); };
 
-watch(() => spaceStore.currentSpaceId, () => onTabChange());
+watch(() => spaceStore.currentSpaceId, () => afterChange());
 
 onMounted(async () => {
-  if (route.query.objType === 'PRODUCT' || route.query.objType === 'DEMAND') tab.value = route.query.objType;
-  await onTabChange();
+  // 页签定位：?objType=（P07 历史）与 ?tab=（原 P06 待办 / 工作台直达）均兼容
+  const t = (route.query.tab || route.query.objType) as string | undefined;
+  if (t === 'PRODUCT' || t === 'DEMAND' || t === 'RESOURCE') tab.value = t;
+  await afterChange();
   if (route.query.itemId) openDetail(String(route.query.itemId));
+  // F-5：待办 route_path /space-admin/shelf/audit?applyId= 经路由 redirect 到本页 → 自动打开审核弹窗
+  if (route.query.applyId) openApply(String(route.query.applyId));
   if (route.query.action === 'create' && tab.value !== 'DEMAND') picker.visible = true;
 });
 </script>

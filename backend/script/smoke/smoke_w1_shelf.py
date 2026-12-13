@@ -172,6 +172,13 @@ def main():
        and sql(f"select shelf_status from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and obj_id={target['objId']}") == 'AUDITING')
     ok('详情含一期对象快照', (d.get('data', {}).get('objSnapshot') or {}).get('productId') == target['objId'], str(d)[:200])
     ok('详情 canWithdraw=true（本人）', d.get('data', {}).get('canWithdraw') is True)
+    # R7 F-6：卖方提交后，管理员 P07 产品页签 item/list 首条即为该 AUDITING 对象（待审优先排序）+ 回填最近申请摘要
+    r = admin.get('/trustspace/shelf/item/list', pageNum=1, pageSize=10, objType='PRODUCT')
+    first = (r.get('rows') or [{}])[0]
+    ok('F-6：卖方提交后管理员 item/list 首条为 AUDITING（待审优先）', r.get('code') == 200 and first.get('shelfStatus') == 'AUDITING', str(first)[:200])
+    ok('F-5：item/list 回填 lastAuditStatus=PENDING / lastApplyType=ON / lastApplicantName', first.get('lastAuditStatus') == 'PENDING'
+       and first.get('lastApplyType') == 'ON' and bool(first.get('lastApplicantName')), str(first)[:200])
+    ok('F-6：新提交对象在管理员首页可见', any(x.get('objId') == target['objId'] and x.get('shelfStatus') == 'AUDITING' for x in r.get('rows', [])))
     r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [target['objId']], 'applyType': 'ON'})
     ok('重复发起被拦截', r.get('code') != 200, str(r)[:200])
     r = seller.post('/trustspace/shelf/apply/submit', {'objType': 'PRODUCT', 'objIds': [999999], 'applyType': 'ON'})
@@ -189,7 +196,7 @@ def main():
     ok('列表手机号已脱敏', all('*' in (x.get('applicantPhone') or '*') for x in r.get('rows', [])))
 
     # ------------------------------------------------------------------ P06 审批
-    print('== 2. P06 上下架审批')
+    print('== 2. 上下架审批（R7 F-5：P06 并入 P07，接口不变）')
     r = admin.get('/trustspace/shelf/apply/list', pageNum=1, pageSize=100, auditStatusList='PENDING', objType='PRODUCT')
     ok('FIN 待审批产品申请 ≥ 2（1 种子 + 1 新）', r.get('code') == 200 and r.get('total', 0) >= 2, str(r)[:200])
     # 排除 ts_admin 自己提交的（如 reslib 冒烟预置的 CP 申请）：提交人不能审核自己
