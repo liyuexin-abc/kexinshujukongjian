@@ -23,7 +23,7 @@ PAGES = {
     'insight': ('/eco-admin/demand/insight', 'eco-admin_demand_insight', '.insight-page canvas'),
     'customer': ('/eco-admin/demand/customer', 'eco-admin_demand_customer', '.customer-page .el-table__row'),
     'performance': ('/eco-admin/crm/performance', 'eco-admin_crm_performance', '.perf-page .perf-table .el-table__row'),
-    'projectStat': ('/eco-admin/crm/projectStat', 'eco-admin_crm_projectStat', '.pstat-page .stat-card'),
+    'projectStat': ('/eco-admin/crm/project-stat', 'eco-admin_crm_project-stat', '.pstat-page .stat-card'),
 }
 
 

@@ -112,9 +112,9 @@
           <span>本期需求热点分析报告<span class="ts-card__sub ml-2">{{ summary?.periodStart }} ~ {{ summary?.periodEnd }} · 规则模板自动生成</span></span>
           <el-button size="small" @click="hotReport.visible = true">查看全文</el-button>
         </div>
-        <div class="summary-title">结论</div>
+        <div class="ts-block-title summary-title">结论</div>
         <ol class="summary-list"><li v-for="(c, i) in summary?.conclusions || []" :key="i">{{ c }}</li></ol>
-        <div class="summary-title mt-3">建议</div>
+        <div class="ts-block-title summary-title mt-3">建议</div>
         <ul class="summary-list summary-list--tip"><li v-for="(s, i) in summary?.suggestions || []" :key="i">{{ s }}</li></ul>
         <div v-if="!summary?.conclusions?.length && !summary?.suggestions?.length" class="ts-empty">期内数据不足，暂无结论</div>
       </div>
@@ -508,11 +508,6 @@ onBeforeUnmount(() => {
     min-width: 36px;
     text-align: right;
   }
-}
-.summary-title {
-  font-weight: 600;
-  margin-bottom: 6px;
-  color: var(--el-text-color-primary);
 }
 .summary-list {
   margin: 0;

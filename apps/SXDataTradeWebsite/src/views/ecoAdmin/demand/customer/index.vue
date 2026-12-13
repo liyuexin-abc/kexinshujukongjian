@@ -81,7 +81,7 @@
         <el-table-column label="客户（生态主体）" min-width="220">
           <template #default="{ row }">
             <div class="cust-cell">
-              <span class="avat" :style="{ background: industryOf(row.industryCode)?.color || 'var(--el-text-color-placeholder)' }">{{ (row.customerName || '?')[0] }}</span>
+              <span class="ts-avatar avat" :style="industryOf(row.industryCode)?.color ? { background: industryOf(row.industryCode)?.color, color: 'var(--el-color-white)' } : undefined">{{ (row.customerName || '?')[0] }}</span>
               <div class="cust-cell__main">
                 <b class="link ts-cell-title" @click="openDetail(row)">{{ row.customerName }}</b>
                 <span class="ts-cell-sub">{{ row.industryName || industryOf(row.industryCode)?.name || '—' }}{{ row.companyScale ? ' · ' + row.companyScale : '' }}</span>
@@ -371,17 +371,6 @@ onMounted(loadStats);
   &__main {
     min-width: 0;
   }
-}
-.avat {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  color: var(--el-color-white);
-  font-size: 13px;
-  flex-shrink: 0;
 }
 .act-dot {
   background: var(--el-text-color-placeholder);

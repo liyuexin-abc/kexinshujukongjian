@@ -262,12 +262,12 @@
     <!-- 章节预览弹窗（设计稿 051：居中 xl，头部标题 + 右侧下载 / 打印，正文 70vh，底部关闭） -->
     <el-dialog v-model="preview.visible" class="ts-dialog ts-dialog--xl report-preview-dialog report-preview-drawer" align-center destroy-on-close @opened="renderAllCharts">
       <template #header>
-        <div class="preview-head">
-          <span class="el-dialog__title">报告预览 · {{ preview.report?.reportTitle || '' }}</span>
-          <div v-if="preview.report" class="preview-head__actions">
+        <div class="ts-dialog__head preview-head">
+          <b class="ts-dialog__head-title">报告预览 · {{ preview.report?.reportTitle || '' }}</b>
+          <span v-if="preview.report" class="ts-dialog__head-actions preview-head__actions">
             <el-button v-hasPermi="['ts:report:download']" size="small" :disabled="!preview.report.fileReady" @click="handlePrint(preview.report.reportId)">打印</el-button>
             <el-button v-hasPermi="['ts:report:download']" type="primary" size="small" :disabled="!preview.report.fileReady" @click="handleDownload(preview.report.reportId)">下载 PDF</el-button>
-          </div>
+          </span>
         </div>
       </template>
       <template v-if="preview.report">
@@ -674,17 +674,9 @@ onMounted(async () => {
   }
 }
 
-// ---- 预览弹窗（051）：头部标题 + 右侧操作；正文 70vh；左目录 + 右「纸面」
-.preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-right: 40px;
-  &__actions {
-    display: flex;
-    gap: 8px;
-  }
+// ---- 预览弹窗（051）：头部用积木 ts-dialog__head（R7 回收本地 .preview-head 样式）；正文 70vh；左目录 + 右「纸面」
+.preview-head__actions .el-button + .el-button {
+  margin-left: 8px;
 }
 .preview-body {
   display: flex;

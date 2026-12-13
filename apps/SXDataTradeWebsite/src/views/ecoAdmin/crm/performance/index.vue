@@ -1,118 +1,173 @@
 <!--
   标题：      ecoAdmin/crm/performance/index.vue
   功能：      P12 业绩分析（生态管理端 · 商机管理，菜单 3303）
-  说明：      团队业绩 / 渠道分析两个 Tab；周期切换（本月 / 本季 / 本年 / 近 30 天 / 近 90 天 / 自定义）；排行表（签约额倒序，支持前端排序）；
-              横向对比条形图（ECharts）；W6 ts_stat_target 有 metric=sign_amount 目标时显示目标达成（团队按均摊，口径页面标注）。
-              数据范围按角色收敛：管理员全部（可按部门筛选）/ 部门负责人本部门 / 其他本人（接口 /trustspace/perf/team|channel）。
-  当前版本：   2.0
+  说明：      人员业绩 / 团队业绩 / 渠道分析 三页签；页头右侧周期切换（本月 / 本季 / 本年 / 近 30 天 / 近 90 天 / 自定义，参数名不变）+ 部门筛选（管理员）+ 导出；
+              每页签：4 指标卡 → 图表区（左 月度趋势折线 · 右 签约额占比环形）→ 排名表（前三名徽标、转化率 / 目标达成 el-progress、目标 / 实际 / 差额、评级）。
+              数据：团队 /trustspace/perf/team、渠道 /trustspace/perf/channel、人员 /trustspace/perf/board?dim=OWNER（需 ts:crmDashboard:query，无权限时隐藏页签）；
+              趋势折线取 board.trend（同周期 / 同范围），无权限时左图退化为签约额条形。W6 ts_stat_target 有 sign_amount 目标时显示目标达成（团队按均摊，口径页面标注）。
+              数据范围按角色收敛：管理员全部（可按部门筛选）/ 部门负责人本部门 / 其他本人。
+              【阶段 2 UI 改版】按墨刀 _materials/ui/modao/eco/100_P12-业绩分析.png + 098（团队业绩页签）+ 099（渠道分析页签）。
+              保留 .perf-page / .page-head / .page-head__title / .query-card / .table-card / .el-radio-button / .el-tabs__item / .perf-table（E2E e2e_w7_report.py 第 10 步依赖）。
+  当前版本：   3.0
   创建信息：   AI研发(W7) 2026-12-12
+  修改记录：
+    - 2026-12-13：R7 UI 改版：ts-page 骨架、三页签、趋势 / 环形图、排名表徽标与目标列，配色全部读 CSS 变量（W7）
 -->
 <template>
-  <div class="list-page p-4 perf-page">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">业绩分析</div>
-        <div class="page-head__desc">统计各团队、各线索渠道的线索数 / 商机数 / 赢单数、转化率、签约额与平均成交周期；口径与工作台一致，数据范围按角色收敛（管理员全部 / 部门负责人本部门 / 业务员本人）。</div>
+  <div class="ts-page list-page perf-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">业绩分析</div>
+        <div class="ts-page-head__desc page-head__desc">统计每位业务人员、每个团队、每个渠道的商机转化率、成交金额、平均周期等核心业绩指标，支撑绩效管理与策略调整；数据范围按角色收敛（管理员全部 / 部门负责人本部门 / 业务员本人）。</div>
       </div>
-      <el-button v-hasPermi="['ts:performance:export']" icon="Download" @click="exportCsv">导出 Excel</el-button>
+      <div class="ts-page-head__extra query-card head-filter">
+        <el-radio-group v-model="query.period" @change="onPeriodChange">
+          <el-radio-button value="THIS_MONTH">本月</el-radio-button>
+          <el-radio-button value="THIS_QUARTER">本季</el-radio-button>
+          <el-radio-button value="YEAR">本年</el-radio-button>
+          <el-radio-button value="30D">近 30 天</el-radio-button>
+          <el-radio-button value="90D">近 90 天</el-radio-button>
+          <el-radio-button value="CUSTOM">自定义</el-radio-button>
+        </el-radio-group>
+        <el-date-picker v-if="query.period === 'CUSTOM'" v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" @change="load" />
+        <el-select v-if="isAdmin" v-model="query.deptId" clearable placeholder="全部部门" style="width: 140px" @change="load">
+          <el-option v-for="d in deptOptions" :key="d.deptId" :label="d.deptName" :value="d.deptId" />
+        </el-select>
+        <el-button v-hasPermi="['ts:performance:export']" @click="exportCsv">导出 Excel</el-button>
+      </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <el-form inline label-width="70px" @submit.prevent="load">
-        <el-form-item label="统计周期">
-          <el-radio-group v-model="query.period" @change="onPeriodChange">
-            <el-radio-button value="THIS_MONTH">本月</el-radio-button>
-            <el-radio-button value="THIS_QUARTER">本季</el-radio-button>
-            <el-radio-button value="YEAR">本年</el-radio-button>
-            <el-radio-button value="30D">近 30 天</el-radio-button>
-            <el-radio-button value="90D">近 90 天</el-radio-button>
-            <el-radio-button value="CUSTOM">自定义</el-radio-button>
-          </el-radio-group>
-          <el-date-picker v-if="query.period === 'CUSTOM'" v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" class="ml-2" style="width: 240px" @change="load" />
-        </el-form-item>
-        <el-form-item v-if="isAdmin" label="部门">
-          <el-select v-model="query.deptId" clearable placeholder="全部部门" style="width: 160px" @change="load">
-            <el-option v-for="d in deptOptions" :key="d.deptId" :label="d.deptName" :value="d.deptId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item><el-button type="primary" icon="Refresh" :loading="loading" @click="load">刷新</el-button></el-form-item>
-      </el-form>
-    </el-card>
+    <div class="ts-card ts-card--tabs table-card">
+      <el-tabs v-model="tab" @tab-change="load">
+        <el-tab-pane v-if="canBoard" label="人员业绩" name="person" />
+        <el-tab-pane label="团队业绩" name="team" />
+        <el-tab-pane label="渠道分析" name="channel" />
+      </el-tabs>
 
-    <!-- 汇总卡 -->
-    <el-row :gutter="16" class="mb-4">
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">签约额（元）</div><div class="stat-card__value" style="font-size: 22px">{{ fmtAmount(sum.signAmount) }}</div><div class="stat-card__hint">环比 <span :class="ratioClass(sum.ratio)">{{ ratioText(sum.ratio) }}</span>（上期 {{ fmtAmount(sum.prevSignAmount) }}）</div></div></el-col>
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">线索 → 商机 → 赢单</div><div class="stat-card__value">{{ sum.clueCount }}<span class="stat-card__unit">/ {{ sum.oppCount }} / {{ sum.wonCount }}</span></div><div class="stat-card__hint">转化率 {{ pct(sum.convertRate) }} · 赢单率 {{ pct(sum.winRate) }}</div></div></el-col>
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">商机金额（元）</div><div class="stat-card__value" style="font-size: 22px">{{ fmtAmount(sum.oppAmount) }}</div><div class="stat-card__hint">期内新建商机 expected_amount 合计</div></div></el-col>
-      <el-col :span="6">
+      <!-- 指标卡 -->
+      <div v-loading="loading" class="ts-stat-grid">
+        <div class="stat-card">
+          <div class="stat-card__label">成交金额（元）</div>
+          <div class="stat-card__value stat-card__value--text">{{ fmtAmount(sum.signAmount) }}</div>
+          <div class="stat-card__hint">环比 <span :class="ratioClass(sum.ratio)">{{ ratioText(sum.ratio) }}</span>（上期 {{ fmtAmount(sum.prevSignAmount) }}）</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">线索 → 商机 → 赢单</div>
+          <div class="stat-card__value">{{ sum.clueCount }}<span class="stat-card__unit">/ {{ sum.oppCount }} / {{ sum.wonCount }}</span></div>
+          <div class="stat-card__hint">线索→商机 {{ pct(sum.convertRate) }} · 赢单率 {{ pct(sum.winRate) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">商机金额（元）</div>
+          <div class="stat-card__value stat-card__value--text">{{ fmtAmount(sum.oppAmount) }}</div>
+          <div class="stat-card__hint">期内新建商机 expected_amount 合计 · {{ TAB_LABEL[tab] }} {{ rows.length }} 个</div>
+        </div>
         <div class="stat-card">
           <div class="stat-card__label">目标达成</div>
           <template v-if="target">
             <div class="stat-card__value">{{ pct(attain) }}</div>
-            <div class="stat-card__hint">目标 {{ fmtAmount(target) }} 元（W6 经营目标 sign_amount）</div>
+            <div class="stat-card__hint">目标 {{ fmtAmount(target) }} 元 · 差额 {{ fmtAmount(target - sum.signAmount) }} 元</div>
           </template>
           <template v-else>
-            <div class="stat-card__value" style="font-size: 18px; color: #8c8c8c">未设目标</div>
+            <div class="stat-card__value stat-card__value--muted">未设目标</div>
             <div class="stat-card__hint">在「经营分析 › 增长分析」配置 sign_amount 目标后显示</div>
           </template>
         </div>
-      </el-col>
-    </el-row>
+      </div>
 
-    <el-card shadow="never" class="table-card">
-      <el-tabs v-model="tab" @tab-change="load">
-        <el-tab-pane label="团队业绩" name="team" />
-        <el-tab-pane label="渠道分析" name="channel" />
-      </el-tabs>
-      <el-row :gutter="16">
-        <el-col :span="16">
-          <el-table v-loading="loading" :data="rows" border :default-sort="{ prop: 'signAmount', order: 'descending' }" class="perf-table">
-            <el-table-column label="#" width="48" align="center"><template #default="{ row }"><span class="rank" :class="{ top: (row.rank || 9) <= 3 }">{{ row.rank }}</span></template></el-table-column>
-            <el-table-column :label="tab === 'team' ? '团队' : '线索来源渠道'" min-width="150">
-              <template #default="{ row }"><span class="flex items-center gap-2"><span class="dotc" :style="{ background: colorOf(row) }" /><b>{{ row.dimName }}</b></span></template>
-            </el-table-column>
-            <el-table-column v-if="tab === 'team'" prop="memberCount" label="人数" width="70" align="right" sortable />
-            <el-table-column prop="clueCount" label="线索数" width="80" align="right" sortable />
-            <el-table-column prop="oppCount" label="商机数" width="80" align="right" sortable />
-            <el-table-column prop="wonCount" label="赢单数" width="80" align="right" sortable />
-            <el-table-column label="线索→商机" width="120"><template #default="{ row }"><el-progress :percentage="Math.min(100, Number(row.convertRate || 0))" :stroke-width="6" :format="() => pct(row.convertRate)" /></template></el-table-column>
-            <el-table-column label="赢单率" width="110"><template #default="{ row }"><el-progress :percentage="Math.min(100, Number(row.winRate || 0))" :stroke-width="6" color="#67c23a" :format="() => pct(row.winRate)" /></template></el-table-column>
-            <el-table-column prop="signAmount" label="签约额（元）" width="130" align="right" sortable><template #default="{ row }"><b>{{ fmtAmount(row.signAmount) }}</b></template></el-table-column>
-            <el-table-column label="环比" width="90" align="right"><template #default="{ row }"><span :class="ratioClass(row.ratio)">{{ ratioText(row.ratio) }}</span></template></el-table-column>
-            <el-table-column v-if="tab === 'team'" prop="perCapita" label="人均（元）" width="110" align="right" sortable><template #default="{ row }">{{ fmtAmount(row.perCapita) }}</template></el-table-column>
-            <el-table-column prop="avgCycleDays" label="平均周期（天）" width="120" align="right" sortable><template #default="{ row }">{{ row.avgCycleDays ?? '—' }}</template></el-table-column>
-            <el-table-column v-if="tab === 'team' && target" label="目标达成" width="120"><template #default="{ row }"><el-progress :percentage="Math.min(100, Number(row.attainRate || 0))" :stroke-width="6" :color="Number(row.attainRate || 0) >= 100 ? '#67c23a' : '#e6a23c'" :format="() => pct(row.attainRate)" /></template></el-table-column>
-            <el-table-column label="评级" width="70" align="center"><template #default="{ row }"><el-tag size="small" :type="gradeType(row)">{{ grade(row) }}</el-tag></template></el-table-column>
-            <template #empty><div class="empty-tip">期内暂无业绩数据</div></template>
-          </el-table>
-          <div v-if="tab === 'team' && target" class="text-xs mt-2" style="color: #8c8c8c">目标达成口径：W6 经营目标为空间级总目标，按团队数均摊（{{ fmtAmount(rows[0]?.targetAmount) }} 元 / 团队）；团队级目标待甲方确认后再细化。</div>
-        </el-col>
-        <el-col :span="8">
-          <el-card shadow="never" class="mb-3"><template #header><b>{{ tab === 'team' ? '团队签约额对比' : '渠道签约额对比' }}</b></template><div ref="amtRef" class="chart" /></el-card>
-          <el-card shadow="never"><template #header><b>{{ tab === 'team' ? '团队转化率对比（线索→商机 / 赢单率）' : '渠道转化率对比（线索→商机 / 赢单率）' }}</b></template><div ref="rateRef" class="chart" /></el-card>
-        </el-col>
-      </el-row>
-    </el-card>
+      <!-- 图表区：左趋势折线 / 右占比环形 -->
+      <div class="chart-row">
+        <div class="ts-card chart-card">
+          <div class="ts-card__title">
+            {{ trend.length ? '商机 / 赢单 / 签约额 月度趋势' : `${TAB_LABEL[tab]}签约额对比` }}
+            <span class="ts-card__sub">{{ trend.length ? '同周期 · 同数据范围' : '按签约额倒序' }}</span>
+          </div>
+          <div ref="trendRef" class="chart" />
+        </div>
+        <div class="ts-card chart-card">
+          <div class="ts-card__title">{{ TAB_LABEL[tab] }}签约额占比<span class="ts-card__sub">Top 8，其余归并「其他」</span></div>
+          <div ref="shareRef" class="chart" />
+        </div>
+      </div>
+
+      <!-- 排名表 -->
+      <el-table v-loading="loading" :data="rows" class="ts-table perf-table" :default-sort="{ prop: 'signAmount', order: 'descending' }">
+        <el-table-column label="#" width="56" align="center">
+          <template #default="{ row }"><span class="ts-tag rank-tag" :class="(row.rank || 9) <= 3 ? 'ts-tag--warning' : 'ts-tag--grey'">{{ row.rank }}</span></template>
+        </el-table-column>
+        <el-table-column :label="DIM_LABEL[tab]" min-width="160">
+          <template #default="{ row }">
+            <span class="dim-cell">
+              <span v-if="tab === 'person'" class="ts-avatar ts-avatar--sm">{{ (row.dimName || '?')[0] }}</span>
+              <span v-else class="dotc" :style="{ background: colorOf(row) }" />
+              <b class="ts-cell-title">{{ row.dimName }}</b>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="tab === 'team'" prop="memberCount" label="团队人数" width="90" align="right" sortable />
+        <el-table-column prop="clueCount" label="线索数" width="80" align="right" sortable />
+        <el-table-column prop="oppCount" label="商机数" width="80" align="right" sortable />
+        <el-table-column prop="wonCount" label="赢单数" width="80" align="right" sortable />
+        <el-table-column label="线索→商机转化率" width="150">
+          <template #default="{ row }"><div class="rate-cell"><el-progress :percentage="Math.min(100, Number(row.convertRate || 0))" :stroke-width="8" :show-text="false" /><span>{{ pct(row.convertRate) }}</span></div></template>
+        </el-table-column>
+        <el-table-column v-if="tab === 'channel'" label="商机→赢单" width="140">
+          <template #default="{ row }"><div class="rate-cell"><el-progress :percentage="Math.min(100, Number(row.winRate || 0))" :stroke-width="8" :show-text="false" :color="successColor" /><span>{{ pct(row.winRate) }}</span></div></template>
+        </el-table-column>
+        <el-table-column prop="signAmount" label="成交金额（元）" width="140" align="right" sortable><template #default="{ row }"><b>{{ fmtAmount(row.signAmount) }}</b></template></el-table-column>
+        <el-table-column label="环比上期" width="100" align="right"><template #default="{ row }"><span class="ts-tag" :class="ratioTag(row.ratio)">{{ ratioText(row.ratio) }}</span></template></el-table-column>
+        <el-table-column v-if="tab === 'team'" prop="perCapita" label="人均产出（元）" width="130" align="right" sortable><template #default="{ row }">{{ fmtAmount(row.perCapita) }}</template></el-table-column>
+        <el-table-column prop="avgCycleDays" label="平均周期（天）" width="120" align="right" sortable><template #default="{ row }">{{ row.avgCycleDays ?? '—' }}</template></el-table-column>
+        <template v-if="tab === 'team' && target">
+          <el-table-column label="目标（元）" width="120" align="right"><template #default="{ row }">{{ fmtAmount(row.targetAmount) }}</template></el-table-column>
+          <el-table-column label="差额（元）" width="120" align="right">
+            <template #default="{ row }"><span :class="Number(row.targetAmount || 0) - Number(row.signAmount || 0) > 0 ? 'text-danger' : 'text-success'">{{ fmtAmount(Number(row.targetAmount || 0) - Number(row.signAmount || 0)) }}</span></template>
+          </el-table-column>
+          <el-table-column label="完成率" width="140">
+            <template #default="{ row }"><div class="rate-cell"><el-progress :percentage="Math.min(100, Number(row.attainRate || 0))" :stroke-width="8" :show-text="false" :color="Number(row.attainRate || 0) >= 100 ? successColor : warningColor" /><span>{{ pct(row.attainRate) }}</span></div></template>
+          </el-table-column>
+        </template>
+        <el-table-column :label="tab === 'team' ? '团队评级' : '绩效评级'" width="90" align="center">
+          <template #default="{ row }"><span class="ts-tag grade-tag" :class="gradeClass(row)">{{ grade(row) }}</span></template>
+        </el-table-column>
+        <template #empty><div class="ts-empty empty-tip">期内暂无业绩数据</div></template>
+      </el-table>
+      <div v-if="tab === 'team' && target" class="ts-table-foot">目标达成口径：W6 经营目标为空间级总目标，按团队数均摊（{{ fmtAmount(rows[0]?.targetAmount) }} 元 / 团队）；团队级目标待甲方确认后再细化。</div>
+    </div>
+
+    <div class="ts-tip-bar">
+      <span>设计说明：全部基于 ts_clue / ts_opportunity / ts_project 实时聚合查询（独立统计 SQL，不受线索 / 商机默认列表过滤影响）；绩效评级 = 本期签约额相对榜首比例（S ≥80% / A ≥40% / B ≥15% / C 其余 / D 无商机），不做独立绩效系统。</span>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts" name="CrmPerformance">
 import * as echarts from 'echarts';
-import { getPerfChannel, getPerfTeam, PERF_EXPORT_URL } from '@/api/trustspace/insight';
-import type { PerfPeriod, TsPerfQuery, TsPerfRowVo } from '@/api/trustspace/insight/types';
+import { getPerfBoard, getPerfChannel, getPerfTeam, PERF_EXPORT_URL } from '@/api/trustspace/insight';
+import type { PerfPeriod, TsPerfBoardVo, TsPerfQuery, TsPerfRowVo } from '@/api/trustspace/insight/types';
 import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
 
+type Tab = 'person' | 'team' | 'channel';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const userStore = useUserStore();
 const isAdmin = computed(() => userStore.roles.some((r) => ['superadmin', 'ts_admin', 'ts_operator'].includes(r)));
-const PALETTE = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#722ed1', '#13c2c2', '#fa8c16', '#2f54eb', '#eb2f96', '#909399'];
+/** 人员页签复用多维看板接口（dim=OWNER），需 ts:crmDashboard:query */
+const canBoard = computed(() => !!proxy?.$auth?.hasPermi('ts:crmDashboard:query'));
+/** 主题色从 CSS 变量读取（ECharts / el-progress 不认 var()），页面内不写死颜色 */
+const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || undefined;
+const successColor = cssVar('--el-color-success');
+const warningColor = cssVar('--el-color-warning');
+const palette = () => [cssVar('--el-color-primary'), cssVar('--el-color-success'), cssVar('--el-color-warning'), cssVar('--el-color-danger'), cssVar('--el-color-info'), cssVar('--el-color-primary-light-3'), cssVar('--el-color-success-light-3'), cssVar('--el-color-warning-light-3'), cssVar('--el-color-danger-light-3'), cssVar('--el-text-color-placeholder')];
 
-const tab = ref<'team' | 'channel'>('team');
+const TAB_LABEL: Record<Tab, string> = { person: '人员', team: '团队', channel: '渠道' };
+const DIM_LABEL: Record<Tab, string> = { person: '业务人员', team: '团队', channel: '线索来源渠道' };
+
+const tab = ref<Tab>('team');
 const loading = ref(false);
 const query = reactive<{ period: PerfPeriod; deptId?: number | string }>({ period: 'THIS_MONTH', deptId: undefined });
 const range = ref<[string, string] | null>(null);
 const rows = ref<TsPerfRowVo[]>([]);
+const trend = ref<TsPerfBoardVo['trend']>([]);
 const deptOptions = ref<{ deptId: number | string; deptName: string }[]>([]);
 
 const params = (): TsPerfQuery => ({
@@ -150,48 +205,80 @@ const target = computed(() => (tab.value === 'team' && rows.value.length && rows
 const attain = computed(() => (target.value ? Math.round((sum.value.signAmount * 1000) / target.value) / 10 : null));
 
 const pct = (v?: number | null) => (v === null || v === undefined ? '—' : `${Number(v).toFixed(1)}%`);
-const colorOf = (row: TsPerfRowVo) => row.color || PALETTE[((row.rank || 1) - 1) % PALETTE.length];
+const colorOf = (row: TsPerfRowVo) => row.color || palette()[((row.rank || 1) - 1) % 10];
+const ratioTag = (r?: number | null) => (r === null || r === undefined || r === 0 ? 'ts-tag--grey' : r > 0 ? 'ts-tag--success' : 'ts-tag--danger');
 const grade = (r: TsPerfRowVo) => {
   const max = rows.value[0]?.signAmount || 0;
   if (!max || !r.signAmount) return r.oppCount > 0 ? 'C' : 'D';
   const s = Number(r.signAmount) / Number(max);
   return s >= 0.8 ? 'S' : s >= 0.4 ? 'A' : s >= 0.15 ? 'B' : 'C';
 };
-const gradeType = (r: TsPerfRowVo) => ({ S: 'danger', A: 'warning', B: 'primary', C: 'info', D: 'info' })[grade(r)] as any;
+const gradeClass = (r: TsPerfRowVo) => ({ S: 'ts-tag--danger', A: 'ts-tag--warning', B: '', C: 'ts-tag--grey', D: 'ts-tag--grey' })[grade(r)];
 
-const amtRef = ref<HTMLDivElement>();
-const rateRef = ref<HTMLDivElement>();
+const trendRef = ref<HTMLDivElement>();
+const shareRef = ref<HTMLDivElement>();
 const chartOf = (el?: HTMLDivElement) => (el ? echarts.getInstanceByDom(el) || echarts.init(el) : null);
 const renderCharts = () => {
-  const names = rows.value.map((r) => r.dimName);
-  const a = chartOf(amtRef.value);
-  a?.setOption({
-    grid: { left: 8, right: 40, top: 10, bottom: 10, containLabel: true },
-    tooltip: { trigger: 'axis', valueFormatter: (v: any) => fmtAmount(v) + ' 元' },
-    xAxis: { type: 'value', axisLabel: { formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}万` : v) } },
-    yAxis: { type: 'category', data: names, inverse: true, axisLabel: { width: 90, overflow: 'truncate' } },
-    series: [{ type: 'bar', data: rows.value.map((r, i) => ({ value: r.signAmount, itemStyle: { color: colorOf(r) || PALETTE[i % PALETTE.length] } })), barMaxWidth: 18, label: { show: true, position: 'right', formatter: (p: any) => fmtAmount(p.value) } }]
-  }, true);
-  const c = chartOf(rateRef.value);
-  c?.setOption({
-    grid: { left: 8, right: 30, top: 30, bottom: 10, containLabel: true },
-    legend: { top: 0, data: ['线索→商机', '赢单率'] },
-    tooltip: { trigger: 'axis', valueFormatter: (v: any) => (v == null ? '—' : `${v}%`) },
-    xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
-    yAxis: { type: 'category', data: names, inverse: true, axisLabel: { width: 90, overflow: 'truncate' } },
-    series: [
-      { name: '线索→商机', type: 'bar', data: rows.value.map((r) => r.convertRate ?? 0), barMaxWidth: 12, itemStyle: { color: '#409EFF' } },
-      { name: '赢单率', type: 'bar', data: rows.value.map((r) => r.winRate ?? 0), barMaxWidth: 12, itemStyle: { color: '#67C23A' } }
-    ]
-  }, true);
+  const colors = palette();
+  const axis = { axisLine: { lineStyle: { color: cssVar('--el-border-color') } }, axisLabel: { color: cssVar('--el-text-color-secondary') } };
+  const splitLine = { lineStyle: { color: cssVar('--el-border-color-lighter') } };
+  // 左：月度趋势折线（board.trend）；无权限 / 无数据时退化为签约额条形
+  const t = chartOf(trendRef.value);
+  if (t) {
+    if (trend.value.length) {
+      t.setOption({
+        color: [colors[0], colors[1], colors[2]],
+        tooltip: { trigger: 'axis' },
+        legend: { top: 0 },
+        grid: { left: 48, right: 64, top: 36, bottom: 28 },
+        xAxis: { type: 'category', data: trend.value.map((x) => x.label), ...axis },
+        yAxis: [{ type: 'value', name: '数量', minInterval: 1, splitLine }, { type: 'value', name: '签约额(元)', splitLine: { show: false }, axisLabel: { formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}万` : v) } }],
+        series: [
+          { name: '商机数', type: 'line', smooth: true, data: trend.value.map((x) => x.oppCount) },
+          { name: '赢单数', type: 'line', smooth: true, data: trend.value.map((x) => x.wonCount) },
+          { name: '签约额', type: 'line', smooth: true, yAxisIndex: 1, data: trend.value.map((x) => x.signAmount), areaStyle: { opacity: 0.08 } }
+        ]
+      }, true);
+    } else {
+      t.setOption({
+        grid: { left: 8, right: 56, top: 10, bottom: 10, containLabel: true },
+        tooltip: { trigger: 'axis', valueFormatter: (v: any) => fmtAmount(v) + ' 元' },
+        xAxis: { type: 'value', ...axis, splitLine, axisLabel: { ...axis.axisLabel, formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}万` : v) } },
+        yAxis: { type: 'category', data: rows.value.map((r) => r.dimName), inverse: true, axisLabel: { width: 90, overflow: 'truncate', color: cssVar('--el-text-color-regular') } },
+        series: [{ type: 'bar', data: rows.value.map((r) => ({ value: r.signAmount, itemStyle: { color: colorOf(r) } })), barMaxWidth: 18, label: { show: true, position: 'right', formatter: (p: any) => fmtAmount(p.value) } }]
+      }, true);
+    }
+  }
+  // 右：签约额占比环形（Top 8 + 其他）
+  const s = chartOf(shareRef.value);
+  if (s) {
+    const sorted = [...rows.value].sort((a, b) => Number(b.signAmount || 0) - Number(a.signAmount || 0));
+    const top = sorted.slice(0, 8).map((r) => ({ name: r.dimName, value: Number(r.signAmount || 0) }));
+    const rest = sorted.slice(8).reduce((a, r) => a + Number(r.signAmount || 0), 0);
+    if (rest > 0) top.push({ name: '其他', value: rest });
+    s.setOption({
+      color: colors,
+      tooltip: { trigger: 'item', valueFormatter: (v: any) => fmtAmount(v) + ' 元' },
+      legend: { orient: 'vertical', right: 0, top: 'middle', type: 'scroll', textStyle: { color: cssVar('--el-text-color-regular') } },
+      series: [{ type: 'pie', radius: ['52%', '78%'], center: ['35%', '50%'], data: top.filter((x) => x.value > 0), label: { show: false } }]
+    }, true);
+  }
 };
 
 const load = async () => {
   if (query.period === 'CUSTOM' && !range.value) return;
   loading.value = true;
   try {
-    const res = tab.value === 'team' ? await getPerfTeam(params()) : await getPerfChannel(params());
-    rows.value = res.data || [];
+    const p = params();
+    if (tab.value === 'person') {
+      const res = await getPerfBoard({ ...p, dim: 'OWNER' });
+      rows.value = res.data?.rows || [];
+      trend.value = res.data?.trend || [];
+    } else {
+      const [res, board] = await Promise.all([tab.value === 'team' ? getPerfTeam(p) : getPerfChannel(p), canBoard.value ? getPerfBoard({ ...p, dim: 'STAGE', limit: 1 }).catch(() => null) : Promise.resolve(null)]);
+      rows.value = res.data || [];
+      trend.value = board?.data?.trend || [];
+    }
     if (tab.value === 'team' && !query.deptId) {
       deptOptions.value = rows.value.filter((r) => r.dimValue && /^\d+$/.test(r.dimValue)).map((r) => ({ deptId: r.dimValue!, deptName: r.dimName! }));
     }
@@ -202,14 +289,15 @@ const load = async () => {
   }
 };
 
-/** 导出当前 Tab（后端 Excel，含 5000 行守卫；中文表头 @ExcelProperty） */
+/** 导出当前页签（后端 Excel，含 5000 行守卫；中文表头 @ExcelProperty）；人员页签无独立导出接口，导出团队口径 */
 const exportCsv = () => {
-  const p: Record<string, any> = { ...params(), tab: tab.value };
+  const exportTab = tab.value === 'person' ? 'team' : tab.value;
+  const p: Record<string, any> = { ...params(), tab: exportTab };
   delete p.limit;
-  proxy?.download(PERF_EXPORT_URL, p, `业绩分析-${tab.value === 'team' ? '团队' : '渠道'}-${query.period}_${new Date().getTime()}.xlsx`);
+  proxy?.download(PERF_EXPORT_URL, p, `业绩分析-${TAB_LABEL[exportTab]}-${query.period}_${new Date().getTime()}.xlsx`);
 };
 
-const onResize = () => [amtRef.value, rateRef.value].forEach((el) => el && echarts.getInstanceByDom(el)?.resize());
+const onResize = () => [trendRef.value, shareRef.value].forEach((el) => el && echarts.getInstanceByDom(el)?.resize());
 onMounted(() => {
   load();
   window.addEventListener('resize', onResize);
@@ -218,20 +306,70 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 </script>
 
 <style lang="scss" scoped>
+.head-filter {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ts-card--tabs > .ts-stat-grid {
+  margin-bottom: 16px;
+}
+.stat-card__value--text {
+  font-size: 22px;
+}
+.stat-card__value--muted {
+  font-size: 18px;
+  color: var(--el-text-color-secondary);
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  .chart-card + .chart-card {
+    margin-top: 0;
+  }
+}
 .chart {
   height: 240px;
 }
-.rank {
-  display: inline-block;
-  min-width: 20px;
-  height: 20px;
-  line-height: 20px;
-  border-radius: 10px;
-  font-size: 12px;
-  color: #8c8c8c;
-  &.top {
-    background: #409eff;
-    color: #fff;
+.rank-tag {
+  min-width: 22px;
+  justify-content: center;
+  font-weight: 600;
+}
+.grade-tag {
+  min-width: 24px;
+  justify-content: center;
+  font-weight: 600;
+}
+.dim-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rate-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  .el-progress {
+    flex: 1;
   }
+  span {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    min-width: 42px;
+    text-align: right;
+  }
+}
+.text-danger {
+  color: var(--el-color-danger);
+}
+.text-success {
+  color: var(--el-color-success);
+}
+.ts-table-foot {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>
