@@ -13,7 +13,7 @@
     - 2026-12-13：R7 UI 改版：ts-page 骨架、健康度看板四卡、维度表 ts-table、配色全部读 CSS 变量（W7）
 -->
 <template>
-  <div class="ts-page list-page pstat-page">
+  <div class="ts-page list-page pstat-page ts-page--free">
     <div class="ts-page-head page-head">
       <div class="ts-page-head__main">
         <div class="ts-page-head__title page-head__title">项目数据统计与分析</div>

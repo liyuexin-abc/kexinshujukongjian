@@ -45,7 +45,8 @@ function addIframe() {
 <style lang="scss">
 // 标准列表页（上查询 + 下表格）：主区域不滚动，表格区内滚
 // 阶段 C：仅当 .table-card 内确实有 el-table 时生效（W5 看板 / W6 规模卡等非表格内容卡不再被压成 32px）
-.app-main:has(.table-card .el-table):not(:has(.left-tree-card)) {
+// 阶段 E：多卡页（指标卡 + 中部表卡 + 图表，如 W7 P16）不应被内滚规则压扁——页面根节点加 .ts-page--free 即整体退出内滚（W7 回报 ③）
+.app-main:has(.table-card .el-table):not(:has(.left-tree-card)):not(:has(.ts-page--free)) {
   overflow: hidden;
 
   > *:first-child {

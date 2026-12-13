@@ -139,7 +139,8 @@ IND_COLOR = {i[0]: i[2] for i in INDUSTRIES}
 CITIES = ['太原市', '大同市', '阳泉市', '长治市', '晋城市', '朔州市', '晋中市', '运城市', '忻州市', '临汾市', '吕梁市']
 DEFAULT_COLUMNS = [{'code': 'home', 'name': '首页', 'sort': 1}, {'code': 'trade', 'name': '交易大厅', 'sort': 2},
                    {'code': 'demand', 'name': '需求大厅', 'sort': 3}, {'code': 'merchant', 'name': '数商大厅', 'sort': 4},
-                   {'code': 'about', 'name': '空间介绍', 'sort': 5}, {'code': 'join', 'name': '入驻申请', 'sort': 6}]
+                   {'code': 'news', 'name': '新闻中心', 'sort': 5},
+                   {'code': 'about', 'name': '空间介绍', 'sort': 6}, {'code': 'join', 'name': '入驻申请', 'sort': 7}]
 
 # 用户（user_id, user_name, nick, role_id, dept_id, phone）
 USERS = [

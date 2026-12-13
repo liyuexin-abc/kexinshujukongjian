@@ -225,12 +225,17 @@ const rules: FormRules = {
 
 const DEFAULT_COLUMNS: PortalColumn[] = [
   { code: 'home', name: '首页', sort: 1 }, { code: 'trade', name: '交易大厅', sort: 2 }, { code: 'demand', name: '需求大厅', sort: 3 },
-  { code: 'merchant', name: '数商大厅', sort: 4 }, { code: 'about', name: '空间介绍', sort: 5 }, { code: 'join', name: '入驻申请', sort: 6 }
+  { code: 'merchant', name: '数商大厅', sort: 4 }, { code: 'news', name: '新闻中心', sort: 5 }, { code: 'about', name: '空间介绍', sort: 6 }, { code: 'join', name: '入驻申请', sort: 7 }
 ];
 const parseColumns = (json?: string): PortalColumn[] => {
   let arr: PortalColumn[] = [];
   try { arr = JSON.parse(json || '[]'); } catch { arr = []; }
   if (!Array.isArray(arr) || !arr.length) arr = DEFAULT_COLUMNS.map((c) => ({ ...c }));
+  // F-3 / Q-F3：历史配置（6 栏）缺 news 时补入「新闻中心」于 merchant 之后（与后端 parseColumns 兜底一致），P04 可见可关
+  if (!arr.some((c: any) => c.code === 'news')) {
+    const m = arr.find((c: any) => c.code === 'merchant');
+    arr = [...arr, { code: 'news', name: '新闻中心', sort: (m?.sort ?? 4) + 0.5 }];
+  }
   return arr.map((c, i) => ({ code: c.code, name: c.name || c.code, sort: c.sort ?? i + 1, enabled: c.enabled !== false })).sort((a, b) => a.sort - b.sort);
 };
 
