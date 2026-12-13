@@ -43,6 +43,8 @@
       <el-tabs v-model="quickTab">
         <el-tab-pane label="全部商机" name="ALL" />
         <el-tab-pane v-for="q in QUICKS" :key="q.value" :label="q.label" :name="q.value" />
+        <!-- F-17：已赢单商机默认不在列表 / 看板，单独页签走 includeWon -->
+        <el-tab-pane label="已赢单" name="WON" />
       </el-tabs>
 
       <div class="ts-filter query-card" style="--ts-filter-cols: 4">
@@ -258,7 +260,8 @@
                 <el-link v-if="detail.data.canEdit" v-hasPermi="['ts:opportunity:edit']" type="primary" :underline="false" class="ml-1" @click="openMembers">管理协同人</el-link>
               </div>
             </div>
-            <div class="ts-desc__item"><div class="ts-desc__label">关联线索</div><div class="ts-desc__value"><el-link v-if="detail.data.clueId" type="primary" :underline="false" @click="router.push({ path: '/eco-admin/crm/clue', query: { clueId: String(detail.data!.clueId) } })">{{ detail.data.clueNo || detail.data.clueId }}</el-link><span v-else>—</span></div></div>
+            <!-- F-16：来源线索已不在线索默认列表，此处打开只读弹窗查看 -->
+            <div class="ts-desc__item"><div class="ts-desc__label">来源线索</div><div class="ts-desc__value"><el-link v-if="detail.data.clueId" type="primary" :underline="false" @click="openSrcClue(detail.data!.clueId)">{{ detail.data.clueNo || detail.data.clueId }}</el-link><span v-else>—</span></div></div>
             <div class="ts-desc__item">
               <div class="ts-desc__label">关联订单</div>
               <div class="ts-desc__value">
@@ -359,6 +362,43 @@
         <el-button type="danger" :loading="lose.saving" @click="doLose">确认输单</el-button>
       </template>
     </el-dialog>
+
+    <!-- F-16 来源线索（只读） -->
+    <el-dialog v-model="srcClue.visible" class="ts-dialog ts-dialog--md opp-src-clue-dialog" align-center destroy-on-close append-to-body>
+      <template #header>
+        <div class="ts-dialog__head">
+          <b class="ts-dialog__head-title">来源线索 · {{ srcClue.data?.clueNo || '' }}{{ srcClue.data ? ` · ${srcClue.data.clueName}` : '' }}</b>
+          <span class="ts-dialog__head-tags"><span class="ts-tag ts-tag--grey">只读</span></span>
+        </div>
+      </template>
+      <div v-loading="srcClue.loading">
+        <template v-if="srcClue.data">
+          <div class="ts-desc">
+            <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ srcClue.data.customerName }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ srcClue.data.contactName || '—' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">状态</div><div class="ts-desc__value"><span class="status-pill" :class="pillClass(srcClue.data.clueStatus)">{{ dictLabel(ts_clue_status, srcClue.data.clueStatus) }}</span></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">预算</div><div class="ts-desc__value">{{ srcClue.data.budget ? fmtAmount(srcClue.data.budget) : '—' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ srcClue.data.ownerName || '—' }}</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">最近跟进</div><div class="ts-desc__value">{{ fmtTime(srcClue.data.lastFollowTime) }}</div></div>
+          </div>
+          <div class="ts-section-title mt-3">跟进记录</div>
+          <ul v-if="srcClue.data.follows?.length" class="ts-timeline">
+            <li v-for="(f, i) in srcClue.data.follows" :key="f.followId" :class="{ 'is-active': i === 0 }">
+              <span class="ts-timeline__dot" />
+              <div class="ts-timeline__body">
+                <div class="ts-timeline__title">{{ f.followUserName || '—' }}</div>
+                <div class="ts-timeline__meta">{{ fmtTime(f.followTime) }}</div>
+                <div class="ts-timeline__text">{{ f.content }}</div>
+              </div>
+            </li>
+          </ul>
+          <div v-else class="ts-empty">暂无跟进记录</div>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="srcClue.visible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -369,6 +409,8 @@ import {
 import { OPP_STAGES, oppStageOf } from '@/api/trustspace/opportunity/types';
 import type { OppQuick, OppStage, TsOpportunityBo, TsOpportunityLoseBo, TsOpportunityQuery, TsOpportunityStageBo, TsOpportunityVo, TsOpportunityWinBo } from '@/api/trustspace/opportunity/types';
 import { searchUserOptions } from '@/api/trustspace/common';
+import { getClue } from '@/api/trustspace/clue';
+import type { TsClueVo } from '@/api/trustspace/clue/types';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
@@ -381,7 +423,7 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
-const { ts_opp_stage, ts_lose_reason } = toRefs<any>(proxy?.useDict('ts_opp_stage', 'ts_lose_reason'));
+const { ts_opp_stage, ts_lose_reason, ts_clue_status } = toRefs<any>(proxy?.useDict('ts_opp_stage', 'ts_lose_reason', 'ts_clue_status'));
 const dictLabel = (dict: any[] | undefined, v?: string | null) => dict?.find((d) => d.value === v)?.label ?? v ?? '—';
 const hasPermi = (p: string) => !!proxy?.$auth.hasPermi(p);
 const canReassign = computed(() => hasPermi('ts:opportunity:reassign'));
@@ -402,7 +444,7 @@ const view = ref<'list' | 'board'>('list');
 const dateRange = ref<[string, string] | null>(null);
 const { loading, rows, total, pageNum, pageSize, query, load: rawLoad, search: rawSearch, reset, onSortChange } = usePageList<TsOpportunityQuery, TsOpportunityVo>({
   fetcher: listOpportunity,
-  initialQuery: () => ({ keyword: '', stageList: [], industryCodes: [], quick: '' }),
+  initialQuery: () => ({ keyword: '', stageList: [], industryCodes: [], quick: '', includeWon: false }),
   sortable: ['expectedAmount', 'weightedAmount', 'expectedSignDate', 'stage', 'createTime', 'lastPushTime'],
   pageSize: 20,
   immediate: false
@@ -428,10 +470,24 @@ const loadBoard = async () => {
 const load = () => (view.value === 'board' ? loadBoard() : (syncQuery(), rawLoad()));
 const refresh = () => (view.value === 'board' ? loadBoard() : (syncQuery(), rawSearch()));
 const handleReset = () => { dateRange.value = null; return view.value === 'board' ? (reset(), loadBoard()) : reset(); };
-/** 页签 = 快捷范围（ALL / MINE / DEPT / ASSIST），与原 quick 参数一致 */
+/**
+ * 页签 = 快捷范围（ALL / MINE / DEPT / ASSIST），与原 quick 参数一致；
+ * F-17：「已赢单」页签 = includeWon + stageList=[WON]（看板视图仅传 includeWon，显示含 WON 的 6 列）
+ */
 const quickTab = computed<string>({
-  get: () => query.quick || 'ALL',
-  set: (v) => { query.quick = v === 'ALL' ? '' : (v as OppQuick); refresh(); }
+  get: () => (query.includeWon ? 'WON' : query.quick || 'ALL'),
+  set: (v) => {
+    if (v === 'WON') {
+      query.quick = '';
+      query.includeWon = true;
+      query.stageList = ['WON'];
+    } else {
+      query.includeWon = false;
+      if (query.stageList?.length === 1 && query.stageList[0] === 'WON') query.stageList = [];
+      query.quick = v === 'ALL' ? '' : (v as OppQuick);
+    }
+    refresh();
+  }
 });
 watch(view, () => refresh());
 const visibleRows = computed(() => (view.value === 'board' ? boardRows.value : rows.value));
@@ -589,6 +645,18 @@ const doMembers = async () => {
     members.visible = false;
     await loadDetail(detail.data!.opportunityId);
   } finally { members.saving = false; }
+};
+
+// ---------------------------------------------------------------- F-16 来源线索（只读弹窗）
+const srcClue = reactive<{ visible: boolean; loading: boolean; data?: TsClueVo }>({ visible: false, loading: false });
+const openSrcClue = async (clueId: number | string) => {
+  srcClue.visible = true;
+  srcClue.loading = true;
+  try {
+    srcClue.data = (await getClue(clueId)).data;
+  } finally {
+    srcClue.loading = false;
+  }
 };
 
 // ---------------------------------------------------------------- 赢单 / 输单

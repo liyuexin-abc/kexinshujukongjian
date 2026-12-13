@@ -196,9 +196,13 @@ def main():
             page.wait_for_selector('.el-message-box', timeout=10000)
             page.locator('.el-message-box button', has_text='留在本页').click()
             page.wait_for_timeout(1200)
+            # F-16：转商机后默认列表不再展示，需切到「已转化」页签
+            assert page.locator('.el-table__row', has_text=clue_name).count() == 0, 'F-16：已转化线索仍出现在默认列表'
+            page.locator('.el-tabs__item', has_text='已转化').click()
+            page.wait_for_timeout(1200)
             shot(page, 'clue_converted')
             row = page.locator('.el-table__row', has_text=clue_name).first
-            assert '已转商机' in row.inner_text(), '线索状态不是已转商机'
+            assert row.count() and '已转商机' in row.inner_text(), '「已转化」页签未显示已转商机线索'
             opp_id = sql(f"select opportunity_id from ts_clue where clue_name='{clue_name}'")
             assert opp_id, '线索未回链 opportunity_id'
             passed += 1
@@ -258,16 +262,19 @@ def main():
             passed += 1
 
             PHASE[0] = 'verify'
-            print('== 8. 列表显示 WON + 项目自动生成')
+            print('== 8. F-17 默认列表不含 WON →「已赢单」页签显示 + 项目自动生成')
             page.keyboard.press('Escape')
             page.goto(a.base + '/eco-admin/crm/opportunity')
             page.wait_for_selector('.el-table', timeout=20000)
             page.locator('.query-card input').first.fill(TAG)
             page.locator('.query-card button', has_text='查询').click()
             page.wait_for_timeout(1200)
+            assert page.locator('.el-table__row', has_text=clue_name).count() == 0, 'F-17：赢单商机仍出现在默认列表'
+            page.locator('.el-tabs__item', has_text='已赢单').click()
+            page.wait_for_timeout(1200)
             shot(page, 'opp_list_won')
             orow = page.locator('.el-table__row', has_text=clue_name).first
-            assert orow.count() and '赢单' in orow.inner_text() and order_no in orow.inner_text(), '列表未显示赢单/订单'
+            assert orow.count() and '赢单' in orow.inner_text() and order_no in orow.inner_text(), '「已赢单」页签未显示赢单/订单'
             prow = sql(f"select project_status||'|'||order_no||'|'||owner_user_id from ts_project where opportunity_id={opp_id}")
             assert prow.startswith('PENDING|' + order_no), f'项目未自动生成或字段不符: {prow}'
             assert sql(f"select count(*) from ts_opportunity where opportunity_id={opp_id} and stage='WON' and sign_date is not null and sign_amount > 0") == '1', 'sign_* 未回填'

@@ -68,6 +68,8 @@ export interface TsClueQuery extends PageQuery {
   createTimeFrom?: string;
   createTimeTo?: string;
   quick?: ClueQuick;
+  /** F-16：默认列表排除已转化（CONVERTED）；为 true 或 statusList 显式含 CONVERTED 时返回 */
+  includeConverted?: boolean;
 }
 
 export interface TsClueBo {

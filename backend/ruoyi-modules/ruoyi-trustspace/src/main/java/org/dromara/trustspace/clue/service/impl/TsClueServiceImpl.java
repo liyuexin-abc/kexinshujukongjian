@@ -290,6 +290,11 @@ public class TsClueServiceImpl implements ITsClueService {
         }
         lqw.in(bo.getIndustryCodes() != null && !bo.getIndustryCodes().isEmpty(), TsClue::getIndustryCode, bo.getIndustryCodes());
         lqw.in(bo.getStatusList() != null && !bo.getStatusList().isEmpty(), TsClue::getClueStatus, bo.getStatusList());
+        // F-16：默认排除已转化线索；仅 includeConverted=true 或 statusList 显式含 CONVERTED 时返回
+        boolean explicitConverted = bo.getStatusList() != null && bo.getStatusList().contains(ST_CONVERTED);
+        if (!Boolean.TRUE.equals(bo.getIncludeConverted()) && !explicitConverted) {
+            lqw.ne(TsClue::getClueStatus, ST_CONVERTED);
+        }
         lqw.in(bo.getSourceList() != null && !bo.getSourceList().isEmpty(), TsClue::getClueSource, bo.getSourceList());
         lqw.in(bo.getLevelList() != null && !bo.getLevelList().isEmpty(), TsClue::getClueLevel, bo.getLevelList());
         lqw.eq(bo.getOwnerUserId() != null, TsClue::getOwnerUserId, bo.getOwnerUserId());
