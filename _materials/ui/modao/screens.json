@@ -1,0 +1,562 @@
+[
+ {
+  "end": "行业空间端",
+  "name": "P01-工作台",
+  "cid": "rbpVb7anO7GQNlwMD"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P02-子空间总览",
+  "cid": "rbpVb7b01vZLVscvx"
+ },
+ {
+  "end": "行业空间端",
+  "name": "弹窗-子空间详情",
+  "cid": "rbpVb7arbPfzStXEh"
+ },
+ {
+  "end": "行业空间端",
+  "name": "弹窗-发起子空间创建申请",
+  "cid": "rbpVb7avoYa8M3sXW"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P03-空间创建申请",
+  "cid": "rbpVb7b8SFUsXFo9H"
+ },
+ {
+  "end": "行业空间端",
+  "name": "弹窗-空间创建审核",
+  "cid": "rbpVb7b4F0CNfmoTR"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P04-门户配置",
+  "cid": "rbpVb7bL6PrLwiTCI"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P05-I01-下拉展开-切换空间",
+  "cid": "rbpVb7bPJvivpbGbX"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P05-I02-弹窗-空间成员管理",
+  "cid": "rbpVb7bTXTA5kHWjn"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P05-子空间运营中心",
+  "cid": "rbpVb7bXl9qv4KFyi"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P06-I01-弹窗-上架审批",
+  "cid": "rbpVb7bbyhmlNRFqm"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P06-上下架审批",
+  "cid": "rbpVb7bgCAa3FikZ"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P07-I01-弹窗-在架详情",
+  "cid": "rbpVb7bkPUCo3MF1J"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P07-I02-弹窗-发起下架申请",
+  "cid": "rbpVb7bocfeABhVJT"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P07-I03-弹窗-发起上架申请",
+  "cid": "rbpVb7bsq1R0PSKiE"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P07-上架管理",
+  "cid": "rbpVb7bx3g9cwcMU7"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P08-数据资源目录",
+  "cid": "rbpVb7c0e3cyGVxzT"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P09-数据资源详情二级页",
+  "cid": "rbpVb7c3XoZbrAIiJ"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P10-数据产品目录",
+  "cid": "rbpVb7c6Qo2xRsm1G"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P11-数据产品详情二级页",
+  "cid": "rbpVb7c9K6jPaPfLw"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P12-I01-弹窗-新建场景解决方案",
+  "cid": "rbpVb7cCDRyjeiMq7"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P12-场景解决方案",
+  "cid": "rbpVb7cF7GNQ1bfSL"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P13-解决方案详情二级页",
+  "cid": "rbpVb7cI01nSE7Ez8"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P14-I01-弹窗-入驻审核",
+  "cid": "rbpVb7cKtLcvbSE0U"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P14-入驻与资质审核",
+  "cid": "rbpVb7cNmd9pJE9Oa"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P15-I01-类型切换-服务商",
+  "cid": "rbpVb7cQffuJSZ5Kf"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P15-I02-向导步骤2-填写主体信息",
+  "cid": "rbpVb7cTYgZSHfJfT"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P15-I03-向导步骤3-上传资质材料",
+  "cid": "rbpVb7cWSGomCfybT"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P15-I04-向导步骤4-提交成功",
+  "cid": "rbpVb7cZLHTA16SB9"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P15-入驻申请表-步骤1选择类型与空间",
+  "cid": "rbpVb7ccEqWGXJUtT"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P16-I01-弹窗-伙伴档案-基本信息",
+  "cid": "rbpVb7cf8Bkq4yDH1"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P16-I02-弹窗-伙伴档案-资质材料",
+  "cid": "rbpVb7ci1zePVqJR3"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P16-I03-弹窗-伙伴档案-能力档案",
+  "cid": "rbpVb7ckvZWeGKfNY"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P16-I04-弹窗-伙伴档案-账号权限",
+  "cid": "rbpVb7cnpyeZDzto0"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P16-伙伴档案",
+  "cid": "rbpVb7cqjGGQ9D3xx"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P17-I01-弹窗-能力档案",
+  "cid": "rbpVb7ctd5yDx6qGK"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P17-I02-弹窗-登记能力",
+  "cid": "rbpVb7cwWQCzsV4Sv"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P17-生态能力目录",
+  "cid": "rbpVb7czQERWyFvdf"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P18-I01-弹窗-贡献明细与评级记录",
+  "cid": "rbpVb7d2KKZ5MTQyK"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P18-伙伴管理",
+  "cid": "rbpVb7d5EBcaeK6XD"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P19-I01-弹窗-消息详情-平台通知",
+  "cid": "rbpVb7d87CsM0Y7Ey"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P19-I02-弹窗-消息详情-任务提醒",
+  "cid": "rbpVb7dB13AsCzxTG"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P19-I03-弹窗-发布通知",
+  "cid": "rbpVb7dFEN16iKVXt"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P19-消息中心",
+  "cid": "rbpVb7dJRzZ4s2hzi"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P20-I01-弹窗-分派任务",
+  "cid": "rbpVb7dNfr4pJoHhY"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P20-I02-弹窗-任务详情",
+  "cid": "rbpVb7dRtnnif8kWk"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P20-任务协同",
+  "cid": "rbpVb7dW7kI4taYdS"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P21-生态经营总览",
+  "cid": "rbpVb7daL5LcEJHZY"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P22-深度专题分析",
+  "cid": "rbpVb7deZ66EQCx00"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P23-规模与增长",
+  "cid": "rbpVb7dimxJORk5ta"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P24-I01-弹窗-报告预览",
+  "cid": "rbpVb7dn11mXXGm8u"
+ },
+ {
+  "end": "行业空间端",
+  "name": "P24-报告中心",
+  "cid": "rbpVb7dpxVurfpZ0W"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P01-工作台",
+  "cid": "rbpVb7WbiGcLovV0I"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-需求库",
+  "cid": "rbpVb7X7yNZInQxfi"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I01-录入客户需求",
+  "cid": "rbpVb7WfuskYGxLK7"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I02-需求详情",
+  "cid": "rbpVb7Wk6oiRoHUX0"
+ },
+ {
+  "end": "生态管理端",
+  "name": "102-01-需求匹配",
+  "cid": "rbpVb7XfaJMcDWt92"
+ },
+ {
+  "end": "生态管理端",
+  "name": "01-1-发起咨询",
+  "cid": "rbpVb7XXBArAF6FNG"
+ },
+ {
+  "end": "生态管理端",
+  "name": "102-02-转为线索",
+  "cid": "rbpVb7XbNsT5zdTst"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I03-需求跟进",
+  "cid": "rbpVb7Wr7PhJbLvBB"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I04-编辑需求",
+  "cid": "rbpVb7WvMKzm5Ad9s"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I05-发布到需求超市",
+  "cid": "rbpVb7WzZ4erZ7v0q"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P02-I06-删除需求",
+  "cid": "rbpVb7X3ljyxzMoxg"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P03-需求超市",
+  "cid": "rbpVb7XOnBQ5f02xG"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P03-I01-需求超市已认领",
+  "cid": "rbpVb7XCAzuqtxisS"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P03-I02-需求超市待认领",
+  "cid": "rbpVb7XGNtW1PiZz4"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P03-I03-认领需求",
+  "cid": "rbpVb7XKaQnbmqDlS"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P04-需求洞察",
+  "cid": "rbpVb7XsCTl0mvam"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P04-I01-领域需求明细",
+  "cid": "rbpVb7XjnAeGJNzib"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P04-I02-需求热点分析报告",
+  "cid": "rbpVb7Xnzold98Auf"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P05-客户需求画像",
+  "cid": "rbpVb7Y4ooaD92gPM"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P05-I01-客户需求画像详情",
+  "cid": "rbpVb7XwPDA9MF0db"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P06-能力资源库",
+  "cid": "rbpVb7YLeKq10jljc"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P06-I01-生态伙伴能力库",
+  "cid": "rbpVb7Y91UpJ1ZsGP"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P06-I02-登记能力",
+  "cid": "rbpVb7YDEKwudfJVA"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P06-I03-能力详情内部",
+  "cid": "rbpVb7YHRKLgOOD3T"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P07-I01-弹窗-发布知识",
+  "cid": "rbpVb7YPr2V3h8is9"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I03-知识树切换-行业案例库",
+  "cid": "rbpVb7YYGi9u3uBbg"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I04-知识树切换-公司百科",
+  "cid": "rbpVb7YcTmA3ik9gn"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I05-知识树切换-业务指导",
+  "cid": "rbpVb7Yggii5fnTcv"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I06-知识树切换-资源支撑",
+  "cid": "rbpVb7YktflgNBfTd"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I07-知识树切换-行业动态",
+  "cid": "rbpVb7Yp6fHNeZRKE"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I08-知识树切换-专题培训",
+  "cid": "rbpVb7YtJqDpqot9x"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I09-知识树切换-政策法规库",
+  "cid": "rbpVb7YxWlzUbLy4H"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P08-I10-知识树切换-营销素材与工具库",
+  "cid": "rbpVb7Z1jzXdxyLFL"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P07-知识体系支撑",
+  "cid": "rbpVb7Z5wkCdfbbe3"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P09-政策法规详情二级页",
+  "cid": "rbpVb7ZA9xBeOI5ef"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P10-线索管理",
+  "cid": "rbpVb7ZR0bRPcuiYu"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P10-I01-登记线索",
+  "cid": "rbpVb7ZEN8ULVkaWz"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P10-I02-线索详情",
+  "cid": "rbpVb7ZMnPlau5XKL"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P10-103-线索跟进",
+  "cid": "rbpVchxOGaglSLxDc"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P10-104-转为商机",
+  "cid": "rbpVciu8b5PvKFEmx"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P11-商机管理",
+  "cid": "rbpVb7ZdglpkCkxwS"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P11-I01-新建商机",
+  "cid": "rbpVb7ZVDabdFUe0O"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P11-I02-商机详情",
+  "cid": "rbpVb7ZZTMfOz02vJ"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P11-103-商机跟进",
+  "cid": "rbpVcipyRFKU8BrRW"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P11-104-关联订单",
+  "cid": "rbpVcj0byx7jSJgd3"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P12-I01-Tab状态-团队业绩",
+  "cid": "rbpVb7Zhtz99uK5lO"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P12-I02-Tab状态-渠道分析",
+  "cid": "rbpVb7Zm7DfqJkCKm"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P12-业绩分析",
+  "cid": "rbpVb7ZqKl8BZZcb3"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P13-多维分析看板",
+  "cid": "rbpVb7ZuYLjhaCxRG"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P14-项目管理",
+  "cid": "rbpVb7aO5nUbnKZGr"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P14-101-项目详情-待交付",
+  "cid": "rbpVdGwI2SD8ZbmxI"
+ },
+ {
+  "end": "生态管理端",
+  "name": "101-01-新建计划",
+  "cid": "rbpVdGiAqYFIATA3A"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P14-I02-项目详情-交付中",
+  "cid": "rbpVb7a2yh28PsoGa"
+ },
+ {
+  "end": "生态管理端",
+  "name": "102-01-添加交付物",
+  "cid": "rbpVdGj57ggBXUCbN"
+ },
+ {
+  "end": "生态管理端",
+  "name": "102-02-添加沟通纪要",
+  "cid": "rbpVdGjBmsq2vLq64"
+ },
+ {
+  "end": "生态管理端",
+  "name": "102-03-发起验收",
+  "cid": "rbpVdGy8U3nGCh7t5"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P14-I03-项目详情-已交付",
+  "cid": "rbpVb7aFcS2REUhlp"
+ },
+ {
+  "end": "生态管理端",
+  "name": "103-01-发起结项",
+  "cid": "rbpVdH1JVOj8ABRl7"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P14-I04-项目详情-已结项",
+  "cid": "rbpVb7aJsJ94CKqvu"
+ },
+ {
+  "end": "生态管理端",
+  "name": "P16-项目统计",
+  "cid": "rbpVb7ajAdJzskrda"
+ }
+]
