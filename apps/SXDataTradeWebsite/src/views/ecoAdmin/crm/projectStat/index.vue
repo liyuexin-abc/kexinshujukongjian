@@ -1,131 +1,149 @@
 <!--
   标题：      ecoAdmin/crm/projectStat/index.vue
   功能：      P16 项目统计（生态管理端 · 商机管理，菜单 3307）
-  说明：      总览指标卡（项目数 / 合同金额 / 按时交付率 / 伙伴贡献占比 / 延期 & 风险）→ 状态分布 + 按期率季度趋势
-              → 四维下钻（行业 / 区域 / 伙伴 / 时间，点击行过滤清单与导出）→ 延期与风险项目清单（责任人 + 逾期天数，跳 W5 项目详情）
-              → 导出 Excel（按当前筛选，/trustspace/project/stat/export）。延期口径见页面提示（待与 W5 R4 对齐）。
-  当前版本：   2.0
+  说明：      页头右侧周期切换（本年 / 本季 / 本月 / 近 90 天 / 自定义）+ 导出 → ts-stat-grid 4 卡（项目总数 / 进行中 / 已结项 / 有风险）
+              → 健康度看板 card-grid--wide 四卡（按状态环形 / 按风险环形 / 按维度分布环形 / 按期交付率季度趋势）
+              → 维度下钻 ts-table（行业 / 区域 / 伙伴 / 时间；点击行过滤清单与导出）→ 延期与风险项目清单（跳 W5 项目详情）→ ts-tip-bar。
+              导出 Excel 按当前筛选（/trustspace/project/stat/export）。
+              【阶段 2 UI 改版】按墨刀 _materials/ui/modao/eco/112_P16-项目统计.png。
+              保留 .pstat-page / .page-head（button 导出 Excel）/ .page-head__title / .query-card / .stat-card（恰 4 个）/ .el-radio-button / .dim-table（E2E e2e_w7_report.py 第 12 步依赖）。
+  当前版本：   3.0
   创建信息：   AI研发(W7) 2026-12-12
+  修改记录：
+    - 2026-12-13：R7 UI 改版：ts-page 骨架、健康度看板四卡、维度表 ts-table、配色全部读 CSS 变量（W7）
 -->
 <template>
-  <div class="list-page p-4 pstat-page">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">项目统计</div>
-        <div class="page-head__desc">从全局视角统计项目健康度：按期交付率、合同金额、伙伴贡献与延期风险；支持行业 / 区域 / 伙伴 / 时间四维下钻。数据范围：{{ ov?.scopeName || '—' }}。</div>
+  <div class="ts-page list-page pstat-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">项目数据统计与分析</div>
+        <div class="ts-page-head__desc page-head__desc">从全局视角统计项目健康度：按期交付率、合同金额、伙伴贡献与延期风险，支撑管理决策与运营优化；支持行业 / 区域 / 伙伴 / 时间四维下钻。数据范围：{{ ov?.scopeName || '—' }}。</div>
       </div>
-      <el-button v-hasPermi="['ts:projectStat:export']" type="primary" icon="Download" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+      <div class="ts-page-head__extra query-card head-filter">
+        <el-radio-group v-model="query.period" @change="onPeriodChange">
+          <el-radio-button value="YEAR">本年</el-radio-button>
+          <el-radio-button value="THIS_QUARTER">本季</el-radio-button>
+          <el-radio-button value="THIS_MONTH">本月</el-radio-button>
+          <el-radio-button value="90D">近 90 天</el-radio-button>
+          <el-radio-button value="CUSTOM">自定义</el-radio-button>
+        </el-radio-group>
+        <el-date-picker v-if="query.period === 'CUSTOM'" v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" @change="loadAll" />
+        <el-button v-hasPermi="['ts:projectStat:export']" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+      </div>
     </div>
 
-    <el-card shadow="never" class="query-card mb-4">
-      <el-form inline label-width="70px" @submit.prevent="loadAll">
-        <el-form-item label="立项时间">
-          <el-radio-group v-model="query.period" @change="onPeriodChange">
-            <el-radio-button value="YEAR">本年</el-radio-button>
-            <el-radio-button value="THIS_QUARTER">本季</el-radio-button>
-            <el-radio-button value="THIS_MONTH">本月</el-radio-button>
-            <el-radio-button value="90D">近 90 天</el-radio-button>
-            <el-radio-button value="CUSTOM">自定义</el-radio-button>
-          </el-radio-group>
-          <el-date-picker v-if="query.period === 'CUSTOM'" v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" class="ml-2" style="width: 240px" @change="loadAll" />
-        </el-form-item>
-        <el-form-item label="下钻维度">
-          <el-radio-group v-model="query.dim" @change="onDimChange">
+    <!-- 4 指标卡（E2E：.pstat-page .stat-card 恰 4 个） -->
+    <div v-loading="loading" class="ts-stat-grid">
+      <div class="stat-card">
+        <div class="stat-card__label">项目总数</div>
+        <div class="stat-card__value">{{ ov?.projectCount ?? 0 }}<span class="stat-card__unit">个</span></div>
+        <div class="stat-card__hint">上期 {{ ov?.prevProjectCount ?? 0 }} 个 · 合同金额 {{ fmtAmount(ov?.signAmount) }} 元（环比 <span :class="ratioClass(amtRatio)">{{ ratioText(amtRatio) }}</span>）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">进行中</div>
+        <div class="stat-card__value">{{ ov?.activeCount ?? 0 }}<span class="stat-card__unit">个</span></div>
+        <div class="stat-card__hint">健康项目占比 {{ pct(ov?.healthyRate) }}（进行中且无延期无风险）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">已结项</div>
+        <div class="stat-card__value">{{ ov?.deliveredCount ?? 0 }}<span class="stat-card__unit">个</span></div>
+        <div class="stat-card__hint">按期交付率 {{ pct(ov?.onTimeRate) }}（{{ ov?.onTimeCount ?? 0 }} / {{ ov?.deliveredCount ?? 0 }}）· 伙伴贡献 {{ pct(ov?.partnerShare) }}</div>
+      </div>
+      <div class="stat-card stat-card--clickable" @click="riskType = 'ALL'; loadRisk()">
+        <div class="stat-card__label">有风险 / 已延期</div>
+        <div class="stat-card__value" :class="{ 'text-danger': (ov?.delayedCount || 0) + (ov?.riskCount || 0) > 0 }">{{ ov?.riskCount ?? 0 }}<span class="stat-card__unit">/ {{ ov?.delayedCount ?? 0 }}</span></div>
+        <div class="stat-card__hint">{{ (ov?.delayedCount || 0) + (ov?.riskCount || 0) }} 个风险项待处置 · 点击查看清单</div>
+      </div>
+    </div>
+
+    <!-- 健康度看板：四卡 -->
+    <div class="card-grid card-grid--wide board-grid">
+      <div class="ts-card board-card">
+        <div class="ts-card__title">按状态分布<span class="ts-card__sub">期内立项项目</span></div>
+        <div ref="statusRef" class="chart" />
+      </div>
+      <div class="ts-card board-card">
+        <div class="ts-card__title">按风险分布<span class="ts-card__sub">健康 / 延期 / 风险</span></div>
+        <div ref="riskRef" class="chart" />
+      </div>
+      <div class="ts-card board-card">
+        <div class="ts-card__title">
+          <span>按{{ DIM_LABEL[query.dim] }}分布</span>
+          <el-radio-group v-model="query.dim" size="small" @change="onDimChange">
             <el-radio-button value="INDUSTRY">行业</el-radio-button>
             <el-radio-button value="REGION">区域</el-radio-button>
             <el-radio-button value="PARTNER">伙伴</el-radio-button>
             <el-radio-button value="TIME">时间</el-radio-button>
           </el-radio-group>
-        </el-form-item>
-        <el-form-item label="项目状态">
-          <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="全部" style="width: 200px" @change="loadRisk">
-            <el-option v-for="d in ts_project_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item><el-button type="primary" icon="Refresh" :loading="loading" @click="loadAll">刷新</el-button></el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-row :gutter="16" class="mb-4">
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">期内立项项目</div><div class="stat-card__value">{{ ov?.projectCount ?? 0 }}<span class="stat-card__unit">个</span></div><div class="stat-card__hint">上期 {{ ov?.prevProjectCount ?? 0 }} · 进行中 {{ ov?.activeCount ?? 0 }} · 已交付/结项 {{ ov?.deliveredCount ?? 0 }}</div></div></el-col>
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">合同金额（元）</div><div class="stat-card__value" style="font-size: 22px">{{ fmtAmount(ov?.signAmount) }}</div><div class="stat-card__hint">环比 <span :class="ratioClass(amtRatio)">{{ ratioText(amtRatio) }}</span>（上期 {{ fmtAmount(ov?.prevSignAmount) }}）</div></div></el-col>
-      <el-col :span="6"><div class="stat-card"><div class="stat-card__label">按期交付率</div><div class="stat-card__value">{{ pct(ov?.onTimeRate) }}</div><div class="stat-card__hint">{{ ov?.onTimeCount ?? 0 }} / {{ ov?.deliveredCount ?? 0 }} 个已交付项目按期 · 伙伴贡献 {{ pct(ov?.partnerShare) }}</div></div></el-col>
-      <el-col :span="6">
-        <div class="stat-card" style="cursor: pointer" @click="riskType = 'ALL'; loadRisk()">
-          <div class="stat-card__label">延期 / 风险项目</div>
-          <div class="stat-card__value" :style="{ color: (ov?.delayedCount || 0) + (ov?.riskCount || 0) > 0 ? '#f56c6c' : undefined }">{{ ov?.delayedCount ?? 0 }}<span class="stat-card__unit">/ {{ ov?.riskCount ?? 0 }}</span></div>
-          <div class="stat-card__hint">健康项目占比 {{ pct(ov?.healthyRate) }}（进行中且无延期无风险）</div>
         </div>
-      </el-col>
-    </el-row>
+        <div ref="dimRef" class="chart" />
+      </div>
+      <div class="ts-card board-card">
+        <div class="ts-card__title">交付按期完成率趋势<span class="ts-card__sub">季度 · 按实际结束时间</span></div>
+        <div ref="trendRef" class="chart" />
+      </div>
+    </div>
 
-    <el-row :gutter="16" class="mb-4">
-      <el-col :span="10">
-        <el-card shadow="never"><template #header><b>项目状态分布</b></template><div ref="statusRef" class="chart" /></el-card>
-      </el-col>
-      <el-col :span="14">
-        <el-card shadow="never"><template #header><b>按期交付率趋势（季度，按实际结束时间）</b></template><div ref="trendRef" class="chart" /></el-card>
-      </el-col>
-    </el-row>
+    <!-- 维度下钻表 -->
+    <!-- 不加 .table-card：避免 AppMain 内滚布局把中部卡片压缩为 0 高 -->
+    <div class="ts-card">
+      <div class="ts-card__title">
+        <span>{{ DIM_LABEL[query.dim] }}下钻<span class="ts-card__sub ml-2">点击行过滤下方清单与导出</span><span v-if="query.dimValue" class="ts-tag ml-2">{{ DIM_LABEL[query.dim] }}：{{ dimLabel }} <span class="ts-link ml-1" @click.stop="clearDim">×</span></span></span>
+      </div>
+      <el-table v-loading="loading" :data="drill" class="ts-table dim-table" :row-class-name="({ row }) => (row.dimValue === query.dimValue ? 'is-picked' : '')" @row-click="pickDim">
+        <el-table-column label="#" width="56" align="center"><template #default="{ row }"><span class="ts-tag rank-tag" :class="row.rank <= 3 ? 'ts-tag--warning' : 'ts-tag--grey'">{{ row.rank }}</span></template></el-table-column>
+        <el-table-column :label="DIM_LABEL[query.dim]" min-width="160"><template #default="{ row }"><span class="dim-cell"><span class="dotc" :style="{ background: row.color || primaryColor }" /><b class="link ts-cell-title">{{ row.dimName }}</b></span></template></el-table-column>
+        <el-table-column prop="projectCount" label="项目数" width="90" align="right" />
+        <el-table-column label="合同金额（元）" width="140" align="right"><template #default="{ row }"><b>{{ fmtAmount(row.signAmount) }}</b></template></el-table-column>
+        <el-table-column label="占比" min-width="160"><template #default="{ row }"><div class="rate-cell"><el-progress :percentage="Number(row.percent || 0)" :stroke-width="8" :show-text="false" :color="row.color || primaryColor" /><span>{{ pct(row.percent) }}</span></div></template></el-table-column>
+        <el-table-column prop="activeCount" label="进行中" width="90" align="right" />
+        <el-table-column label="按期率" width="100" align="right"><template #default="{ row }">{{ pct(row.onTimeRate) }}</template></el-table-column>
+        <el-table-column label="延期 / 风险" width="110" align="right"><template #default="{ row }"><span :class="{ 'text-danger': row.delayedCount + row.riskCount > 0 }">{{ row.delayedCount }} / {{ row.riskCount }}</span></template></el-table-column>
+        <template #empty><div class="ts-empty empty-tip">期内暂无项目</div></template>
+      </el-table>
+    </div>
 
-    <el-row :gutter="16" class="mb-4">
-      <el-col :span="14">
-        <el-card shadow="never" class="table-card">
-          <template #header>
-            <b>{{ DIM_LABEL[query.dim] }}下钻</b>
-            <span class="text-xs ml-2" style="color: #8c8c8c">点击行过滤下方清单与导出</span>
-            <el-tag v-if="query.dimValue" size="small" closable class="ml-2" @close="clearDim">{{ DIM_LABEL[query.dim] }}：{{ dimLabel }}</el-tag>
-          </template>
-          <el-table v-loading="loading" :data="drill" border size="small" class="dim-table" :row-class-name="({ row }) => (row.dimValue === query.dimValue ? 'is-picked' : '')" @row-click="pickDim">
-            <el-table-column label="#" width="44" align="center"><template #default="{ row }">{{ row.rank }}</template></el-table-column>
-            <el-table-column :label="DIM_LABEL[query.dim]" min-width="140"><template #default="{ row }"><span class="flex items-center gap-2"><span class="dotc" :style="{ background: row.color || '#409eff' }" /><b class="link">{{ row.dimName }}</b></span></template></el-table-column>
-            <el-table-column prop="projectCount" label="项目数" width="80" align="right" />
-            <el-table-column label="合同金额（元）" width="130" align="right"><template #default="{ row }"><b>{{ fmtAmount(row.signAmount) }}</b></template></el-table-column>
-            <el-table-column label="占比" width="110"><template #default="{ row }"><el-progress :percentage="Number(row.percent || 0)" :stroke-width="6" :color="row.color || '#409eff'" /></template></el-table-column>
-            <el-table-column prop="activeCount" label="进行中" width="76" align="right" />
-            <el-table-column label="按期率" width="80" align="right"><template #default="{ row }">{{ pct(row.onTimeRate) }}</template></el-table-column>
-            <el-table-column label="延期 / 风险" width="100" align="right"><template #default="{ row }"><span :style="{ color: row.delayedCount + row.riskCount > 0 ? '#f56c6c' : undefined }">{{ row.delayedCount }} / {{ row.riskCount }}</span></template></el-table-column>
-            <template #empty><div class="empty-tip">期内暂无项目</div></template>
-          </el-table>
-        </el-card>
-      </el-col>
-      <el-col :span="10">
-        <el-card shadow="never"><template #header><b>{{ DIM_LABEL[query.dim] }}合同金额分布</b></template><div ref="dimRef" class="chart" /></el-card>
-      </el-col>
-    </el-row>
-
-    <el-card shadow="never" class="table-card">
-      <template #header>
-        <div class="flex items-center">
-          <b>延期与风险项目清单</b>
-          <el-radio-group v-model="riskType" size="small" class="ml-3" @change="loadRisk">
+    <!-- 延期与风险项目清单 -->
+    <div class="ts-card">
+      <div class="ts-card__title">
+        <span>项目健康度清单<span class="ts-card__sub ml-2">{{ ov?.delayRule }}</span></span>
+        <span class="risk-tools">
+          <el-radio-group v-model="riskType" size="small" @change="loadRisk">
             <el-radio-button value="ALL">全部</el-radio-button>
             <el-radio-button value="DELAYED">已延期</el-radio-button>
             <el-radio-button value="RISK">有风险</el-radio-button>
           </el-radio-group>
-          <el-input v-model="query.keyword" placeholder="项目名称 / 编号 / 客户" clearable size="small" style="width: 220px" class="ml-3" @keyup.enter="loadRisk" @clear="loadRisk" />
-          <span class="text-xs ml-auto" style="color: #8c8c8c">{{ ov?.delayRule }}</span>
-        </div>
-      </template>
-      <el-table v-loading="riskLoading" :data="risks" border size="small">
+          <el-select v-model="query.statusList" multiple collapse-tags clearable placeholder="项目状态" size="small" style="width: 160px" @change="loadRisk">
+            <el-option v-for="d in ts_project_status" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+          <el-input v-model="query.keyword" placeholder="项目名称 / 编号 / 客户" clearable size="small" style="width: 200px" @keyup.enter="loadRisk" @clear="loadRisk" />
+        </span>
+      </div>
+      <el-table v-loading="riskLoading" :data="risks" class="ts-table">
         <el-table-column label="项目" min-width="220">
           <template #default="{ row }">
-            <b class="link" @click="goProject(row)">{{ row.projectName }}</b>
-            <div class="text-xs" style="color: #8c8c8c">{{ row.projectNo }} · {{ row.customerName }}</div>
+            <b class="link ts-cell-title" @click="goProject(row)">{{ row.projectName }}</b>
+            <span class="ts-cell-sub">{{ row.projectNo }} · {{ row.customerName }}</span>
           </template>
         </el-table-column>
         <el-table-column label="行业 / 地市" width="140"><template #default="{ row }">{{ row.industryName }} / {{ row.regionCity }}</template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="{ row }"><span :class="pillClass(row.projectStatus)">{{ dictLabel(ts_project_status.value, row.projectStatus) }}</span></template></el-table-column>
-        <el-table-column label="进度" width="130"><template #default="{ row }"><el-progress :percentage="row.progress || 0" :stroke-width="6" :status="row.delayed ? 'exception' : row.risk ? 'warning' : undefined" /></template></el-table-column>
-        <el-table-column label="计划结束" width="110"><template #default="{ row }">{{ row.planEndDate || '-' }}</template></el-table-column>
-        <el-table-column label="逾期天数" width="90" align="right"><template #default="{ row }"><b :style="{ color: row.delayed ? '#f56c6c' : undefined }">{{ row.delayed ? `+${row.overdueDays}` : '—' }}</b></template></el-table-column>
-        <el-table-column label="风险" min-width="160" show-overflow-tooltip><template #default="{ row }"><span v-if="row.risk" style="color: #e6a23c">⚠ {{ row.riskDesc || '已标记风险' }}</span><span v-else>-</span></template></el-table-column>
-        <el-table-column label="责任人" width="130"><template #default="{ row }">{{ row.ownerName }}<div class="text-xs" style="color: #8c8c8c">{{ row.ownerDeptName || '' }}</div></template></el-table-column>
+        <el-table-column label="交付进度" width="150"><template #default="{ row }"><div class="rate-cell"><el-progress :percentage="row.progress || 0" :stroke-width="8" :show-text="false" :color="row.delayed ? dangerColor : row.risk ? warningColor : successColor" /><span>{{ row.progress || 0 }}%</span></div></template></el-table-column>
+        <el-table-column label="计划结束" width="110"><template #default="{ row }">{{ row.planEndDate || '—' }}</template></el-table-column>
+        <el-table-column label="交付偏差" width="100" align="right"><template #default="{ row }"><b :class="{ 'text-danger': row.delayed }">{{ row.delayed ? `+${row.overdueDays} 天` : '按期' }}</b></template></el-table-column>
+        <el-table-column label="风险" min-width="160" show-overflow-tooltip><template #default="{ row }"><span v-if="row.risk" class="text-warning">⚠ {{ row.riskDesc || '已标记风险' }}</span><span v-else>—</span></template></el-table-column>
+        <el-table-column label="责任人" width="130"><template #default="{ row }">{{ row.ownerName }}<span class="ts-cell-sub">{{ row.ownerDeptName || '' }}</span></template></el-table-column>
         <el-table-column label="合同金额（元）" width="130" align="right"><template #default="{ row }">{{ fmtAmount(row.signAmount) }}</template></el-table-column>
-        <el-table-column prop="milestoneText" label="里程碑" width="80" align="center" />
-        <template #empty><div class="empty-tip">{{ riskType === 'ALL' ? '暂无延期或风险项目' : riskType === 'DELAYED' ? '暂无延期项目' : '暂无风险项目' }}</div></template>
+        <el-table-column label="健康度" width="90" align="center">
+          <template #default="{ row }"><span class="ts-tag" :class="row.delayed ? 'ts-tag--danger' : row.risk ? 'ts-tag--warning' : 'ts-tag--success'">{{ row.delayed ? '风险' : row.risk ? '关注' : '健康' }}</span></template>
+        </el-table-column>
+        <template #empty><div class="ts-empty empty-tip">{{ riskType === 'ALL' ? '暂无延期或风险项目' : riskType === 'DELAYED' ? '暂无延期项目' : '暂无风险项目' }}</div></template>
       </el-table>
-    </el-card>
+    </div>
+
+    <div class="ts-tip-bar">
+      <span>设计说明：健康度 = 按期交付 / 延期 / 风险标记综合判定（健康 = 进行中且无延期无风险）；基于 ts_project + 里程碑实时聚合（独立统计 SQL），不依赖线索 / 商机列表口径；导出 Excel 按当前周期 / 维度 / 状态 / 关键字筛选。</span>
+    </div>
   </div>
 </template>
 
@@ -141,8 +159,14 @@ const router = useRouter();
 const { ts_project_status } = toRefs<any>(proxy?.useDict('ts_project_status'));
 const dictLabel = (opts: DictDataOption[] | undefined, v?: string | null) => opts?.find((o) => o.value === v)?.label || v || '-';
 const DIM_LABEL: Record<ProjectStatDim, string> = { INDUSTRY: '行业', REGION: '区域', PARTNER: '伙伴', TIME: '时间' };
-const STATUS_COLOR: Record<string, string> = { PENDING: '#909399', IN_PROGRESS: '#409EFF', DELAYED: '#F56C6C', DELIVERED: '#E6A23C', CLOSED: '#67C23A', TERMINATED: '#C0C4CC' };
-const PALETTE = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#722ed1', '#13c2c2', '#fa8c16', '#2f54eb', '#eb2f96', '#909399'];
+/** 主题色从 CSS 变量读取（ECharts / el-progress 不认 var()），页面内不写死颜色 */
+const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || undefined;
+const primaryColor = cssVar('--el-color-primary');
+const successColor = cssVar('--el-color-success');
+const warningColor = cssVar('--el-color-warning');
+const dangerColor = cssVar('--el-color-danger');
+const palette = () => [cssVar('--el-color-primary'), cssVar('--el-color-success'), cssVar('--el-color-warning'), cssVar('--el-color-danger'), cssVar('--el-color-info'), cssVar('--el-color-primary-light-3'), cssVar('--el-color-success-light-3'), cssVar('--el-color-warning-light-3'), cssVar('--el-color-danger-light-3'), cssVar('--el-text-color-placeholder')];
+const STATUS_COLOR = (): Record<string, string | undefined> => ({ PENDING: cssVar('--el-color-info'), IN_PROGRESS: primaryColor, DELAYED: dangerColor, DELIVERED: warningColor, CLOSED: successColor, TERMINATED: cssVar('--el-text-color-placeholder') });
 
 const loading = ref(false);
 const riskLoading = ref(false);
@@ -190,38 +214,58 @@ const clearDim = () => {
 };
 
 const statusRef = ref<HTMLDivElement>();
+const riskRef = ref<HTMLDivElement>();
 const trendRef = ref<HTMLDivElement>();
 const dimRef = ref<HTMLDivElement>();
 const chartOf = (el?: HTMLDivElement) => (el ? echarts.getInstanceByDom(el) || echarts.init(el) : null);
+const donut = (data: { name: string; value: number; itemStyle?: any }[], fmt: (p: any) => string) => ({
+  color: palette(),
+  tooltip: { trigger: 'item', formatter: fmt },
+  legend: { orient: 'vertical', right: 0, top: 'middle', type: 'scroll', textStyle: { color: cssVar('--el-text-color-regular') } },
+  series: [{ type: 'pie', radius: ['52%', '78%'], center: ['35%', '50%'], data: data.filter((d) => d.value > 0), label: { show: false } }]
+});
 const renderOverview = () => {
-  const dist = (ov.value?.statusDist || []).filter((d) => d.count > 0);
-  chartOf(statusRef.value)?.setOption({
-    tooltip: { trigger: 'item', formatter: (p: any) => `${p.name}：${p.value} 个（${p.percent}%）` },
-    legend: { bottom: 0, type: 'scroll' },
-    series: [{ type: 'pie', radius: ['40%', '68%'], center: ['50%', '44%'], data: dist.map((d) => ({ name: d.name, value: d.count, itemStyle: { color: STATUS_COLOR[d.status] || '#409eff' } })), label: { formatter: '{b}\n{c}' } }]
-  }, true);
+  const sc = STATUS_COLOR();
+  const dist = (ov.value?.statusDist || []).map((d) => ({ name: d.name, value: d.count, itemStyle: { color: sc[d.status] } }));
+  chartOf(statusRef.value)?.setOption(donut(dist, (p) => `${p.name}：${p.value} 个（${p.percent}%）`), true);
+  const o = ov.value;
+  const healthy = Math.max(0, (o?.activeCount || 0) - (o?.delayedCount || 0) - (o?.riskCount || 0));
+  chartOf(riskRef.value)?.setOption(
+    donut(
+      [
+        { name: '健康', value: healthy, itemStyle: { color: successColor } },
+        { name: '有风险', value: o?.riskCount || 0, itemStyle: { color: warningColor } },
+        { name: '已延期', value: o?.delayedCount || 0, itemStyle: { color: dangerColor } },
+        { name: '已结项', value: o?.deliveredCount || 0, itemStyle: { color: cssVar('--el-color-info') } }
+      ],
+      (p) => `${p.name}：${p.value} 个（${p.percent}%）`
+    ),
+    true
+  );
   const tr = ov.value?.onTimeTrend || [];
   chartOf(trendRef.value)?.setOption({
+    color: [cssVar('--el-color-primary-light-5'), successColor, warningColor],
     grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
     legend: { top: 0 },
     tooltip: { trigger: 'axis' },
-    xAxis: { type: 'category', data: tr.map((t) => t.label) },
-    yAxis: [{ type: 'value', name: '个', minInterval: 1 }, { type: 'value', name: '%', max: 100 }],
+    xAxis: { type: 'category', data: tr.map((t) => t.label), axisLabel: { color: cssVar('--el-text-color-secondary') }, axisLine: { lineStyle: { color: cssVar('--el-border-color') } } },
+    yAxis: [{ type: 'value', name: '个', minInterval: 1, splitLine: { lineStyle: { color: cssVar('--el-border-color-lighter') } } }, { type: 'value', name: '%', max: 100, splitLine: { show: false } }],
     series: [
-      { name: '已交付', type: 'bar', data: tr.map((t) => t.total), barMaxWidth: 26, itemStyle: { color: '#a0cfff' } },
-      { name: '按期', type: 'bar', data: tr.map((t) => t.onTime), barMaxWidth: 26, itemStyle: { color: '#67C23A' } },
-      { name: '按期率', type: 'line', yAxisIndex: 1, smooth: true, data: tr.map((t) => t.rate ?? null), itemStyle: { color: '#E6A23C' }, label: { show: true, formatter: (p: any) => (p.value == null ? '' : `${p.value}%`) } }
+      { name: '已交付', type: 'bar', data: tr.map((t) => t.total), barMaxWidth: 22, itemStyle: { borderRadius: [3, 3, 0, 0] } },
+      { name: '按期', type: 'bar', data: tr.map((t) => t.onTime), barMaxWidth: 22, itemStyle: { borderRadius: [3, 3, 0, 0] } },
+      { name: '按期率', type: 'line', yAxisIndex: 1, smooth: true, data: tr.map((t) => t.rate ?? null), label: { show: true, formatter: (p: any) => (p.value == null ? '' : `${p.value}%`) } }
     ]
   }, true);
 };
 const renderDim = () => {
-  chartOf(dimRef.value)?.setOption({
-    grid: { left: 8, right: 40, top: 10, bottom: 10, containLabel: true },
-    tooltip: { trigger: 'axis', valueFormatter: (v: any) => fmtAmount(v) + ' 元' },
-    xAxis: { type: 'value', axisLabel: { formatter: (v: number) => (v >= 10000 ? `${(v / 10000).toFixed(0)}万` : v) } },
-    yAxis: { type: 'category', data: drill.value.map((d) => d.dimName), inverse: true, axisLabel: { width: 90, overflow: 'truncate' } },
-    series: [{ type: 'bar', data: drill.value.map((d, i) => ({ value: d.signAmount, itemStyle: { color: d.color || PALETTE[i % PALETTE.length] } })), barMaxWidth: 18, label: { show: true, position: 'right', formatter: (p: any) => `${p.data?.value != null ? fmtAmount(p.data.value) : ''}` } }]
-  }, true);
+  const colors = palette();
+  chartOf(dimRef.value)?.setOption(
+    donut(
+      drill.value.map((d, i) => ({ name: d.dimName, value: Number(d.signAmount || 0), itemStyle: { color: d.color || colors[i % colors.length] } })),
+      (p) => `${p.name}：${fmtAmount(p.value)} 元（${p.percent}%）`
+    ),
+    true
+  );
 };
 
 const loadOverview = async () => {
@@ -267,7 +311,7 @@ const handleExport = () => {
 };
 const goProject = (row: TsProjectStatRowVo) => router.push({ path: '/eco-admin/crm/project', query: { projectId: String(row.projectId) } });
 
-const onResize = () => [statusRef.value, trendRef.value, dimRef.value].forEach((el) => el && echarts.getInstanceByDom(el)?.resize());
+const onResize = () => [statusRef.value, riskRef.value, trendRef.value, dimRef.value].forEach((el) => el && echarts.getInstanceByDom(el)?.resize());
 onMounted(() => {
   loadAll();
   window.addEventListener('resize', onResize);
@@ -276,13 +320,59 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 </script>
 
 <style lang="scss" scoped>
+.head-filter {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.board-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  .ts-card + .ts-card {
+    margin-top: 0;
+  }
+}
 .chart {
-  height: 240px;
+  height: 220px;
+}
+.rank-tag {
+  min-width: 22px;
+  justify-content: center;
+  font-weight: 600;
+}
+.dim-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rate-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  .el-progress {
+    flex: 1;
+  }
+  span {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    min-width: 42px;
+    text-align: right;
+  }
+}
+.risk-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.text-danger {
+  color: var(--el-color-danger);
+}
+.text-warning {
+  color: var(--el-color-warning);
 }
 .dim-table :deep(tbody tr) {
   cursor: pointer;
 }
 .dim-table :deep(tr.is-picked > td) {
-  background: #ecf5ff;
+  background: var(--el-color-primary-light-9);
 }
 </style>
