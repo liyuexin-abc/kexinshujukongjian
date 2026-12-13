@@ -137,6 +137,10 @@ export interface TsShelfCandidateVo {
   /** null 未上架 / ON / OFF / AUDITING */
   spaceShelfStatus?: ShelfStatus | null;
   selectable?: boolean;
+  /** F-4（架构师 C.5 后端回填）：候选所属 = 目标空间（行业映射） */
+  industryCode?: string;
+  spaceId?: number | string;
+  spaceName?: string;
 }
 
 export interface TsShelfCandidateQuery extends PageQuery {

@@ -147,9 +147,9 @@ const loadSpaces = async () => {
     spaces.value = cur ? [cur] : [];
   }
   const curId = spaceStore.currentSpaceId;
-  query.spaceId = curId && spaces.value.some((sp) => String(sp.spaceId) === String(curId)) ? curId : spaces.value[0]?.spaceId;
+  // 卖方 / 服务商不是空间成员（mySpaces 为空、无 currentSpaceId）：spaceId 留空让后端按伙伴所属空间解析，再由首批候选行回填的 spaceId/spaceName 锁定下拉
+  query.spaceId = curId && spaces.value.some((sp) => String(sp.spaceId) === String(curId)) ? curId : canSwitchSpace.value ? spaces.value[0]?.spaceId : undefined;
 };
-
 const step = ref(0);
 const tableRef = ref<TableInstance>();
 const formRef = ref<FormInstance>();
@@ -163,6 +163,16 @@ const { loading, rows, total, pageNum, pageSize, query, load, search } = usePage
   initialQuery: () => ({ keyword: '', spaceId: undefined, selectableOnly: true }),
   pageSize: 10,
   immediate: false
+});
+
+/** 后端 Vo 回填 spaceId/spaceName（F-4）：未显式选空间时，用首行回填值锁定「所属空间」下拉 */
+watch(rows, (list) => {
+  const first = list?.[0];
+  if (!first?.spaceId) return;
+  if (!spaces.value.some((sp) => String(sp.spaceId) === String(first.spaceId))) {
+    spaces.value = [...spaces.value, { spaceId: first.spaceId, spaceName: first.spaceName || `空间 ${first.spaceId}` } as TsSpaceVo];
+  }
+  if (!query.spaceId) query.spaceId = first.spaceId;
 });
 
 const onSelect = (selection: TsShelfCandidateVo[], row: TsShelfCandidateVo) => {
