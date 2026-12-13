@@ -4,8 +4,9 @@
  * 说明：      与 TsPortalPublicController / TsPortalJoinController 一致；匿名只读接口统一加 headers.silent='true'，
  *             失败（404 停用 / 不存在）由页面兜底渲染友好提示而不弹全局通知。
  *             列表接口用 res.rows / res.total，其它 res.data。
- * 当前版本：   2.0
+ * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
+ * 修改记录：   2026-12-13 AI研发（W2）R7：新闻 3 接口（F-3，匿名）；发布需求 publish / mine（F-15，登录态）
  */
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
@@ -13,11 +14,15 @@ import type {
   PortalKnowledgeVo,
   PortalAboutVo,
   PortalConsultBo,
+  PortalDemandMineVo,
+  PortalDemandPublishBo,
   PortalDemandQuery,
   PortalDemandVo,
   PortalHomeVo,
   PortalJoinBo,
   PortalJoinVo,
+  PortalNewsQuery,
+  PortalNewsVo,
   PortalPartnerQuery,
   PortalPartnerVo,
   PortalProductDetailVo,
@@ -90,3 +95,21 @@ export const submitPortalJoin = (data: PortalJoinBo): AxiosPromise<number> => re
 
 export const listMyPortalJoin = (slug: string): AxiosPromise<PortalJoinVo[]> =>
   request({ url: '/trustspace/portal/join/mine', method: 'get', params: { slug }, headers: SILENT });
+
+// ---------------- F-3 新闻中心（TsPortalNewsController，匿名） ----------------
+export const listPortalNews = (slug: string, query: PortalNewsQuery): AxiosPromise<PortalNewsVo[]> =>
+  request({ url: `${base(slug)}/news`, method: 'get', params: clean(query), headers: SILENT });
+
+export const getPortalNewsTop = (slug: string, limit = 3): AxiosPromise<PortalNewsVo[]> =>
+  request({ url: `${base(slug)}/news/top`, method: 'get', params: { limit }, headers: SILENT });
+
+/** 新闻详情（含正文；后端阅读量 +1 并写 visit log，前端不再埋点） */
+export const getPortalNews = (slug: string, newsId: number | string): AxiosPromise<PortalNewsVo> =>
+  request({ url: `${base(slug)}/news/${newsId}`, method: 'get', headers: SILENT });
+
+// ---------------- F-15 门户发布需求（TsPortalDemandController，登录态） ----------------
+export const publishPortalDemand = (slug: string, data: PortalDemandPublishBo): AxiosPromise<number> =>
+  request({ url: `${base(slug)}/demand/publish`, method: 'post', data });
+
+export const listMyPortalDemand = (slug: string): AxiosPromise<PortalDemandMineVo[]> =>
+  request({ url: `${base(slug)}/demand/mine`, method: 'get', headers: SILENT });

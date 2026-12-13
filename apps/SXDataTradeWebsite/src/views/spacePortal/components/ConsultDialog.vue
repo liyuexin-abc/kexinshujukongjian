@@ -7,10 +7,11 @@
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2）open(opts) 支持 ORDER 意向（二期不做下单流程）
               2026-12-13 v2.2 架构师：局部 .sp-dialog 样式提升为 portal-page.scss 积木，本文件删除局部块
+              2026-12-13 AI研发（W2）R7 积木回收：去掉写死 width=560px，改用尺寸档 sp-dialog--sm（420）
               2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
-  <el-dialog v-model="visible" :title="title" width="560px" destroy-on-close append-to-body class="sp-consult-dialog sp-dialog" :data-consult-type="consultType" @closed="reset">
+  <el-dialog v-model="visible" :title="title" destroy-on-close append-to-body class="sp-consult-dialog sp-dialog sp-dialog--sm" :data-consult-type="consultType" @closed="reset">
     <div class="consult__obj">{{ isOrder ? '申请对象' : '咨询对象' }}：<b>{{ objName }}</b><span v-if="isOrder" class="consult__tag">订购 / 申请使用意向</span></div>
     <div v-if="isOrder" class="consult__note">二期门户不在线下单：提交后运营人员将在 1 个工作日内联系您确认合同、交付方式与计费，可在「咨询内容」中补充采购数量 / 使用场景 / 期望交付时间。</div>
     <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">

@@ -13,6 +13,7 @@
 版本：v2.0.0-m1   创建：AI研发（W2）   日期：2026-12-11
 修改记录：2026-12-12 AI研发（W2）第 4 轮：ORDER / 埋点对账 / 三条跨包集成 + 自清理
           2026-12-12 AI研发（W2）第 5 轮：COLUMN 列表页埋点对账 +3；W4 knowledge/public 政策区块可用性
+          2026-12-13 AI研发（W2）第 7 轮：§10 F-3 新闻 3 接口匿名可访问 / 阅读量 +1 / 不存在 slug 404 / config 第 7 栏 news；F-15 /demand/publish 与 /mine 匿名 401
 """
 import json
 import argparse, os, random, string, sys, time
@@ -318,6 +319,30 @@ def main():
     ok('③ 门户 demand total 与 ts_demand_shelf(ON) 对账', dem1['total'] == on_cnt, f"{dem1['total']} vs {on_cnt}")
     stats = anon.get('/trustspace/portal/fin/config')['data']['stats']
     ok('③ config.stats 需求数 / 伙伴数同步 +1', stats['demandCount'] == on_cnt and stats['partnerCount'] == mer1['total'], str(stats))
+
+    print('== 10. R7：F-3 新闻中心 3 接口（匿名）+ F-15 发布需求登录态门禁')
+    cols7 = [c['code'] for c in anon.get('/trustspace/portal/fin/config')['data']['columns']]
+    ok('config 栏目含第 7 栏 news 且位于 merchant 之后 about 之前', 'news' in cols7 and cols7.index('merchant') < cols7.index('news') < cols7.index('about'), str(cols7))
+    nl = anon.get('/trustspace/portal/fin/news', pageNum=1, pageSize=10)
+    ok('匿名 /news 列表 200 且 ≥1（仅 PUBLISHED）', nl.get('code') == 200 and nl.get('total', 0) >= 1 and len(nl.get('rows') or []) >= 1, str(nl)[:200])
+    ok('/news 列表不含正文 content、置顶优先', nl['rows'] and nl['rows'][0].get('content') is None and (nl['rows'][0].get('topFlag') == '1' or all(r.get('topFlag') != '1' for r in nl['rows'])), str(nl['rows'][0])[:200])
+    ok('/news 列表 total 与 ts_space_news(PUBLISHED, FIN) 对账', nl['total'] == int(sql("select count(1) from ts_space_news where space_id=1001 and publish_status='PUBLISHED' and del_flag='0'")))
+    kw = anon.get('/trustspace/portal/fin/news', keyword='不存在的关键词ZZZ')
+    ok('/news keyword 无结果 total=0', kw.get('code') == 200 and kw.get('total') == 0)
+    nt = anon.get('/trustspace/portal/fin/news/top', limit=3)
+    ok('匿名 /news/top 200 且 ≤3', nt.get('code') == 200 and 1 <= len(nt.get('data') or []) <= 3, str(nt)[:200])
+    nid = nl['rows'][0]['newsId']
+    rc0 = int(sql(f"select read_count from ts_space_news where news_id={nid}"))
+    nd = anon.get(f'/trustspace/portal/fin/news/{nid}')
+    ok('匿名 /news/{id} 200 含正文', nd.get('code') == 200 and nd['data'].get('content') and nd['data'].get('title'), str(nd)[:200])
+    rc1 = int(sql(f"select read_count from ts_space_news where news_id={nid}"))
+    ok('新闻详情阅读量 +1', rc1 == rc0 + 1, f'{rc0} → {rc1}')
+    sql(f"update ts_space_news set read_count={rc0} where news_id={nid}")
+    ok('不存在 slug /xyz/news → 404', anon.get('/trustspace/portal/xyz/news').get('code') == 404)
+    ok('停用空间 /chem/news/top → 404', anon.get('/trustspace/portal/chem/news/top').get('code') == 404)
+    ok('不存在新闻 /news/1 → 非 200', anon.get('/trustspace/portal/fin/news/1').get('code') != 200)
+    ok('匿名 POST /demand/publish → 401', anon.post('/trustspace/portal/fin/demand/publish', {'demandName': 'x'}).get('code') == 401)
+    ok('匿名 GET /demand/mine → 401', anon.get('/trustspace/portal/fin/demand/mine').get('code') == 401)
 
     cleanup()
     ok('清理后门户 merchant / demand total 还原', anon.get('/trustspace/portal/fin/merchant', pageSize=100)['total'] == mer0['total'] and anon.get('/trustspace/portal/fin/demand', pageSize=100)['total'] == dem0['total'])

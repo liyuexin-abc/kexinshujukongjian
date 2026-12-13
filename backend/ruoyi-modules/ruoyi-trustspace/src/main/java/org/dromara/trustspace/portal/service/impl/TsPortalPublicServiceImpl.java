@@ -64,6 +64,7 @@ import java.util.stream.Stream;
  * 数据口径：产品 / 资源 = ts_shelf_item(shelf_status=ON) + 一期 Gateway；伙伴 / 需求 / 上架关系复用 W1/W3/W4 实体（只读）；需求 = ts_demand_shelf(ON) ⋈ ts_demand；
  * 数商 = ts_partner(coop_status=ACTIVE)；统计 = 在架数 / 伙伴数 / 需求数 / 一期订单；手机号、信用代码、评价人、买方均脱敏。
  * 版本：v2.0.0-m1  创建：AI研发（W2）  日期：2026-12-11  修改：2026-12-12 consultType（ORDER 意向）/ about 联系人脱敏 / 埋点改页面触发
+ *       2026-12-13 R7（F-3 / Q-F3）：parseColumns 缺 news 栏目时自动补入「新闻中心」（门户 6 → 7 栏）
  *
  * @author AI研发
  */
@@ -225,8 +226,18 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
                 out.add(c);
             }
         }
+        // Q-F3（R7 W2）：门户栏目 6 → 7，历史配置 / 种子缺 news 时自动补入「新闻中心」（紧随 merchant 之后；P04 显式 enabled=false 仍会被下面过滤）
+        if (out.stream().noneMatch(c -> "news".equals(c.getCode()))) {
+            Integer merchantSort = out.stream().filter(c -> "merchant".equals(c.getCode())).map(TsPortalSpaceVo.ColumnVo::getSort).filter(Objects::nonNull).findFirst().orElse(4);
+            TsPortalSpaceVo.ColumnVo news = new TsPortalSpaceVo.ColumnVo();
+            news.setCode("news");
+            news.setName("新闻中心");
+            news.setSort(merchantSort);
+            out.add(news);
+        }
         // 只下发已开启栏目（enabled=false 过滤；home 恒保留），匿名门户据此渲染头部与路由守卫
         out.removeIf(c -> Boolean.FALSE.equals(c.getEnabled()) && !"home".equals(c.getCode()));
+        // 稳定排序：news 与 merchant 同 sort 且后插入 → 落在 merchant 之后、about 之前
         out.sort(Comparator.comparing(c -> c.getSort() == null ? 99 : c.getSort()));
         return out;
     }
