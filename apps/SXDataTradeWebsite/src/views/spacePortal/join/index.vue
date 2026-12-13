@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-12 AI研发（W2） 预览模式提示条；成功后跳「我的申请」+ 进度；上传失败可读提示；移动端 ≤768px 适配
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角 / sp-btn-primary / sp-tag，版式不动）
 -->
 <template>
   <div class="sp-join">
@@ -24,7 +25,7 @@
         <div class="gate__icon"><el-icon :size="40"><User /></el-icon></div>
         <div class="gate__title">入驻申请需要先登录</div>
         <div class="gate__desc">登录后可填写主体信息、上传资质并提交审核；审核通过后即可在本空间发布产品与响应需求。</div>
-        <el-button type="primary" size="large" class="gate__btn" round @click="goLogin">登录 / 注册后继续</el-button>
+        <el-button size="large" class="sp-btn-primary gate__btn" round @click="goLogin">登录 / 注册后继续</el-button>
         <div class="gate__steps"><span v-for="(s, i) in STEPS" :key="s"><b>{{ i + 1 }}</b>{{ s }}</span></div>
       </div>
 
@@ -107,8 +108,8 @@
 
           <div class="wizard__ops">
             <el-button v-if="step > 0" @click="step--">上一步</el-button>
-            <el-button v-if="step < 3" type="primary" class="wizard__next" @click="next">下一步</el-button>
-            <el-button v-else type="primary" class="wizard__next" :loading="submitting" :disabled="!agree" @click="submit">提交申请</el-button>
+            <el-button v-if="step < 3" class="sp-btn-primary wizard__next" @click="next">下一步</el-button>
+            <el-button v-else class="sp-btn-primary wizard__next" :loading="submitting" :disabled="!agree" @click="submit">提交申请</el-button>
           </div>
         </div>
 
@@ -264,36 +265,36 @@ watch(slug, () => { form.slug = slug.value; if (loggedIn.value) loadMine(); }, {
   &__banner-inner { max-width: 1200px; margin: 0 auto; padding: 40px 24px; h1 { margin: 0 0 8px; font-size: 30px; } p { margin: 0; opacity: 0.9; font-size: 14px; } }
   &__body { max-width: 1000px; margin: 24px auto 48px; padding: 0 24px; }
 }
-.gate { padding: 56px 24px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4; text-align: center;
-  &__icon { width: 80px; height: 80px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-primary-lighter); color: var(--sp-primary); }
-  &__title { font-size: 22px; font-weight: 600; color: #1f2d3d; margin-bottom: 8px; }
-  &__desc { font-size: 14px; color: #8c8c8c; max-width: 520px; margin: 0 auto 24px; line-height: 1.8; }
-  &__btn.el-button { background: var(--sp-primary); border-color: var(--sp-primary); padding: 0 36px; }
-  &__steps { display: flex; justify-content: center; gap: 28px; margin-top: 32px; font-size: 13px; color: #606266; b { display: inline-flex; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; align-items: center; justify-content: center; background: var(--sp-primary); color: #fff; font-size: 12px; } } }
+.gate { padding: 56px 24px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); text-align: center;
+  &__icon { width: 80px; height: 80px; margin: 0 auto 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); }
+  &__title { font-size: 22px; font-weight: 600; color: var(--sp-text); margin-bottom: 8px; }
+  &__desc { font-size: 14px; color: var(--sp-text-secondary); max-width: 520px; margin: 0 auto 24px; line-height: 1.8; }
+  &__btn.el-button { background: var(--sp-brand); border-color: var(--sp-brand); padding: 0 36px; }
+  &__steps { display: flex; justify-content: center; gap: 28px; margin-top: 32px; font-size: 13px; color: var(--sp-text-regular); b { display: inline-flex; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; align-items: center; justify-content: center; background: var(--sp-brand); color: #fff; font-size: 12px; } } }
 .tabs { display: flex; gap: 8px; margin-bottom: 16px;
-  span { padding: 8px 18px; border-radius: 20px; background: #fff; border: 1px solid #eef0f4; font-size: 14px; color: #606266; cursor: pointer; transition: all 0.15s;
-    &:hover { color: var(--sp-primary); border-color: var(--sp-primary-light); }
-    &.is-active { background: var(--sp-primary); border-color: var(--sp-primary); color: #fff; }
-    i { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 10px; font-size: 11px; background: var(--sp-primary-lighter); color: var(--sp-primary-darker); }
+  span { padding: 8px 18px; border-radius: 20px; background: #fff; border: 1px solid var(--sp-border-light); font-size: 14px; color: var(--sp-text-regular); cursor: pointer; transition: all 0.15s;
+    &:hover { color: var(--sp-brand); border-color: var(--sp-brand-lighter); }
+    &.is-active { background: var(--sp-brand); border-color: var(--sp-brand); color: #fff; }
+    i { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 12px; font-size: 11px; background: var(--sp-brand-light); color: var(--sp-brand-dark); }
     &.is-active i { background: rgba(255, 255, 255, 0.25); color: #fff; } } }
 .upload-tip { margin: 0 0 0 120px; width: auto; }
-.wizard { padding: 28px 32px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4;
+.wizard { padding: 28px 32px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light);
   &__steps { margin-bottom: 32px; }
   &__form { min-height: 320px; }
-  &__ops { display: flex; justify-content: center; gap: 12px; margin-top: 16px; padding-top: 20px; border-top: 1px solid #f0f0f0; }
-  &__next.el-button { background: var(--sp-primary); border-color: var(--sp-primary); padding: 0 32px; &.is-disabled { opacity: 0.5; } } }
-.form-hint { width: 100%; font-size: 12px; color: #bfbfbf; margin-top: 4px; }
+  &__ops { display: flex; justify-content: center; gap: 12px; margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--sp-border-light); }
+  &__next.el-button { background: var(--sp-brand); border-color: var(--sp-brand); padding: 0 32px; &.is-disabled { opacity: 0.5; } } }
+.form-hint { width: 100%; font-size: 12px; color: var(--sp-text-secondary); margin-top: 4px; }
 .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
-.role { padding: 16px; border: 2px solid #eef0f4; border-radius: 10px; cursor: pointer; transition: all 0.15s; &:hover { border-color: var(--sp-primary-light); } &.is-active { border-color: var(--sp-primary); background: var(--sp-primary-lighter); }
-  &__name { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 4px; } &__desc { font-size: 12px; color: #8c8c8c; line-height: 1.6; } }
-.mine { padding: 20px 24px; background: #fff; border-radius: 12px; border: 1px solid #eef0f4; &__title { font-size: 16px; font-weight: 600; color: #1f2d3d; margin-bottom: 12px; }
-  &__empty { padding: 32px 0; text-align: center; font-size: 13px; color: #8c8c8c; a { color: var(--sp-primary); cursor: pointer; } } }
-.progress { margin-bottom: 20px; padding: 16px 20px; border-radius: 10px; background: var(--sp-primary-lighter); border: 1px solid var(--sp-primary-light);
+.role { padding: 16px; border: 2px solid var(--sp-border-light); border-radius: 12px; cursor: pointer; transition: all 0.15s; &:hover { border-color: var(--sp-brand-lighter); } &.is-active { border-color: var(--sp-brand); background: var(--sp-brand-light); }
+  &__name { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 4px; } &__desc { font-size: 12px; color: var(--sp-text-secondary); line-height: 1.6; } }
+.mine { padding: 20px 24px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 12px; }
+  &__empty { padding: 32px 0; text-align: center; font-size: 13px; color: var(--sp-text-secondary); a { color: var(--sp-brand); cursor: pointer; } } }
+.progress { margin-bottom: 20px; padding: 16px 20px; border-radius: 12px; background: var(--sp-brand-light); border: 1px solid var(--sp-brand-lighter);
   &__head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; }
-  &__no { font-family: Menlo, Consolas, monospace; color: var(--sp-primary-darker); }
-  &__name { font-weight: 600; color: #1f2d3d; }
-  &__steps { padding: 4px 0 8px; :deep(.el-step__title.is-process), :deep(.el-step__title.is-success), :deep(.el-step__head.is-process), :deep(.el-step__head.is-success) { color: var(--sp-primary); border-color: var(--sp-primary); } :deep(.el-step__line) { background: var(--sp-primary-light); } }
-  &__logs { margin-top: 12px; padding-left: 4px; font-size: 13px; color: #606266; :deep(.el-timeline-item__node) { background: var(--sp-primary); } } }
+  &__no { font-family: Menlo, Consolas, monospace; color: var(--sp-brand-dark); }
+  &__name { font-weight: 600; color: var(--sp-text); }
+  &__steps { padding: 4px 0 8px; :deep(.el-step__title.is-process), :deep(.el-step__title.is-success), :deep(.el-step__head.is-process), :deep(.el-step__head.is-success) { color: var(--sp-brand); border-color: var(--sp-brand); } :deep(.el-step__line) { background: var(--sp-brand-lighter); } }
+  &__logs { margin-top: 12px; padding-left: 4px; font-size: 13px; color: var(--sp-text-regular); :deep(.el-timeline-item__node) { background: var(--sp-brand); } } }
 @media (max-width: 768px) {
   .sp-join { &__banner-inner { padding: 24px 16px; h1 { font-size: 22px; } } &__body { padding: 0 12px; margin: 16px auto 32px; } }
   .gate { padding: 36px 16px; &__steps { flex-wrap: wrap; gap: 12px 16px; } }
@@ -303,4 +304,26 @@ watch(slug, () => { form.slug = slug.value; if (loggedIn.value) loadMine(); }, {
   .mine { padding: 16px 12px; }
   .progress { padding: 12px; &__head { flex-wrap: wrap; gap: 6px 10px; } }
 }
+/* R6 换肤：步骤条激活色 / 上传区 / 我的申请表格 → --sp-brand*（版式不动） */
+.wizard__steps, .progress__steps {
+  :deep(.el-step__head.is-process), :deep(.el-step__head.is-success), :deep(.el-step__head.is-finish) { color: var(--sp-brand); border-color: var(--sp-brand); }
+  :deep(.el-step__title.is-process), :deep(.el-step__title.is-success), :deep(.el-step__title.is-finish) { color: var(--sp-brand); }
+  :deep(.el-step__head.is-process .el-step__icon) { background: var(--sp-brand); color: var(--sp-card-bg); border-color: var(--sp-brand); }
+  :deep(.el-step__line) { background: var(--sp-border-light); }
+  :deep(.el-step__title.is-wait), :deep(.el-step__head.is-wait) { color: var(--sp-text-secondary); border-color: var(--sp-border); }
+}
+.wizard__form {
+  :deep(.upload-file .el-button) { background: var(--sp-brand-light); border-color: var(--sp-brand-lighter); color: var(--sp-brand); }
+  :deep(.upload-file .el-button:hover) { background: var(--sp-brand); border-color: var(--sp-brand); color: var(--sp-card-bg); }
+  :deep(.upload-file-list .el-upload-list__item), :deep(.upload-file-list li) { border-color: var(--sp-border-light); border-radius: 8px; }
+  :deep(.el-checkbox__input.is-checked .el-checkbox__inner), :deep(.el-radio__input.is-checked .el-radio__inner) { background: var(--sp-brand); border-color: var(--sp-brand); }
+  :deep(.el-checkbox__input.is-checked + .el-checkbox__label) { color: var(--sp-brand); }
+  :deep(.el-input__wrapper.is-focus), :deep(.el-textarea__inner:focus), :deep(.el-select__wrapper.is-focused) { box-shadow: 0 0 0 1px var(--sp-brand) inset; }
+}
+.mine {
+  :deep(.el-table th.el-table__cell) { background: var(--sp-page-bg); color: var(--sp-text-regular); font-weight: 600; }
+  :deep(.el-table) { --el-table-border-color: var(--sp-border-light); --el-table-row-hover-bg-color: var(--sp-brand-light); border-radius: 8px; overflow: hidden; }
+  :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) { background: var(--sp-page-bg); }
+}
+.wizard, .gate, .mine { border-radius: 12px; border-color: var(--sp-border-light); }
 </style>
