@@ -1,20 +1,26 @@
 <!--
   标题：         SpacePortalHeader.vue
-  功能：         子空间门户头部：顶沿渐变条 + 空间 Logo/标题 + 栏目导航 + 右侧「工作台 / 登录」
+  功能：         子空间门户头部：空间 Logo/标题 + 6 栏目导航 + 右侧「官网 ｜ 登录 / 用户」
   说明：         栏目来自门户公开配置 GET /trustspace/portal/{slug}/config 的 columns（P04 维护开关与排序），为空时回退默认 6 栏目；
-                 已登录用户显示「工作台」直达行业空间端，未登录显示「登录」。
-  当前版本：     2.0
+                 已登录用户显示头像 + 昵称下拉（工作台 / 退出），未登录显示「登录」。
+                 【阶段 2 UI】严格按《门户UI.zip》顶栏视觉：白底 70px、底边 1px #e0e0e0、激活栏目为紫色圆角块（#7225a6 白字）、
+                 右侧灰字「官网」+ 圆形头像；按用户决策 Q-UI-1 保留空间自身名称与 6 栏目，不照搬总门户 11 项导航。
+                 E2E 依赖选择器：.sp-header__nav-item、.sp-header__title —— 保持不变。
+  当前版本：     3.0
   创建信息：     AI研发 2026-12-11
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版，套用 zip 顶栏视觉（架构师）
 -->
 <template>
   <header class="sp-header">
-    <div class="sp-header__gradient" />
     <div class="sp-header__inner">
       <router-link :to="`/space/${slug}/home`" class="sp-header__brand">
         <img v-if="logoUrl" :src="logoUrl" class="sp-header__logo" alt="logo" />
         <span v-else class="sp-header__logo sp-header__logo--text">{{ (industry?.short || '数')[0] }}</span>
-        <span class="sp-header__title">{{ title }}</span>
-        <span class="sp-header__sub">太原可信数据空间</span>
+        <span class="sp-header__brand-text">
+          <span class="sp-header__title">{{ title }}</span>
+          <span class="sp-header__sub">SHANXI (TAIYUAN) TRUSTED DATA SPACE</span>
+        </span>
       </router-link>
       <nav class="sp-header__nav">
         <router-link
@@ -28,9 +34,23 @@
         </router-link>
       </nav>
       <div class="sp-header__right">
-        <el-button v-if="hasToken" class="sp-header__btn" @click="goWorkbench">工作台</el-button>
+        <router-link to="/portal/home" class="sp-header__link">官网</router-link>
+        <template v-if="hasToken">
+          <el-dropdown trigger="click" @command="onUserCommand">
+            <div class="sp-header__user">
+              <span class="sp-header__avatar">{{ avatarText }}</span>
+              <span class="sp-header__user-name">{{ nickname }}</span>
+              <el-icon class="sp-header__caret"><arrow-down /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="workbenchPath" command="workbench">进入工作台</el-dropdown-item>
+                <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
         <el-button v-else class="sp-header__btn" @click="goLogin">登录</el-button>
-        <router-link to="/portal/home" class="sp-header__link">返回总门户</router-link>
       </div>
     </div>
   </header>
@@ -40,16 +60,27 @@
 import { getToken } from '@/utils/auth';
 import { useSpaceTheme } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
+import { useUserStore } from '@/store/modules/user';
+import { accessibleAdminEnds } from '@/utils/trustspace/adminEnd';
+import { ElMessageBox } from 'element-plus';
 
 const route = useRoute();
 const router = useRouter();
 const { space, industry } = useSpaceTheme();
 const spaceStore = useSpaceStore();
+const userStore = useUserStore();
 
 const slug = computed(() => String(route.params.spaceCode || ''));
 const title = computed(() => space.value?.spaceName || (industry.value ? `${industry.value.name}可信数据空间` : '可信数据空间'));
 const logoUrl = computed<string | undefined>(() => space.value?.logoUrl || undefined);
 const hasToken = computed(() => !!getToken());
+const nickname = computed(() => userStore.nickname || '');
+const avatarText = computed(() => (nickname.value ? nickname.value.charAt(0) : '用'));
+/** 有管理端权限时给「进入工作台」；门户普通用户无权限则不显示 */
+const workbenchPath = computed(() => {
+  const ends = accessibleAdminEnds(userStore.permissions || []);
+  return ends.length ? ends[0].workbenchPath : '';
+});
 
 const DEFAULT_COLUMNS = [
   { code: 'home', name: '首页' },
@@ -68,8 +99,22 @@ const columns = computed(() => {
 });
 
 const isActive = (code: string) => route.path === `/space/${slug.value}/${code}` || route.path.startsWith(`/space/${slug.value}/${code}/`);
-const goWorkbench = () => router.push('/space-admin/workbench');
 const goLogin = () => router.push({ path: '/login', query: { redirect: route.fullPath } });
+const onUserCommand = async (cmd: string) => {
+  if (cmd === 'workbench' && workbenchPath.value) {
+    router.push(workbenchPath.value);
+    return;
+  }
+  if (cmd === 'logout') {
+    try {
+      await ElMessageBox.confirm('确定退出登录吗？', '提示', { type: 'warning' });
+    } catch {
+      return;
+    }
+    await userStore.logout();
+    window.location.reload();
+  }
+};
 </script>
 
 <style lang="scss" scoped>
@@ -78,43 +123,33 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
   top: 0;
   left: 0;
   right: 0;
-  height: 78px;
+  height: var(--sp-header-height, 70px);
   background: #fff;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+  border-bottom: 1px solid var(--sp-border, #e0e0e0);
   z-index: 100;
 
-  &__gradient {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6px;
-    background: var(--sp-gradient);
-  }
-
   &__inner {
-    max-width: 1400px;
+    max-width: var(--sp-container, 1500px);
     height: 100%;
     margin: 0 auto;
-    padding: 6px 24px 0;
+    padding: 0 24px;
     display: flex;
     align-items: center;
-    gap: 32px;
+    gap: 28px;
   }
 
   &__brand {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 10px;
     text-decoration: none;
     flex-shrink: 0;
   }
 
   &__logo {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     border-radius: 8px;
-    align-self: center;
     object-fit: cover;
 
     &--text {
@@ -128,54 +163,60 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
     }
   }
 
+  &__brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
   &__title {
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 600;
-    color: var(--sp-primary-darker);
+    color: var(--sp-text, #262626);
     white-space: nowrap;
+    letter-spacing: 0.5px;
   }
 
   &__sub {
-    font-size: 12px;
-    color: #909399;
+    margin-top: 3px;
+    font-size: 9px;
+    color: var(--sp-text-secondary, #999);
     white-space: nowrap;
+    letter-spacing: 0.4px;
+    transform-origin: left center;
   }
 
   &__nav {
     display: flex;
     align-items: center;
-    gap: 36px;
-    margin-left: 16px;
+    gap: 8px;
+    margin-left: 12px;
     height: 100%;
   }
 
   &__nav-item {
-    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 6px;
     font-size: 16px;
-    color: #303133;
+    color: var(--sp-text-regular, #666);
     text-decoration: none;
-    line-height: 72px;
     white-space: nowrap;
-    transition: color 0.2s;
+    transition:
+      color 0.2s,
+      background-color 0.2s;
 
     &:hover {
-      color: var(--sp-primary);
+      color: var(--sp-brand, #7225a6);
+      background: var(--sp-brand-lighter, #f0e9fb);
     }
 
     &.is-active {
-      color: var(--sp-primary);
-      font-weight: 600;
-
-      &::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 14px;
-        height: 3px;
-        border-radius: 2px;
-        background: var(--sp-primary);
-      }
+      color: #fff;
+      font-weight: 500;
+      background: var(--sp-brand, #7225a6);
     }
   }
 
@@ -187,34 +228,73 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
     flex-shrink: 0;
   }
 
-  &__btn.el-button {
-    background: var(--sp-primary);
-    border-color: var(--sp-primary);
-    color: #fff;
-    border-radius: 18px;
-    padding: 0 20px;
-    height: 34px;
-
-    &:hover {
-      background: var(--sp-primary-dark);
-      border-color: var(--sp-primary-dark);
-    }
-  }
-
   &__link {
     font-size: 13px;
-    color: #909399;
+    color: var(--sp-text-secondary, #999);
     text-decoration: none;
 
     &:hover {
-      color: var(--sp-primary);
+      color: var(--sp-brand, #7225a6);
     }
   }
 
-  /* 移动端 ≤768px：品牌缩短、栏目导航横向滚动（不换行、不溢出页面）、隐藏次要链接 —— 仅样式调整（W2） */
+  &__btn.el-button {
+    background: var(--sp-brand, #7225a6);
+    border-color: var(--sp-brand, #7225a6);
+    color: #fff;
+    border-radius: 6px;
+    padding: 0 22px;
+    height: 36px;
+
+    &:hover {
+      background: var(--sp-brand-dark, #5b1d86);
+      border-color: var(--sp-brand-dark, #5b1d86);
+    }
+  }
+
+  &__user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    &:hover {
+      background: var(--sp-brand-lighter, #f0e9fb);
+    }
+  }
+
+  &__avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--sp-brand-gradient);
+    color: #fff;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  &__user-name {
+    font-size: 14px;
+    color: var(--sp-text, #262626);
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__caret {
+    font-size: 12px;
+    color: var(--sp-text-secondary, #999);
+  }
+
+  /* 移动端 ≤768px：品牌缩短、栏目导航横向滚动（不换行、不溢出页面）、隐藏次要链接 */
   @media (max-width: 768px) {
     &__inner {
-      padding: 6px 12px 0;
+      padding: 0 12px;
       gap: 12px;
       min-width: 0;
     }
@@ -245,7 +325,7 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
       flex: 1 1 auto;
       min-width: 0;
       margin-left: 0;
-      gap: 18px;
+      gap: 4px;
       overflow-x: auto;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
@@ -258,6 +338,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
 
     &__nav-item {
       font-size: 14px;
+      height: 30px;
+      padding: 0 10px;
       flex-shrink: 0;
     }
 
@@ -271,7 +353,8 @@ const goLogin = () => router.push({ path: '/login', query: { redirect: route.ful
       font-size: 13px;
     }
 
-    &__link {
+    &__link,
+    &__user-name {
       display: none;
     }
   }

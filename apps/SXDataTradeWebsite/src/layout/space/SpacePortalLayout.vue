@@ -2,10 +2,13 @@
   标题：         SpacePortalLayout.vue
   功能：         子空间门户布局（/space/:spaceCode/*），7 个行业子空间共用
   说明：         进入时按 :spaceCode 加载门户空间上下文，将行业主题 CSS 变量（--sp-*、--el-color-primary*）挂在根节点；
-                 结构 = 顶部渐变条 + 门户头部（Logo/标题/栏目导航/工作台·登录）+ 内容区 + 底部；
-                 视觉沿用一期门户（78px 顶栏、顶沿 6px 渐变条、白底卡片），主色改为行业色。
-  当前版本：     2.0
+                 结构 = 门户头部（Logo/标题/6 栏目导航/官网·登录）+ 内容区 + 底部；
+                 【阶段 2 UI】视觉按《门户UI.zip」：70px 白底顶栏、页面底 #f7f9fd、深紫页脚；门户品牌紫 token（--sp-brand*）
+                 由 useSpaceTheme 一并挂在根节点，行业色（--sp-primary）仅做空间身份点缀。
+  当前版本：     3.0
   创建信息：     AI研发 2026-12-11
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版，套用 zip 视觉（架构师）
 -->
 <template>
   <div class="space-portal" :style="vars">
@@ -47,14 +50,14 @@ watch(
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: #f5f7fb;
-  color: #303133;
+  background: var(--sp-page-bg, #f7f9fd);
+  color: var(--sp-text, #262626);
 }
 
 .space-portal__main {
   flex: 1;
   width: 100%;
-  margin-top: 78px;
-  min-height: calc(100vh - 78px - 220px);
+  margin-top: var(--sp-header-height, 70px);
+  min-height: calc(100vh - var(--sp-header-height, 70px) - 320px);
 }
 </style>
