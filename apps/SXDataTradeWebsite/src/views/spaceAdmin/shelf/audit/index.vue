@@ -1,149 +1,181 @@
 <!--
   标题：      spaceAdmin/shelf/audit/index.vue
-  功能：      P06 上下架审批：资源 / 产品 / 需求 三页签待审队列（待审优先）；多选批量通过；逐条驳回（意见必填）；详情抽屉（对象快照 + 流转日志）；
-              需求页签：审核通过 / 驳回 / 下架；支持 ?applyId= 直达打开抽屉（待办跳转）；导出当前视图。
+  功能：      P06 上下架审批：资源 / 产品 / 需求 三页签待审队列（待审优先）；多选批量通过；逐条驳回（意见必填）；审核弹窗（对象快照 + 流转日志 + 审批意见）；
+              需求页签：审核通过 / 驳回 / 下架；支持 ?applyId= 直达打开弹窗（待办跳转）；导出当前视图。
   说明：      数据来源 /trustspace/shelf/apply/*、/trustspace/shelf/demand/*；空间取 X-Space-Id（store/modules/space.ts 自动附加）。
-  当前版本：   2.0
+              【阶段 2 UI 样板页】严格按墨刀 _materials/ui/modao/space/012_P06-上下架审批.png + 011（审批弹窗）：
+              ts-page → ts-page-head → 单张 ts-card（页签 + 竖排筛选 ts-filter + 工具行 + 表格 + 分页）→ 底部 ts-tip-bar 规则说明。
+              保留 .query-card / .table-card / .table-toolbar 类名：AppMain 内滚布局与 E2E（e2e_w1_shelf.py）依赖。
+  当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
+  修改记录：
+    - 2026-12-13：阶段 2 UI 改版样板页：墨刀 P06 版式、审批抽屉改居中弹窗（架构师）
 -->
 <template>
-  <div class="list-page p-4">
-    <div class="page-head">
-      <div>
-        <div class="page-head__title">上下架审批</div>
-        <div class="page-head__desc">审核本空间资源 / 产品的上架、下架申请及需求超市发布；通过后对象即在门户展示，驳回须填写意见。</div>
+  <div class="ts-page list-page">
+    <div class="ts-page-head page-head">
+      <div class="ts-page-head__main">
+        <div class="ts-page-head__title page-head__title">上下架审批</div>
+        <div class="ts-page-head__desc page-head__desc">审核本空间资源 / 产品的上架、下架申请及需求超市发布；通过后对象即在门户展示，驳回须填写意见。</div>
       </div>
-      <el-tag v-if="space" effect="plain" size="large"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</el-tag>
+      <div class="ts-page-head__extra">
+        <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+      </div>
     </div>
 
-    <el-tabs v-model="tab" class="mb-2" @tab-change="onTabChange">
-      <el-tab-pane name="RESOURCE"><template #label>数据资源 <el-badge v-if="pendingCount.RESOURCE" :value="pendingCount.RESOURCE" class="ml-1" /></template></el-tab-pane>
-      <el-tab-pane name="PRODUCT"><template #label>数据产品 <el-badge v-if="pendingCount.PRODUCT" :value="pendingCount.PRODUCT" class="ml-1" /></template></el-tab-pane>
-      <el-tab-pane name="DEMAND"><template #label>数据需求 <el-badge v-if="pendingCount.DEMAND" :value="pendingCount.DEMAND" class="ml-1" /></template></el-tab-pane>
-    </el-tabs>
+    <div class="ts-card ts-card--tabs table-card">
+      <el-tabs v-model="tab" @tab-change="onTabChange">
+        <el-tab-pane name="RESOURCE"><template #label>数据资源 <el-badge v-if="pendingCount.RESOURCE" :value="pendingCount.RESOURCE" class="ml-1" /></template></el-tab-pane>
+        <el-tab-pane name="PRODUCT"><template #label>数据产品 <el-badge v-if="pendingCount.PRODUCT" :value="pendingCount.PRODUCT" class="ml-1" /></template></el-tab-pane>
+        <el-tab-pane name="DEMAND"><template #label>数据需求 <el-badge v-if="pendingCount.DEMAND" :value="pendingCount.DEMAND" class="ml-1" /></template></el-tab-pane>
+      </el-tabs>
 
-    <!-- ============ 资源 / 产品 ============ -->
-    <template v-if="tab !== 'DEMAND'">
-      <el-card shadow="never" class="query-card mb-4">
-        <el-form :model="query" inline label-width="80px" @submit.prevent="search">
-          <el-form-item label="关键字"><el-input v-model="query.keyword" placeholder="对象名称 / 编码 / 申请单号" clearable maxlength="50" style="width: 220px" @keyup.enter="search" /></el-form-item>
-          <el-form-item label="审批状态">
-            <el-select v-model="query.auditStatusList" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-              <el-option v-for="s in ts_audit_status" :key="s.value" :label="s.label" :value="s.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="申请类型">
-            <el-select v-model="query.applyType" clearable placeholder="全部" style="width: 120px">
-              <el-option v-for="s in ts_apply_type" :key="s.value" :label="s.label" :value="s.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="申请时间"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" style="width: 240px" /></el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" :loading="loading" @click="search">查询</el-button>
-            <el-button icon="Refresh" @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-
-      <el-card shadow="never" class="table-card">
-        <div class="table-toolbar">
-          <el-button v-hasPermi="['ts:shelfAudit:batch']" type="primary" icon="Select" :disabled="!selectedPending.length" :loading="batching" @click="handleBatchApprove">
-            批量通过<span v-if="selectedPending.length">（{{ selectedPending.length }}）</span>
-          </el-button>
-          <el-button v-hasPermi="['ts:shelfAudit:export']" icon="Download" @click="handleExport">导出</el-button>
-          <span class="flex-1" />
-          <span class="text-xs text-gray-400">共 {{ total }} 条，默认待审批优先</span>
+      <!-- ============ 资源 / 产品 ============ -->
+      <template v-if="tab !== 'DEMAND'">
+        <div class="ts-filter query-card" style="--ts-filter-cols: 4">
+          <div class="ts-filter__grid">
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">关键字</label>
+              <el-input v-model="query.keyword" placeholder="对象名称 / 编码 / 申请单号" clearable maxlength="50" @keyup.enter="search" />
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">审批状态</label>
+              <el-select v-model="query.auditStatusList" multiple collapse-tags clearable placeholder="全部">
+                <el-option v-for="s in ts_audit_status" :key="s.value" :label="s.label" :value="s.value" />
+              </el-select>
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">申请类型</label>
+              <el-select v-model="query.applyType" clearable placeholder="全部">
+                <el-option v-for="s in ts_apply_type" :key="s.value" :label="s.label" :value="s.value" />
+              </el-select>
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">申请时间</label>
+              <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+            </div>
+          </div>
+          <div class="ts-table-toolbar table-toolbar">
+            <div class="ts-table-toolbar__left">
+              <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+              <el-button @click="handleReset">重置</el-button>
+              <el-divider direction="vertical" />
+              <el-button v-hasPermi="['ts:shelfAudit:batch']" :disabled="!selectedPending.length" :loading="batching" @click="handleBatchApprove">
+                批量通过<span v-if="selectedPending.length">（{{ selectedPending.length }}）</span>
+              </el-button>
+              <el-button v-hasPermi="['ts:shelfAudit:export']" @click="handleExport">导出</el-button>
+            </div>
+            <div class="ts-table-toolbar__right">共 {{ total }} 条，默认待审批优先</div>
+          </div>
         </div>
-        <el-table ref="tableRef" v-loading="loading" :data="rows" border row-key="applyId" @selection-change="onSelection" @sort-change="onSortChange">
+
+        <el-table ref="tableRef" v-loading="loading" :data="rows" class="ts-table" row-key="applyId" @selection-change="onSelection" @sort-change="onSortChange">
           <el-table-column type="selection" width="44" :selectable="(row: TsShelfApplyVo) => row.auditStatus === 'PENDING'" />
-          <el-table-column prop="applyNo" label="申请单号" width="170" />
-          <el-table-column prop="objName" label="对象" min-width="220" sortable="custom">
+          <el-table-column prop="applyNo" label="申请编号" width="170" />
+          <el-table-column prop="applyType" label="类型" width="80">
+            <template #default="{ row }"><span class="ts-tag" :class="row.applyType === 'OFF' ? 'ts-tag--danger' : 'ts-tag--success'">{{ dictLabel(ts_apply_type, row.applyType) }}</span></template>
+          </el-table-column>
+          <el-table-column label="对象类型" width="100"><template #default>{{ tab === 'PRODUCT' ? '数据产品' : '数据资源' }}</template></el-table-column>
+          <el-table-column prop="objName" label="名称" min-width="220" sortable="custom">
             <template #default="{ row }">
-              <el-link type="primary" :underline="false" @click="openDetail(row.applyId)">{{ row.objName }}</el-link>
-              <div class="text-xs text-gray-400">{{ row.objCode }}<span v-if="row.productVersion"> · {{ row.productVersion }}</span></div>
+              <el-link type="primary" :underline="false" class="ts-cell-title" @click="openDetail(row.applyId)">{{ row.objName }}</el-link>
+              <span class="ts-cell-sub">{{ row.objCode }}<span v-if="row.productVersion"> · {{ row.productVersion }}</span></span>
             </template>
           </el-table-column>
-          <el-table-column prop="applyType" label="类型" width="80" align="center">
-            <template #default="{ row }"><el-tag size="small" :type="row.applyType === 'OFF' ? 'danger' : 'success'" effect="plain">{{ dictLabel(ts_apply_type, row.applyType) }}</el-tag></template>
-          </el-table-column>
-          <el-table-column prop="subjectName" label="所属主体" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="applicantName" label="申请人" width="110" />
-          <el-table-column prop="applyTime" label="申请时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.applyTime) }}</template></el-table-column>
+          <el-table-column prop="subjectName" label="申请方" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="applicantName" label="申请人" width="100" />
           <el-table-column prop="auditStatus" label="状态" width="100">
             <template #default="{ row }"><span :class="pillClass(row.auditStatus)">{{ auditLabel(row.auditStatus) }}</span></template>
           </el-table-column>
-          <el-table-column prop="auditTime" label="审批人 / 时间" width="190" sortable="custom">
+          <el-table-column prop="applyTime" label="申请时间" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.applyTime) }}</template></el-table-column>
+          <el-table-column prop="auditTime" label="审批人 / 时间" width="180" sortable="custom">
             <template #default="{ row }"><span v-if="row.auditUserName">{{ row.auditUserName }} {{ fmtTime(row.auditTime) }}</span><span v-else class="text-gray-400">—</span></template>
           </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" icon="View" @click="openDetail(row.applyId)">详情</el-button>
-              <template v-if="row.auditStatus === 'PENDING'">
-                <el-button v-hasPermi="['ts:shelfAudit:approve']" link type="success" icon="Check" @click="handleApprove(row)">通过</el-button>
-                <el-button v-hasPermi="['ts:shelfAudit:reject']" link type="danger" icon="Close" @click="handleReject(row)">驳回</el-button>
-              </template>
+              <div class="ts-ops">
+                <template v-if="row.auditStatus === 'PENDING'">
+                  <el-button v-hasPermi="['ts:shelfAudit:approve']" link type="primary" @click="openDetail(row.applyId)">审核</el-button>
+                  <el-button v-hasPermi="['ts:shelfAudit:reject']" link type="danger" @click="handleReject(row)">驳回</el-button>
+                </template>
+                <el-button v-else link type="primary" @click="openDetail(row.applyId)">详情</el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
-      </el-card>
-    </template>
+      </template>
 
-    <!-- ============ 需求 ============ -->
-    <template v-else>
-      <el-card shadow="never" class="query-card mb-4">
-        <el-form :model="dq" inline label-width="80px" @submit.prevent="dSearch">
-          <el-form-item label="关键字"><el-input v-model="dq.keyword" placeholder="需求名称 / 编号" clearable maxlength="50" style="width: 200px" @keyup.enter="dSearch" /></el-form-item>
-          <el-form-item label="审核状态">
-            <el-select v-model="dq.auditStatusList" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-              <el-option v-for="s in ts_audit_status" :key="s.value" :label="s.label" :value="s.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="在架状态">
-            <el-select v-model="dq.shelfStatusList" multiple collapse-tags clearable placeholder="全部" style="width: 200px">
-              <el-option v-for="s in ts_shelf_status" :key="s.value" :label="s.label" :value="s.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" :loading="dLoading" @click="dSearch">查询</el-button>
-            <el-button icon="Refresh" @click="dReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-      <el-card shadow="never" class="table-card">
-        <el-table v-loading="dLoading" :data="dRows" border row-key="shelfId">
+      <!-- ============ 需求 ============ -->
+      <template v-else>
+        <div class="ts-filter query-card" style="--ts-filter-cols: 3">
+          <div class="ts-filter__grid">
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">关键字</label>
+              <el-input v-model="dq.keyword" placeholder="需求名称 / 编号" clearable maxlength="50" @keyup.enter="dSearch" />
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">审核状态</label>
+              <el-select v-model="dq.auditStatusList" multiple collapse-tags clearable placeholder="全部">
+                <el-option v-for="s in ts_audit_status" :key="s.value" :label="s.label" :value="s.value" />
+              </el-select>
+            </div>
+            <div class="ts-filter__row">
+              <label class="ts-filter__label">在架状态</label>
+              <el-select v-model="dq.shelfStatusList" multiple collapse-tags clearable placeholder="全部">
+                <el-option v-for="s in ts_shelf_status" :key="s.value" :label="s.label" :value="s.value" />
+              </el-select>
+            </div>
+          </div>
+          <div class="ts-table-toolbar table-toolbar">
+            <div class="ts-table-toolbar__left">
+              <el-button type="primary" :loading="dLoading" @click="dSearch">查询</el-button>
+              <el-button @click="dReset">重置</el-button>
+            </div>
+            <div class="ts-table-toolbar__right">共 {{ dTotal }} 条</div>
+          </div>
+        </div>
+        <el-table v-loading="dLoading" :data="dRows" class="ts-table" row-key="shelfId">
           <el-table-column prop="demandNo" label="需求编号" width="170" />
-          <el-table-column prop="demandName" label="需求名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="demandName" label="需求名称" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }"><span class="ts-cell-title">{{ row.demandName }}</span></template>
+          </el-table-column>
           <el-table-column prop="proposerName" label="提出方" min-width="150" show-overflow-tooltip />
-          <el-table-column prop="urgency" label="紧急度" width="90" align="center">
-            <template #default="{ row }"><el-tag size="small" :type="urgencyType(row.urgency)" effect="plain">{{ dictLabel(ts_urgency, row.urgency) }}</el-tag></template>
+          <el-table-column prop="urgency" label="紧急度" width="90">
+            <template #default="{ row }"><span class="ts-tag" :class="urgencyClass(row.urgency)">{{ dictLabel(ts_urgency, row.urgency) }}</span></template>
           </el-table-column>
           <el-table-column prop="validUntil" label="有效期至" width="110" />
           <el-table-column prop="auditStatus" label="审核状态" width="100"><template #default="{ row }"><span :class="pillClass(row.auditStatus)">{{ dictLabel(ts_audit_status, row.auditStatus) }}</span></template></el-table-column>
           <el-table-column prop="shelfStatus" label="在架状态" width="100"><template #default="{ row }"><span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span></template></el-table-column>
           <el-table-column prop="publishTime" label="发布时间" width="150"><template #default="{ row }">{{ fmtTime(row.publishTime) }}</template></el-table-column>
           <el-table-column prop="auditRemark" label="审核意见" min-width="160" show-overflow-tooltip />
-          <el-table-column label="操作" width="180" fixed="right">
+          <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
-              <template v-if="row.auditStatus === 'PENDING'">
-                <el-button v-hasPermi="['ts:shelfAudit:demandApprove']" link type="success" icon="Check" @click="handleDemandApprove(row)">通过</el-button>
-                <el-button v-hasPermi="['ts:shelfAudit:demandReject']" link type="danger" icon="Close" @click="handleDemandReject(row)">驳回</el-button>
-              </template>
-              <el-button v-else-if="row.shelfStatus === 'ON'" v-hasPermi="['ts:shelfAudit:demandOffline']" link type="warning" icon="Bottom" @click="handleDemandOffline(row)">下架</el-button>
+              <div class="ts-ops">
+                <template v-if="row.auditStatus === 'PENDING'">
+                  <el-button v-hasPermi="['ts:shelfAudit:demandApprove']" link type="primary" @click="handleDemandApprove(row)">通过</el-button>
+                  <el-button v-hasPermi="['ts:shelfAudit:demandReject']" link type="danger" @click="handleDemandReject(row)">驳回</el-button>
+                </template>
+                <el-button v-else-if="row.shelfStatus === 'ON'" v-hasPermi="['ts:shelfAudit:demandOffline']" link type="warning" @click="handleDemandOffline(row)">下架</el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
         <pagination v-show="dTotal > 0" v-model:page="dPageNum" v-model:limit="dPageSize" :total="dTotal" @pagination="dLoad" />
-      </el-card>
-    </template>
+      </template>
+    </div>
 
-    <apply-detail-drawer v-model="detail.visible" :apply-id="detail.id" @changed="afterChanged" />
+    <div class="ts-tip-bar">
+      <span>规则说明：审批通过仅改变对象在本空间门户的归属与展示，<b>不改变基础支撑平台的登记 / 凭证状态</b>；驳回须填写意见，申请人可在「上架管理」查看并重新发起。</span>
+    </div>
+
+    <apply-detail-dialog v-model="detail.visible" :apply-id="detail.id" @changed="afterChanged" />
   </div>
 </template>
 
 <script setup lang="ts" name="ShelfAudit">
 import {
-  approveDemandShelf, approveShelfApply, batchApproveShelfApply, listDemandShelf, listShelfApply, offlineDemandShelf, rejectDemandShelf,
+  approveDemandShelf, batchApproveShelfApply, listDemandShelf, listShelfApply, offlineDemandShelf, rejectDemandShelf,
   rejectShelfApply, SHELF_APPLY_EXPORT_URL, normalizeShelfQuery
 } from '@/api/trustspace/shelf';
 import type { ShelfObjType, TsDemandShelfQuery, TsDemandShelfVo, TsShelfApplyQuery, TsShelfApplyVo } from '@/api/trustspace/shelf/types';
@@ -153,7 +185,7 @@ import { useSpaceStore } from '@/store/modules/space';
 import { fmtTime } from '@/utils/trustspace/format';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { TableInstance } from 'element-plus';
-import ApplyDetailDrawer from '../components/ApplyDetailDrawer.vue';
+import ApplyDetailDialog from '../components/ApplyDetailDialog.vue';
 
 type Tab = ShelfObjType | 'DEMAND';
 
@@ -161,7 +193,7 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_audit_status, ts_apply_type, ts_shelf_status, ts_urgency } = toRefs<any>(proxy?.useDict('ts_audit_status', 'ts_apply_type', 'ts_shelf_status', 'ts_urgency'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 const auditLabel = (s?: string) => (s === 'WITHDRAWN' ? '已撤回' : dictLabel(ts_audit_status.value, s));
-const urgencyType = (u?: string) => (({ URGENT: 'danger', HIGH: 'warning', MEDIUM: 'primary', LOW: 'info' }) as Record<string, any>)[u || ''] || 'info';
+const urgencyClass = (u?: string) => (({ URGENT: 'ts-tag--danger', HIGH: 'ts-tag--warning', MEDIUM: '', LOW: 'ts-tag--grey' }) as Record<string, string>)[u || ''] ?? 'ts-tag--grey';
 
 const route = useRoute();
 const spaceStore = useSpaceStore();
@@ -200,14 +232,6 @@ const batching = ref(false);
 
 const afterChanged = async () => {
   await Promise.all([tab.value === 'DEMAND' ? dLoad() : load(), refreshPending()]);
-};
-const handleApprove = async (row: TsShelfApplyVo) => {
-  try {
-    await ElMessageBox.confirm(`确定通过「${row.objName}」的${dictLabel(ts_apply_type.value, row.applyType)}申请？`, '审批通过', { type: 'info', confirmButtonText: '通过' });
-  } catch { return; }
-  await approveShelfApply({ applyId: row.applyId });
-  ElMessage.success('审批通过');
-  await afterChanged();
 };
 const promptReason = async (title: string, msg: string) => {
   try {
@@ -283,3 +307,23 @@ onMounted(async () => {
   if (route.query.applyId) openDetail(String(route.query.applyId));
 });
 </script>
+
+<style lang="scss" scoped>
+// 卡内：页签 / 筛选 / 工具行不参与纵向收缩，表格区内滚（配合 AppMain :has(.table-card)）
+.ts-card.table-card {
+  > .el-tabs,
+  > .ts-filter,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
+  > .el-tabs {
+    margin-bottom: 4px;
+  }
+}
+.ts-filter {
+  margin-bottom: 12px;
+}
+.ts-table-toolbar .el-divider--vertical {
+  margin: 0 4px;
+}
+</style>

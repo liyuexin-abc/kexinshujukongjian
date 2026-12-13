@@ -149,14 +149,14 @@ def main():
         row = page.locator('.table-card .el-table__row', has_text=target).first
         assert row.count(), '审批队列未看到申请'
         assert '待审批' in row.inner_text(), '申请应为待审批'
-        # 详情抽屉：快照 + 流转
+        # 审批弹窗（阶段 2 UI：P06 由抽屉改为居中 el-dialog.shelf-audit-dialog）：快照 + 流转
         row.locator('.el-link', has_text=target).click()
-        page.wait_for_selector('.el-drawer.open', timeout=10000)
+        page.wait_for_selector('.shelf-audit-dialog', timeout=10000)
         page.wait_for_timeout(800)
-        shot(page, 'p06_detail_drawer')
-        drawer_text = page.locator('.el-drawer.open').first.inner_text()
-        assert '一期对象快照' in drawer_text and '流转记录' in drawer_text, '详情抽屉缺少快照 / 流转'
-        page.locator('.el-drawer.open .el-drawer__footer button', has_text='关闭').click()
+        shot(page, 'p06_detail_dialog')
+        dlg_text = page.locator('.shelf-audit-dialog').first.inner_text()
+        assert '一期对象快照' in dlg_text and '流转记录' in dlg_text, '审批弹窗缺少快照 / 流转'
+        page.locator('.shelf-audit-dialog .el-dialog__footer button', has_text='关闭').click()
         page.wait_for_timeout(400)
         # 驳回无意见拦截
         row = page.locator('.table-card .el-table__row', has_text=target).first
@@ -611,20 +611,21 @@ def main():
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
         page.goto(a.base + '/space-admin/shelf/audit?tab=PRODUCT&applyId=' + id13)
-        page.wait_for_selector('.el-drawer:visible, .el-drawer.open', timeout=20000)
+        # 阶段 2 UI：P06 直达 ?applyId= 打开居中审批弹窗（.shelf-audit-dialog）
+        page.wait_for_selector('.shelf-audit-dialog', timeout=20000)
         page.wait_for_timeout(1200)
-        drawer = page.locator('.el-drawer:visible, .el-drawer.open').last
+        drawer = page.locator('.shelf-audit-dialog').last
         dtxt = drawer.inner_text()
-        assert '证明材料' in dtxt and 'license-3.pdf' in dtxt and 'cert-4.pdf' in dtxt, f'P06 详情抽屉应显示 2 个附件：{dtxt[:300]}'
+        assert '证明材料' in dtxt and 'license-3.pdf' in dtxt and 'cert-4.pdf' in dtxt, f'P06 审批弹窗应显示 2 个附件：{dtxt[:300]}'
         assert drawer.locator('.proof-item[href*="license-3.pdf"]').count() == 1, '附件应为可下载链接'
-        shot(page, 'p06_proof_drawer')
+        shot(page, 'p06_proof_dialog')
         # 清理（经审批驳回会留历史，这里直接 SQL 清理临时数据）
         sql(f"delete from ts_attachment where biz_type='SHELF_APPLY' and biz_id={id13}")
         sql(f"delete from ts_approve_log where biz_type='SHELF_APPLY' and biz_id={id13}")
         sql(f"delete from ts_todo where biz_type='SHELF_APPLY' and biz_id={id13}")
         sql(f"delete from ts_shelf_item where space_id={FIN} and obj_type='PRODUCT' and last_apply_id={id13} and shelf_status='AUDITING'")
         sql(f"delete from ts_shelf_apply where apply_id={id13}")
-        print('   P06 抽屉显示附件（文件名 + 下载链接）；临时数据已清理')
+        print('   P06 审批弹窗显示附件（文件名 + 下载链接）；临时数据已清理')
 
         # ------------------------------------------------------------ 14. R5：P05 咨询 / 订购意向页签回复（台账 W2-R4-6）
         PHASE[0] = 'p05-consult'
