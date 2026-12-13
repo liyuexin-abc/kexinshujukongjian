@@ -164,8 +164,14 @@ def main():
     ok('缺必填字段被校验拒绝', r.get('code') != 200, str(r)[:200])
     r = m1.get('/trustspace/demand/list', pageNum=1, pageSize=100, keyword=f'冒烟C5门户需求{sfx}')
     ok('门户需求进入内部需求库（一部客户经理可见未分配待认领）', r.get('code') == 200 and r.get('total', 0) >= 1, str(r)[:200])
+    # W4 R7 F-12：AUDITING = 已发布可见，但认领只允许 shelf ON → 此时 canClaim=false；ts_admin 审核通过后 canClaim=true
     r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED', keyword=f'冒烟C5门户需求{sfx}')
-    ok('需求超市待认领 tab 可见且 canClaim=true', r.get('code') == 200 and any(x.get('demandId') == did and x.get('canClaim') for x in r.get('rows', [])), str(r)[:300])
+    ok('需求超市待认领 tab 可见且 canClaim=false（AUDITING）', r.get('code') == 200 and any(x.get('demandId') == did and x.get('canClaim') is False for x in r.get('rows', [])), str(r)[:300])
+    sid = psql(f"select shelf_id from ts_demand_shelf where demand_id={did} order by shelf_id desc limit 1")
+    r = adm.post('/trustspace/shelf/demand/approve', {'shelfId': sid, 'remark': 'C5 冒烟通过'})
+    ok('ts_admin 审核通过门户需求上架', r.get('code') == 200, str(r)[:200])
+    r = m1.get('/trustspace/demand/market/list', pageNum=1, pageSize=100, tab='UNCLAIMED', keyword=f'冒烟C5门户需求{sfx}')
+    ok('审核通过后需求超市待认领 canClaim=true', r.get('code') == 200 and any(x.get('demandId') == did and x.get('canClaim') is True for x in r.get('rows', [])), str(r)[:300])
 
     cleanup()
     left = psql("select count(*) from ts_space_news where title like '冒烟C5%'") + psql("select count(*) from ts_demand where demand_name like '冒烟C5%'")
