@@ -1,24 +1,30 @@
 // 浅色主题基础变量（theme-light / theme-dark 共用）
 html.theme-light,
 html.theme-dark {
-  --el-color-primary: #177fff;
-  --el-color-primary-light-3: #5ca3ff;
-  --el-color-primary-light-5: #8bc0ff;
-  --el-color-primary-light-7: #b9dcff;
-  --el-color-primary-light-8: #d0e8ff;
-  --el-color-primary-light-9: #e8f3ff;
-  --el-color-primary-dark-2: #1266cc;
+  // 阶段 2（2026-12-13）：管理端按墨刀稿统一为 Element 默认蓝 #409eff；量取自 _materials/ui/modao
+  --el-color-primary: #409eff;
+  --el-color-primary-light-3: #79bbff;
+  --el-color-primary-light-5: #a0cfff;
+  --el-color-primary-light-7: #c6e2ff;
+  --el-color-primary-light-8: #d9ecff;
+  --el-color-primary-light-9: #ecf5ff;
+  --el-color-primary-dark-2: #337ecc;
 
-  --header-height: 50px;
-  --sidebar-logo-height: 40px;
-  --sidebar-width: 200px;
+  // ---- 管理端外壳尺寸（墨刀 1920 稿实测：侧栏 215 / 顶栏 58 / 品牌块 58 / 菜单项 44）----
+  --header-height: 58px;
+  --sidebar-logo-height: 58px;
+  --sidebar-width: 215px;
+  --sidebar-collapsed-width: 56px;
+  --ts-menu-item-height: 44px;
+  --ts-page-bg: #f0f2f5;
+  --ts-content-padding: 16px;
   --fixed-header-bg: #ffffff;
   --navbar-brand-title: #177fff;
   --navbar-logo-placeholder: #8bb8e8;
 
-  --table-header-bg: #f2f2f2;
+  --table-header-bg: #f8f9fb;
   --table-header-text-color: #262626;
-  --table-header-font-size: 14px;
+  --table-header-font-size: 13px;
   --table-row-bg: #ffffff;
   --table-row-stripe-bg: #fafafa;
   --table-row-hover-bg: #f2f8ff;
@@ -49,25 +55,27 @@ html.theme-dark {
   --el-card-border-radius: var(--app-radius-base);
   --el-box-shadow-light: var(--app-shadow-sm);
   --el-box-shadow: var(--app-shadow-md);
-  --el-bg-color-page: #f5f7fb;
-  --el-tabs-height: 32px;
+  --el-bg-color-page: #f0f2f5;
+  --el-tabs-height: 40px;
 }
 
 // 浅色侧边栏专用变量
 html.theme-light {
-  --navbar-brand-title: #177fff;
+  // 阶段 2：侧栏改为墨刀深色（#304156 / 品牌块 #263445 / 文字 #bfcbd9 / 分组标题 #8391a5 / 激活 #409eff 通栏）
+  --navbar-brand-title: #409eff;
   --navbar-logo-placeholder: #8bb8e8;
-  --sidebar-bg: #ffffff;
-  --sidebar-text: rgba(0, 0, 0, 0.7);
-  --sidebar-logo-title: #001529;
-  --sidebar-item-hover-bg: #f0f6ff;
+  --sidebar-bg: #304156;
+  --sidebar-brand-bg: #263445;
+  --sidebar-text: #bfcbd9;
+  --sidebar-group-text: #8391a5;
+  --sidebar-logo-title: #ffffff;
+  --sidebar-item-hover-bg: #263445;
   --sidebar-submenu-bg: transparent;
-  --sidebar-submenu-hover-bg: #f0f6ff;
-  --menu-active-bg: #177fff;
+  --sidebar-submenu-hover-bg: #263445;
+  --menu-active-bg: #409eff;
   --menu-active-text: #ffffff;
-  --menu-parent-active-bg: #e8f2ff;
-  --menu-parent-active-text: #177fff;
-  // 菜单图标颜色（浅色模式）
-  --menu-icon-color: #177fff;
+  --menu-parent-active-bg: transparent;
+  --menu-parent-active-text: #ffffff;
+  --menu-icon-color: #bfcbd9;
   --menu-icon-active-color: #ffffff;
 }

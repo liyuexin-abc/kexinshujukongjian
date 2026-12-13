@@ -1,29 +1,27 @@
 <!--
   标题：         Logo.vue
-  功能：         管理端侧栏顶部：当前端标题 + 折叠按钮
-  说明：         标题按当前路由所属端计算（行业空间端 / 生态管理端），折叠时仅保留折叠按钮
-  当前版本：     2.0
-  创建信息：     移植自一期 DataTradePlatform，去除按角色计算买卖身份标题逻辑
+  功能：         管理端侧栏顶部品牌块：图标 + 端名（行业空间运营平台 / 业务管理系统）+ 副标题「可信数据空间 · 二期」
+  说明：         阶段 2 改版（2026-12-13）：按墨刀稿 58px 深色品牌块（#263445），折叠时仅保留图标；
+                 折叠/展开切换按钮移至顶栏（Navbar）左侧。
+  当前版本：     3.0
   修改记录：
     - 2026-12-11：二期初始化（AI研发）
+    - 2026-12-13：阶段 2 UI 改版（架构师）
 -->
 <template>
   <div class="sidebar-logo-container" :class="{ collapse: collapse }">
-    <transition mode="out-in">
-      <div v-if="collapse" key="collapse" class="sidebar-logo-content is-collapsed">
-        <hamburger class="sidebar-fold" :is-active="false" @toggle-click="toggleSideBar" />
+    <div class="sidebar-brand">
+      <span class="sidebar-brand__icon"><svg-icon icon-class="component" /></span>
+      <div v-if="!collapse" class="sidebar-brand__text">
+        <div class="sidebar-brand__title">{{ brand }}</div>
+        <div class="sidebar-brand__sub">可信数据空间 · 二期</div>
       </div>
-      <div v-else key="expand" class="sidebar-logo-content">
-        <div class="sidebar-title">{{ sidebarTitle }}</div>
-        <hamburger class="sidebar-fold" :is-active="true" @toggle-click="toggleSideBar" />
-      </div>
-    </transition>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useAppStore } from '@/store/modules/app';
 import { resolveAdminEnd } from '@/utils/trustspace/adminEnd';
 
 defineProps({
@@ -34,64 +32,63 @@ defineProps({
 });
 
 const route = useRoute();
-const appStore = useAppStore();
-const toggleSideBar = () => {
-  appStore.toggleSideBar(false);
-};
-
-const sidebarTitle = computed(() => resolveAdminEnd(route.path)?.title || import.meta.env.VITE_APP_LOGO_TITLE);
+const brand = computed(() => resolveAdminEnd(route.path)?.brand || import.meta.env.VITE_APP_LOGO_TITLE);
 </script>
 
 <style lang="scss" scoped>
 .sidebar-logo-container {
-  position: relative;
-  height: var(--sidebar-logo-height, 40px);
-  background: var(--sidebar-bg);
-  overflow: hidden;
+  height: var(--sidebar-logo-height, 58px);
+  background: var(--sidebar-brand-bg, #263445);
   display: flex;
   align-items: center;
-  padding: 0 16px 4px;
+  padding: 0 14px;
   box-sizing: border-box;
-
-  & .sidebar-logo-content {
-    display: flex;
+  overflow: hidden;
+  user-select: none;
+  &.collapse {
+    padding: 0;
+    justify-content: center;
+  }
+}
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  &__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--el-color-primary);
+    color: #fff;
+    display: inline-flex;
     align-items: center;
-    height: 100%;
-    width: 100%;
-    cursor: default;
-    user-select: none;
-
-    & .sidebar-title {
-      font-family: var(--app-font-family);
-      font-size: 18px;
-      color: #262626;
-      line-height: 27px;
-      text-align: left;
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-
-    &.is-collapsed {
-      justify-content: center;
-    }
-
-    :deep(.sidebar-fold.hamburger-wrap) {
-      margin-left: auto;
-      flex-shrink: 0;
-      padding: 0 0 0 8px;
-      cursor: pointer;
-    }
-
-    &.is-collapsed :deep(.sidebar-fold.hamburger-wrap) {
-      padding: 0;
-      margin-left: 13px;
+    justify-content: center;
+    flex-shrink: 0;
+    .svg-icon {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
     }
   }
-
-  &.collapse {
-    padding-right: 0;
-    padding-left: 0;
-    justify-content: center;
+  &__text {
+    min-width: 0;
+  }
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sidebar-logo-title, #fff);
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &__sub {
+    font-size: 11px;
+    color: var(--sidebar-group-text, #8391a5);
+    line-height: 14px;
+    margin-top: 2px;
+    white-space: nowrap;
   }
 }
 </style>

@@ -16,6 +16,8 @@ export const useUserStore = defineStore('user', () => {
   const avatar = ref('');
   const roles = ref<Array<string>>([]); // 用户角色编码集合 → 判断路由权限
   const permissions = ref<Array<string>>([]); // 用户权限编码集合 → 判断按钮权限
+  const roleName = ref(''); // 阶段 2：顶栏「当前角色：xxx」展示用（取第一个角色名）
+  const deptName = ref('');
 
   /**
    * 登录
@@ -50,6 +52,8 @@ export const useUserStore = defineStore('user', () => {
       }
       name.value = user.userName;
       nickname.value = user.nickName;
+      roleName.value = (user as any).roles?.[0]?.roleName || '';
+      deptName.value = (user as any).deptName || (user as any).dept?.deptName || '';
       avatar.value = profile;
       userId.value = user.userId;
       tenantId.value = user.tenantId;
@@ -81,6 +85,8 @@ export const useUserStore = defineStore('user', () => {
     avatar,
     roles,
     permissions,
+    roleName,
+    deptName,
     login,
     getInfo,
     logout,

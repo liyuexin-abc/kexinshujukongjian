@@ -6,7 +6,7 @@ import { ref } from 'vue';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
 
 export const useSettingsStore = defineStore('setting', () => {
-  const storageSetting = useStorage<LayoutSetting>('layout-setting', {
+  const storageSetting = useStorage<LayoutSetting>('layout-setting-v2', {  // 阶段 2 改版：换 key 丢弃旧浏览器里持久化的 #177FFF / 浅色侧栏
     tagsView: defaultSettings.tagsView,
     tagsIcon: defaultSettings.tagsIcon,
     fixedHeader: defaultSettings.fixedHeader,

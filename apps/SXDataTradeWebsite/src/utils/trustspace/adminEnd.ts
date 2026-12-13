@@ -13,8 +13,10 @@ export interface AdminEndMeta {
   code: AdminEndCode;
   /** 根路由路径（与 sys_menu 根目录 path 对应） */
   rootPath: string;
-  /** 侧栏顶部标题 */
+  /** 端名（面包屑根 / 工作台切换下拉） */
   title: string;
+  /** 侧栏品牌块主标题（墨刀：行业空间运营平台 / 业务管理系统） */
+  brand: string;
   /** 工作台路径 */
   workbenchPath: string;
   /** 进入该端所需的任一权限字符（用于顶栏切换按钮显隐） */
@@ -26,6 +28,7 @@ export const ADMIN_ENDS: AdminEndMeta[] = [
     code: 'SPACE',
     rootPath: '/space-admin',
     title: '行业空间端',
+    brand: '行业空间运营平台',
     workbenchPath: '/space-admin/workbench',
     anyPerms: ['ts:workbench:list', 'ts:space:list', 'ts:shelf:list', 'ts:shelfAudit:list']
   },
@@ -33,6 +36,7 @@ export const ADMIN_ENDS: AdminEndMeta[] = [
     code: 'ECO',
     rootPath: '/eco-admin',
     title: '生态管理端',
+    brand: '业务管理系统',
     workbenchPath: '/eco-admin/workbench',
     anyPerms: ['ts:ecoWorkbench:list', 'ts:demand:list', 'ts:clue:list', 'ts:capability:list']
   }
