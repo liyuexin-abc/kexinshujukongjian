@@ -46,26 +46,29 @@ def main():
 
         # ---------------- P08 资源目录
         g.PHASE[0] = 'P08-resource-list'
-        page.goto(a.base + '/space-admin/reslib/resource'); wait_cards(page)
+        # v3.0（阶段 C 墨刀 017/018）：左树 + 卡片 → ts-filter + ts-table；详情抽屉 → 同页二级页 .resource-detail
+        page.goto(a.base + '/space-admin/reslib/resource')
+        page.wait_for_selector('.el-table__row', timeout=15000); page.wait_for_timeout(800)
         assert '数据资源目录' in page.locator('.page-head__title').inner_text()
-        assert page.locator('.el-tree').count() >= 1, '分类树未渲染'
+        assert page.locator('.el-cascader').count() >= 1, '资源分类级联未渲染'
         g.shot(page, 'reslib_p08_list'); steps += 1
         # 关键字搜索
         page.get_by_placeholder('资源名称 / 业务含义').fill('数据'); page.keyboard.press('Enter'); page.wait_for_timeout(1200)
         g.shot(page, 'reslib_p08_search'); steps += 1
 
-        # ---------------- P09 详情（F-7：只读，无便捷申请 / 预置）
+        # ---------------- P09 详情二级页（F-7：只读，无便捷申请 / 预置）
         g.PHASE[0] = 'P09-resource-detail'
-        page.locator('.obj-card').first.click()
-        d = drawer(page); d.wait_for(state='visible'); page.wait_for_timeout(1200)
-        assert d.locator('.el-descriptions').count() >= 1, '资源详情描述未渲染'
-        for tab in ['样例数据', '关联产品']:
+        page.locator('.el-table__row').first.locator('.ts-ops .el-button').click()
+        d = page.locator('.resource-detail'); d.wait_for(state='visible'); page.wait_for_timeout(1200)
+        assert d.locator('.ts-desc').count() >= 1, '资源详情描述未渲染'
+        for tab in ['样例数据']:
             d.get_by_role('tab', name=tab).click(); page.wait_for_timeout(400)
         assert d.get_by_role('tab', name='申请记录').count() == 0, 'F-7 后不应再有申请记录 tab'
         assert d.get_by_role('button', name='提交申请').count() == 0, 'F-7 后不应再有提交申请按钮'
         assert d.get_by_role('button', name='预置到本空间').count() == 0, 'F-7 后不应再有预置按钮'
         g.shot(page, 'reslib_p09_detail'); steps += 1
-        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        d.get_by_role('button', name='返回目录').first.click(); page.wait_for_timeout(600)
+        assert page.locator('.el-table__row').count() >= 1, '返回目录后列表未恢复'
 
         # ---------------- P10 产品目录
         g.PHASE[0] = 'P10-product-list'
