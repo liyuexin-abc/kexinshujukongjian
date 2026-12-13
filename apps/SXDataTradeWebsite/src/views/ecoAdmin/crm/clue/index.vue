@@ -7,7 +7,7 @@
               ?clueId= 直接打开详情；?action=create 直接打开登记弹窗（工作台 / 待办跳转）。
               【阶段 2 UI】按墨刀 _materials/ui/modao/eco/088_P10-线索管理.png + 089 登记 / 090 详情 / 091 跟进 / 092 转为商机：
               ts-page → ts-page-head → 单张 ts-card--tabs（页签 → ts-filter 4 列 → 工具行 → ts-table → 分页）→ ts-tip-bar；
-              详情抽屉改 ts-dialog--lg（ts-steps + ts-desc + el-timeline + 快捷操作），跟进独立 ts-dialog--md（class follow-card）。
+              详情抽屉改 ts-dialog--lg（ts-steps + ts-desc + ts-timeline 积木 + 快捷操作），跟进独立 ts-dialog--md（class follow-card）。
               保留 .page-head / .query-card / .table-card / .follow-card / b.link / .row-od-* 供 e2e_w5_crm.py 与 AppMain 内滚。
   当前版本：   3.0
   创建信息：   AI研发 2026-12-12
@@ -222,13 +222,16 @@
           </div>
 
           <div class="ts-section-title">跟进记录（可追溯）</div>
-          <el-timeline v-if="detail.data.follows?.length" class="ts-timeline">
-            <el-timeline-item v-for="f in detail.data.follows" :key="f.followId" :timestamp="fmtTime(f.followTime)" placement="top">
-              <b>{{ f.followUserName }}</b><span class="ts-tag ml-2">{{ dictLabel(ts_follow_type, f.followType) }}</span>
-              <div class="pre-wrap text-gray-600 mt-1">{{ f.content }}</div>
-              <div v-if="f.nextFollowTime" class="text-xs text-gray-400">下次联系 {{ fmtTime(f.nextFollowTime) }}</div>
-            </el-timeline-item>
-          </el-timeline>
+          <ul v-if="detail.data.follows?.length" class="ts-timeline">
+            <li v-for="(f, i) in detail.data.follows" :key="f.followId" :class="{ 'is-active': i === 0, 'is-done': i > 0 }">
+              <span class="ts-timeline__dot" />
+              <div class="ts-timeline__body">
+                <div class="ts-timeline__title"><b>{{ f.followUserName }}</b><span class="ts-tag ml-2">{{ dictLabel(ts_follow_type, f.followType) }}</span></div>
+                <div class="ts-timeline__meta">{{ fmtTime(f.followTime) }}<template v-if="f.nextFollowTime"> · 下次联系 {{ fmtTime(f.nextFollowTime) }}</template></div>
+                <div class="ts-timeline__text pre-wrap">{{ f.content }}</div>
+              </div>
+            </li>
+          </ul>
           <div v-else class="ts-empty" style="padding: 12px 0">暂无跟进记录</div>
 
           <template v-if="detail.data.canEdit">
@@ -686,14 +689,5 @@ onMounted(async () => {
 .quick-ops {
   display: flex;
   gap: 8px;
-}
-.ts-timeline {
-  padding-left: 4px;
-  :deep(.el-timeline-item) {
-    padding-bottom: 12px;
-  }
-  :deep(.el-timeline-item__timestamp) {
-    font-size: 12px;
-  }
 }
 </style>

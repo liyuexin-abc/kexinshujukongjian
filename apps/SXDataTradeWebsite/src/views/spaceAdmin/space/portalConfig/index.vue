@@ -49,7 +49,7 @@
 
         <!-- 基础与主题 -->
         <div class="pc-section">
-          <div class="pc-section__title">基础与主题<span class="pc-section__sub">修改即时生效于门户端</span></div>
+          <div class="ts-block-title pc-section__title">基础与主题<small>修改即时生效于门户端</small></div>
           <div class="pc-grid" style="--pc-cols: 4">
             <el-form-item label="空间名称"><el-input :model-value="cfg?.spaceName || space?.spaceName || ''" disabled /></el-form-item>
             <el-form-item label="空间标识"><el-input :model-value="cfg?.spaceCode || space?.spaceCode || ''" disabled /></el-form-item>
@@ -353,12 +353,8 @@ onMounted(() => Promise.all([load(), loadNews()]));
   padding: 16px 20px 4px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--app-radius-md, 4px);
-  &__title {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 15px; font-weight: 600; color: var(--el-text-color-primary); margin-bottom: 14px;
-    &::before { content: ''; width: 3px; height: 14px; background: var(--el-color-primary); border-radius: 2px; }
-  }
-  &__sub { font-size: 12px; font-weight: 400; color: var(--el-text-color-secondary); }
+  // 分组标题改用 ts-block-title 积木（阶段 E 回收 W1 R7 遗留）；仅保留间距覆盖
+  &__title { margin: 0 0 14px; }
   &--tabs { margin-bottom: 20px; padding-top: 0; }
 }
 .pc-grid { display: grid; grid-template-columns: repeat(var(--pc-cols, 4), minmax(0, 1fr)); gap: 0 20px; }

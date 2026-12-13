@@ -238,7 +238,7 @@ def main():
             page.locator('.board-col').nth(1).locator('.opp-card', has_text=clue_name).first.click()
             odr = dialog_of(page, '商机详情')
             page.wait_for_timeout(800)
-            assert odr.locator('.el-timeline-item').count() >= 2, '阶段日志不足 2 条'
+            assert odr.locator('.ts-timeline > li').count() >= 2, '阶段日志不足 2 条'  # 阶段 E：el-timeline → ts-timeline 积木
             shot(page, 'opp_detail')
             odr.locator('.el-dialog__footer button', has_text='赢单').click()
             page.wait_for_timeout(500)

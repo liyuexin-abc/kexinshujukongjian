@@ -273,15 +273,21 @@
           </div>
 
           <div class="ts-section-title">沟通记录</div>
-          <el-timeline v-if="detail.data.stageLogs?.length" class="ts-timeline">
-            <el-timeline-item v-for="l in detail.data.stageLogs" :key="l.logId" :timestamp="fmtTime(l.operateTime)" placement="top" :type="l.toStage === 'WON' ? 'success' : l.toStage === 'LOST' ? 'danger' : l.fromStage !== l.toStage ? 'primary' : undefined">
-              <b>{{ l.operatorName }}</b>
-              <span v-if="l.fromStage !== l.toStage" class="ts-tag ml-2">{{ l.fromStage ? dictLabel(ts_opp_stage, l.fromStage) + ' → ' : '' }}{{ dictLabel(ts_opp_stage, l.toStage) }}</span>
-              <span v-else class="ts-tag ts-tag--grey ml-2">跟进</span>
-              <span v-if="l.amountBefore != null && l.amountAfter != null && Number(l.amountBefore) !== Number(l.amountAfter)" class="ml-2 text-xs text-gray-400">金额 {{ fmtAmount(l.amountBefore) }} → {{ fmtAmount(l.amountAfter) }}</span>
-              <div class="pre-wrap text-gray-600 mt-1">{{ l.description }}</div>
-            </el-timeline-item>
-          </el-timeline>
+          <ul v-if="detail.data.stageLogs?.length" class="ts-timeline">
+            <li v-for="(l, i) in detail.data.stageLogs" :key="l.logId" :class="{ 'is-active': i === 0, 'is-done': i > 0 }">
+              <span class="ts-timeline__dot" :class="l.toStage === 'WON' ? 'is-success' : l.toStage === 'LOST' ? 'is-danger' : ''" />
+              <div class="ts-timeline__body">
+                <div class="ts-timeline__title">
+                  <b>{{ l.operatorName }}</b>
+                  <span v-if="l.fromStage !== l.toStage" class="ts-tag ml-2" :class="l.toStage === 'WON' ? 'ts-tag--success' : l.toStage === 'LOST' ? 'ts-tag--danger' : ''">{{ l.fromStage ? dictLabel(ts_opp_stage, l.fromStage) + ' → ' : '' }}{{ dictLabel(ts_opp_stage, l.toStage) }}</span>
+                  <span v-else class="ts-tag ts-tag--grey ml-2">跟进</span>
+                  <span v-if="l.amountBefore != null && l.amountAfter != null && Number(l.amountBefore) !== Number(l.amountAfter)" class="ml-2 text-xs text-gray-400">金额 {{ fmtAmount(l.amountBefore) }} → {{ fmtAmount(l.amountAfter) }}</span>
+                </div>
+                <div class="ts-timeline__meta">{{ fmtTime(l.operateTime) }}</div>
+                <div class="ts-timeline__text pre-wrap">{{ l.description }}</div>
+              </div>
+            </li>
+          </ul>
           <div v-else class="ts-empty" style="padding: 12px 0">暂无记录</div>
 
           <div class="ts-tip-bar">内部协同：商机下所有沟通记录对「本部门 + 授权协同人」可见，避免信息孤岛。</div>
@@ -915,14 +921,5 @@ onMounted(async () => {
 }
 .win-order :deep(.el-form-item__content) {
   display: block;
-}
-.ts-timeline {
-  padding-left: 4px;
-  :deep(.el-timeline-item) {
-    padding-bottom: 12px;
-  }
-  :deep(.el-timeline-item__timestamp) {
-    font-size: 12px;
-  }
 }
 </style>
