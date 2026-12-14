@@ -5,7 +5,8 @@
   说明：      新建 POST /trustspace/reslib/solution，编辑 PUT；编辑时先 GET 详情回填（含 products / resources / attachments）。
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
-  修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/021 改 ts-dialog--lg + label-position=top 两列、底部 ts-tip-bar、
+  修改记录：   2026-12-14 v3.1 架构师 R9 UA-59：上传项格式限制从 label 移至 ts-form-tip
+               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/021 改 ts-dialog--lg + label-position=top 两列、底部 ts-tip-bar、
               按钮「取消 ｜ 存草稿 / 保存 ｜ 发布」（发布 = 保存后直接调用 publish）
 -->
 <template>
@@ -43,8 +44,9 @@
             </el-select>
           </el-form-item>
         </el-col>
-        <el-col :span="12"><el-form-item label="技术架构图（PNG / JPG ≤5MB）"><image-upload v-model="archImg" :limit="1" :file-size="5" :file-type="['png', 'jpg', 'jpeg']" /></el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="案例附件（PDF / DOCX / PPTX ≤10 个 ≤20MB）"><file-upload v-model="attachments" :limit="10" :file-size="20" :file-type="['pdf', 'docx', 'pptx']" /></el-form-item></el-col>
+        <!-- R9 UA-59：格式限制从 label 移到 ts-form-tip -->
+        <el-col :span="12"><el-form-item label="技术架构图"><image-upload v-model="archImg" :limit="1" :file-size="5" :file-type="['png', 'jpg', 'jpeg']" :is-show-tip="false" /><div class="ts-form-tip">PNG / JPG，单张 ≤5MB</div></el-form-item></el-col>
+        <el-col :span="12"><el-form-item label="案例附件"><file-upload v-model="attachments" :limit="10" :file-size="20" :file-type="['pdf', 'docx', 'pptx']" :is-show-tip="false" /><div class="ts-form-tip">PDF / DOCX / PPTX，≤10 个，单个 ≤20MB</div></el-form-item></el-col>
         <el-col :span="24"><el-form-item label="落地案例"><el-input v-model="form.caseDesc" type="textarea" :rows="2" maxlength="1000" show-word-limit placeholder="客户 / 上线时间 / 效果指标（≤1000 字）" /></el-form-item></el-col>
       </el-row>
     </el-form>

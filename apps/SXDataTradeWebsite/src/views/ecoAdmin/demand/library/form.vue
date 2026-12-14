@@ -8,6 +8,7 @@
   修改记录：
     - 2026-12-13：UI 改版 R6：按墨刀 055_P02-I01-录入客户需求 / 061_P02-I04-编辑需求 改 ts-dialog--lg + label-position=top 两列、底部 ts-tip-bar、
                   footer「取消 ｜ 存草稿 ｜ 录入并进入待认领 / 保存并归档」；保留 .el-form-item 文案「需求名称 / 提出方 / 所属行业 / 需求类型 / 联系人 / 联系电话 / 标签 / 需求描述」供 e2e
+    - 2026-12-14：R9 UA-59：预算下限 / 上限 / 期望完成 3 列 → 2 列，全表单一栅格
 -->
 <template>
   <el-dialog
@@ -46,9 +47,10 @@
           <el-select v-model="form.urgency"><el-option v-for="d in ts_urgency" :key="d.value" :label="d.label" :value="d.value" /></el-select>
         </el-form-item></el-col>
         <el-col :span="12"><el-form-item label="预期价值" prop="expectedValue"><el-input-number v-model="form.expectedValue" :min="0" :step="10000" :controls="false" placeholder="预算 / 带动上架预期等（元）" style="width: 100%" /></el-form-item></el-col>
-        <el-col :span="8"><el-form-item label="预算下限" prop="budgetMin"><el-input-number v-model="form.budgetMin" :min="0" :step="10000" :controls="false" placeholder="元" style="width: 100%" /></el-form-item></el-col>
-        <el-col :span="8"><el-form-item label="预算上限" prop="budgetMax"><el-input-number v-model="form.budgetMax" :min="0" :step="10000" :controls="false" placeholder="元" style="width: 100%" /></el-form-item></el-col>
-        <el-col :span="8"><el-form-item label="期望完成" prop="expectedDate"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
+        <!-- R9 UA-59：去 3 列混排，全表统一 2 列 -->
+        <el-col :span="12"><el-form-item label="预算下限（元）" prop="budgetMin"><el-input-number v-model="form.budgetMin" :min="0" :step="10000" :controls="false" placeholder="元" style="width: 100%" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item label="预算上限（元）" prop="budgetMax"><el-input-number v-model="form.budgetMax" :min="0" :step="10000" :controls="false" placeholder="元" style="width: 100%" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item label="期望完成" prop="expectedDate"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
         <el-col :span="24"><el-form-item label="需求描述" prop="description"><el-input v-model="form.description" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="客户需求详情、决策链、时间要求…" /></el-form-item></el-col>
         <el-col :span="24"><el-form-item label="标签" prop="tags">
           <el-select v-model="tagList" multiple filterable allow-create default-first-option placeholder="输入后回车添加，用于需求匹配命中" style="width: 100%">

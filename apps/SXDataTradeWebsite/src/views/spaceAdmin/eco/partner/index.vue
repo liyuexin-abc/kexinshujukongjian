@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-59：编辑伙伴档案联系人区 3 列 → 2 列
     - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 档案抽屉 4 页签按 035/031–034 改版（W3）
 -->
 <template>
@@ -259,9 +260,9 @@
               <el-option v-for="t in edit.tags" :key="t" :label="t" :value="t" />
             </el-select>
           </el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="联系人" prop="contactName"><el-input v-model="edit.data.contactName" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="edit.data.contactPhone" maxlength="11" placeholder="留空不修改" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="edit.data.contactEmail" maxlength="60" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系人" prop="contactName"><el-input v-model="edit.data.contactName" maxlength="30" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="edit.data.contactPhone" maxlength="11" placeholder="留空不修改" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="edit.data.contactEmail" maxlength="60" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="所在城市" prop="regionCity"><el-input v-model="edit.data.regionCity" maxlength="30" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="注册地址" prop="registerAddress"><el-input v-model="edit.data.registerAddress" maxlength="200" /></el-form-item></el-col>
           <el-col :span="24"><el-form-item label="简介" prop="intro"><el-input v-model="edit.data.intro" type="textarea" :rows="3" maxlength="1000" show-word-limit /></el-form-item></el-col>

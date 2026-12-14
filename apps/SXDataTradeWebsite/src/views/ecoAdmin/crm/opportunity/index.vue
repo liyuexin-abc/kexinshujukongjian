@@ -14,6 +14,7 @@
   修改记录：
     - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P11 版式；详情抽屉 → 居中弹窗；看板列 / 卡片改 ts-card 视觉；去写死颜色
     - 2026-12-14：R8 收尾 UA-33：页头「列表 / 看板」切换改 ts-seg 分段切换
+    - 2026-12-14：R9 UA-59：协同人数量限制从 label 移至 ts-form-tip
 -->
 <template>
   <div class="ts-page list-page">
@@ -331,10 +332,11 @@
     <!-- 协同人 -->
     <el-dialog v-model="members.visible" title="管理协同人" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
       <el-form label-position="top">
-        <el-form-item label="协同人（最多 5 人）">
+        <el-form-item label="协同人">
           <el-select v-model="members.ids" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索" style="width: 100%">
             <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
           </el-select>
+          <div class="ts-form-tip">最多 5 人；协同人可查看并跟进该商机（R9 UA-59）</div>
         </el-form-item>
       </el-form>
       <template #footer>

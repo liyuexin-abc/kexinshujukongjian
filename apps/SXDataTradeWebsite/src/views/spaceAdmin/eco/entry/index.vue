@@ -12,6 +12,7 @@
   创建信息：   AI研发(W3) 2026-12-11
   修改记录：
     - 2026-12-13：阶段 2 UI 改版（R6）：列表页骨架 + 审核弹窗按 025/024 改版（W3）
+    - 2026-12-14：R9 UA-59：编辑弹窗联系人区 3 列 → 2 列（审核弹窗「建档设置」三项保持等宽 3 列）
     - 2026-12-13：R7 F-11：移除「+ 代录入驻」按钮与 ?action=create 新建入口，表单弹窗仅保留编辑用途（后端端点 / 权限码 ts:partnerApply:add 保留）（W3）
 -->
 <template>
@@ -163,16 +164,17 @@
         </el-row>
         <div class="ts-section-title">联系人与渠道</div>
         <el-row :gutter="16">
-          <el-col :span="8"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.data.contactName" maxlength="30" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.data.contactPhone" maxlength="11" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="form.data.contactEmail" maxlength="60" /></el-form-item></el-col>
-          <el-col :span="8"><el-form-item label="入驻渠道" prop="joinChannel">
+          <!-- R9 UA-59：联系人区 3 列 → 2 列，与上方主体信息同栅格 -->
+          <el-col :span="12"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.data.contactName" maxlength="30" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.data.contactPhone" maxlength="11" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="form.data.contactEmail" maxlength="60" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="入驻渠道" prop="joinChannel">
             <el-radio-group v-model="form.data.joinChannel">
               <el-radio-button value="INVEST">招商</el-radio-button>
               <el-radio-button value="REFERRAL">伙伴推荐</el-radio-button>
             </el-radio-group>
           </el-form-item></el-col>
-          <el-col v-if="form.data.joinChannel === 'REFERRAL'" :span="16"><el-form-item label="推荐伙伴" prop="recommenderId">
+          <el-col v-if="form.data.joinChannel === 'REFERRAL'" :span="24"><el-form-item label="推荐伙伴" prop="recommenderId">
             <el-select v-model="form.data.recommenderId" filterable remote :remote-method="searchPartners" :loading="partnerLoading" placeholder="输入伙伴名称搜索">
               <el-option v-for="p in partnerOptions" :key="p.partnerId" :label="`${p.partnerName}（${p.partnerNo}）`" :value="p.partnerId" />
             </el-select>

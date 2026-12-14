@@ -12,6 +12,7 @@
   当前版本：   4.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-12：状态速览 4+1 卡改 stat-card--compact 横排（全部置首，选中态底色）
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
     - 2026-12-13：R7 F-5/F-6 取消 P06，审批能力并入本页（审核 / 驳回 / 批量审批 / 导出审批清单 / 需求审核 / ?applyId 直达）
 -->
@@ -40,14 +41,15 @@
       <!-- ============ 资源 / 产品 ============ -->
       <template v-if="tab !== 'DEMAND'">
         <!-- 状态速览（点击即按状态筛选；保留 .stat-card 类名） -->
-        <div class="ts-stat-grid stat-row" style="--ts-stat-cols: 4">
-          <div v-for="s in stats" :key="s.key" class="stat-card stat-card--clickable" :class="{ 'is-active': query.shelfStatusList?.length === 1 && query.shelfStatusList[0] === s.key }" @click="quickStatus(s.key)">
-            <div class="stat-card__label">{{ s.label }}</div>
-            <div class="stat-card__value">{{ s.value }}</div>
-          </div>
-          <div class="stat-card stat-card--clickable" :class="{ 'is-active': !query.shelfStatusList?.length }" @click="quickStatus('')">
-            <div class="stat-card__label">全部</div>
+        <!-- R9 UA-12：速览卡改紧凑横排（stat-card--compact），5 张等分一行，选中态底色 -->
+        <div class="ts-stat-grid stat-row" style="--ts-stat-cols: 5">
+          <div class="stat-card stat-card--compact stat-card--clickable" :class="{ 'is-active': !query.shelfStatusList?.length }" @click="quickStatus('')">
             <div class="stat-card__value">{{ stats.reduce((a, s) => a + s.value, 0) }}</div>
+            <div class="stat-card__label">全部</div>
+          </div>
+          <div v-for="s in stats" :key="s.key" class="stat-card stat-card--compact stat-card--clickable" :class="{ 'is-active': query.shelfStatusList?.length === 1 && query.shelfStatusList[0] === s.key }" @click="quickStatus(s.key)">
+            <div class="stat-card__value">{{ s.value }}</div>
+            <div class="stat-card__label">{{ s.label }}</div>
           </div>
         </div>
 
@@ -461,5 +463,4 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .stat-row { margin-bottom: 16px; }
-.stat-card.is-active { box-shadow: 0 0 0 2px var(--el-color-primary) inset; }
 </style>

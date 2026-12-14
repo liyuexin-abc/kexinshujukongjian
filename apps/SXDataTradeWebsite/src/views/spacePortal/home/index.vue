@@ -7,6 +7,7 @@
   创建信息：   AI研发（W2） 2026-12-11
   修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
               2026-12-13 AI研发（W2）R7 F-3：新增「空间资讯」区块（GET /news/top?limit=3 三卡横排，无数据隐藏）
+              2026-12-14 架构师 R9 UA-42/43：统计卡标签 13px；最新需求按 3 倍数截取防孤卡；资讯无封面占位改主题渐变 + 标题；方案首字方块 → 72px 图标；优势卡横排自适应高度
 -->
 <template>
   <div v-loading="loading" class="sp-home">
@@ -48,7 +49,8 @@
 
       <portal-section title="最新需求" subtitle="已发布到本空间的数据需求，欢迎数商响应" :more="to('demand')" tint :empty="!data.latestDemands.length" empty-text="暂无发布需求">
         <div class="grid grid--3">
-          <demand-card v-for="d in data.latestDemands" :key="d.shelfId" :item="d" :slug="slug" />
+          <!-- R9 UA-42：按 3 的倍数截取（≤6），避免 3+1 末行孤卡 -->
+          <demand-card v-for="d in latestDemands" :key="d.shelfId" :item="d" :slug="slug" />
         </div>
       </portal-section>
 
@@ -63,7 +65,8 @@
           <article v-for="n in news" :key="n.newsId" class="news" :class="{ 'is-top': n.topFlag === '1' }" @click="go(`news/${n.newsId}`)">
             <div class="news__cover">
               <img v-if="n.coverUrl" :src="n.coverUrl" :alt="n.title" />
-              <div v-else class="news__cover-ph"><el-icon :size="28"><document /></el-icon></div>
+              <!-- R9 UA-42：无封面时用主题色渐变 + 标题文字占位，替代孤立文档图标 -->
+              <div v-else class="news__cover-ph"><span class="news__cover-ph-text">{{ n.title }}</span></div>
               <span v-if="n.topFlag === '1'" class="sp-tag sp-tag--orange news__top">置顶</span>
             </div>
             <div class="news__body">
@@ -79,7 +82,8 @@
         <div class="grid grid--2">
           <div v-for="s in data.solutions" :key="s.solutionId" class="sol">
             <img v-if="s.archUrl" :src="s.archUrl" class="sol__img" alt="" />
-            <div v-else class="sol__img sol__img--ph">{{ s.solutionName[0] }}</div>
+            <!-- R9 UA-43：首字方块 160×110 → 72px 圆角图标块 -->
+            <div v-else class="sol__img sol__img--ph"><el-icon :size="30"><Collection /></el-icon></div>
             <div class="sol__body">
               <div class="sol__title">{{ s.solutionName }}</div>
               <div class="sol__desc">{{ s.sceneSummary }}</div>
@@ -92,9 +96,11 @@
       <portal-section title="核心优势" subtitle="可信、合规、高效的行业数据流通基础设施">
         <div class="grid grid--4">
           <div v-for="a in data.advantages" :key="a.title" class="adv">
-            <div class="adv__icon"><el-icon :size="26"><component :is="iconOf(a.icon)" /></el-icon></div>
-            <div class="adv__title">{{ a.title }}</div>
-            <div class="adv__desc">{{ a.desc }}</div>
+            <div class="adv__icon"><el-icon :size="22"><component :is="iconOf(a.icon)" /></el-icon></div>
+            <div class="adv__body">
+              <div class="adv__title">{{ a.title }}</div>
+              <div class="adv__desc">{{ a.desc }}</div>
+            </div>
           </div>
         </div>
       </portal-section>
@@ -120,6 +126,12 @@ const { slug, to, go, router, loading, error, load, preview } = usePortal();
 const data = ref<PortalHomeVo>();
 const cfg = computed(() => data.value!.config);
 const banners = computed(() => (cfg.value.banners || []).filter((b) => b.url).slice(0, 5));
+/** R9 UA-42：最新需求按 3 的倍数展示（≤6），避免末行孤卡 */
+const latestDemands = computed(() => {
+  const list = data.value.latestDemands || [];
+  const n = Math.min(6, list.length - (list.length % 3));
+  return list.slice(0, n || Math.min(3, list.length));
+});
 const tags = computed(() => (cfg.value.industryTags || '').split(/[,，]/).filter(Boolean).slice(0, 4));
 const statItems = computed(() => {
   const s = cfg.value.stats;
@@ -173,24 +185,29 @@ watch(slug, fetch, { immediate: true });
   &__stats { max-width: 1200px; margin: 0 auto; padding: 0 24px 32px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
   &__stat { padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(4px); }
   &__stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; small { font-size: 12px; margin-left: 4px; font-weight: 400; opacity: 0.85; } }
-  &__stat-label { margin-top: 4px; font-size: 12px; opacity: 0.85; }
+  &__stat-label { margin-top: 4px; font-size: 13px; opacity: 0.9; } // R9 UA-42：11/12 → 13
 }
 .grid { display: grid; gap: 16px; > * { min-width: 0; } &--4 { grid-template-columns: repeat(4, 1fr); } &--3 { grid-template-columns: repeat(3, 1fr); } &--2 { grid-template-columns: repeat(2, 1fr); } }
 .sol { display: flex; gap: 16px; padding: 16px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light);
-  &__img { width: 160px; height: 110px; border-radius: 8px; object-fit: cover; flex-shrink: 0; &--ph { display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); font-size: 36px; font-weight: 700; } }
+  &__img { width: 160px; height: 110px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+    // R9 UA-43：无架构图时改 72px 图标块（原 160×110 内一个 48px 汉字首字过于突兀）
+    &--ph { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); } }
   &__body { flex: 1; min-width: 0; }
   &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 6px; }
   &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   &__meta { margin-top: 8px; font-size: 12px; color: var(--sp-text-secondary); } }
-.adv { padding: 24px 20px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); text-align: center;
-  &__icon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); }
-  &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); margin-bottom: 8px; }
-  &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.7; } }
+// R9 UA-43：优势卡改左图右文横排，高度随内容（原 160px 竖排留白大）
+.adv { display: flex; gap: 14px; align-items: flex-start; padding: 18px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light); text-align: left;
+  &__icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--sp-brand-light); color: var(--sp-brand); .el-icon { font-size: 22px !important; } }
+  &__title { font-size: 15px; font-weight: 600; color: var(--sp-text); margin-bottom: 4px; line-height: 22px; }
+  &__desc { font-size: 13px; color: var(--sp-text-secondary); line-height: 1.6; } }
 .news { display: flex; flex-direction: column; background: var(--sp-card-bg); border-radius: 12px; border: 1px solid var(--sp-border-light); overflow: hidden; cursor: pointer; transition: border-color 0.2s, transform 0.2s;
   &:hover { border-color: var(--sp-brand-light); transform: translateY(-2px); .news__title { color: var(--sp-brand); } }
   &.is-top { border-color: var(--sp-recommend-border); }
   &__cover { position: relative; height: 150px; background: var(--sp-brand-lighter); img { width: 100%; height: 100%; object-fit: cover; display: block; } }
-  &__cover-ph { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--sp-brand); opacity: 0.6; }
+  // R9 UA-42：无封面占位 = 主题色渐变 + 标题（2 行省略）
+  &__cover-ph { height: 100%; display: flex; align-items: flex-end; padding: 16px; box-sizing: border-box; background: linear-gradient(135deg, var(--sp-brand) 0%, var(--sp-brand-dark, var(--sp-brand)) 100%); color: #fff; }
+  &__cover-ph-text { font-size: 15px; font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: 0.95; }
   &__top { position: absolute; top: 10px; left: 10px; }
   &__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
   &__title { font-size: 16px; font-weight: 600; color: var(--sp-text); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: color 0.2s; }
