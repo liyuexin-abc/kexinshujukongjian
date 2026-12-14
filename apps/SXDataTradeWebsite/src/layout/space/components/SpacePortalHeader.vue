@@ -186,7 +186,7 @@ const onUserCommand = async (cmd: string) => {
 
   &__sub {
     margin-top: 3px;
-    font-size: 9px;
+    font-size: 11px;
     color: var(--sp-text-secondary, #999);
     white-space: nowrap;
     letter-spacing: 0.4px;

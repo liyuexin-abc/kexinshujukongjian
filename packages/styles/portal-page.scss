@@ -134,7 +134,8 @@
     }
     &__opts {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      // R8-D（UA-44）：按最小 116px 自适应列数——短标签 2 列、长标签自动退成 1 列，不再出现「数据产品 □」被挤压
+      grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
       gap: 8px;
       &--full {
         grid-template-columns: 1fr;

@@ -375,8 +375,10 @@ def main():
     ok('发布', r.get('code') == 200, str(r)[:200])
     r = seller.get(f'/trustspace/space/portal/{FIN}')
     ok('卖方无门户配置权限', r.get('code') != 200)
-    # 还原推荐
-    admin.put(f'/trustspace/space/portal/{FIN}', dict(body, recommendPartnerIds=partners, portalTitle=cfg['portalTitle']))
+    # 还原推荐 / 标题 / 标语 / 简介 / Banner 顺序（R8-D UA-41：此前只还原标题与推荐，门户首页残留「冒烟标语 / 冒烟简介」）
+    admin.put(f'/trustspace/space/portal/{FIN}', dict(body, recommendPartnerIds=partners, portalTitle=cfg['portalTitle'], slogan=cfg.get('slogan'), intro=cfg.get('intro'),
+                                                     banners=[{'ossId': b['ossId'], 'title': b.get('title'), 'linkUrl': b.get('linkUrl')} for b in cfg['banners']]))
+    admin.put(f'/trustspace/space/portal/{FIN}/publish')
 
     # ------------------------------------------------------------------ P05 成员 / 概览
     print('== 6. P05 运营中心概览 / 成员管理')

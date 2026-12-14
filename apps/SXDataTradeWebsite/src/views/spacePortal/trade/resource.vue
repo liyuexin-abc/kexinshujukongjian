@@ -116,7 +116,7 @@ const fetch = () =>
     d.value = (await getPortalResource(slug.value, String(route.params.id))).data;
     setTitle(d.value?.objName);
     visit('RESOURCE', d.value?.objId);
-  });
+  }, '该资源不存在或已下架');
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 

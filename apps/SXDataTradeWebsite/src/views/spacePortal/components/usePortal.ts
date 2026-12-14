@@ -43,14 +43,15 @@ export const usePortal = () => {
   );
 
   /** 统一包装匿名加载：request.ts 对非 200 直接 reject('error')，此处按空间状态兜底文案 */
-  const load = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+  // R8-D（UA-47）：fallback 允许详情页传对象级文案（「该资源不存在或已下架」），不再把对象 404 说成「空间不存在」
+  const load = async <T>(fn: () => Promise<T>, fallback = '该空间不存在或已停用'): Promise<T | undefined> => {
     loading.value = true;
     error.value = null;
     try {
       return await fn();
     } catch (e: unknown) {
       const msg = typeof e === 'string' ? e : (e as Error)?.message || '';
-      error.value = { code: 404, msg: msg && msg !== 'error' ? msg : '该空间不存在或已停用' };
+      error.value = { code: 404, msg: msg && msg !== 'error' ? msg : fallback };
       return undefined;
     } finally {
       loading.value = false;

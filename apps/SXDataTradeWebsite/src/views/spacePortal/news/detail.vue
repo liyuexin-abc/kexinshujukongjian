@@ -13,6 +13,8 @@
     <template v-else-if="d">
       <div class="sp-nd__crumb">
         <router-link :to="to('home')">首页</router-link> / <router-link :to="to('news')">新闻中心</router-link> / <span>{{ d.title }}</span>
+        <!-- R8-D（UA-50）：返回入口放面包屑行右侧，不再孤立在正文下方 -->
+        <a class="sp-nd__back" @click="$router.push(to('news'))"><el-icon><arrow-left /></el-icon>返回列表</a>
       </div>
       <div class="sp-nd__card">
         <article class="sp-nd__main">
@@ -30,10 +32,7 @@
           <div v-if="d.summary" class="sp-nd__summary">{{ d.summary }}</div>
           <div v-if="d.coverUrl" class="sp-nd__cover"><img :src="d.coverUrl" :alt="d.title" /></div>
           <!-- 正文：后端 TsSpaceNewsService 已做 HTML sanitize，前端直出 -->
-          <div class="news-content" v-html="d.content || ''"></div>
-          <div class="sp-nd__ops">
-            <el-button plain class="sp-nd__back" @click="$router.push(to('news'))"><el-icon class="mr-1"><arrow-left /></el-icon>返回列表</el-button>
-          </div>
+          <div class="news-content" v-html="contentHtml"></div>
         </article>
         <aside class="sp-nd__side">
           <div class="side-box">
@@ -60,6 +59,13 @@ import { fmtCount, fmtDate, fmtTime } from '@/utils/trustspace/format';
 import { usePortal } from '../components/usePortal';
 import PortalError from '../components/PortalError.vue';
 
+// R8-D（UA-50）：正文首段若与标题相同（编辑器导入常见）则去掉，避免「摘要块 + 重复标题」
+const contentHtml = computed(() => {
+  const html = d.value?.content || '';
+  const title = (d.value?.title || '').trim();
+  if (!title) return html;
+  return html.replace(/^\s*<(h[1-6]|p|strong|b)[^>]*>\s*(?:<(?:strong|b)[^>]*>)?\s*([^<]+?)\s*(?:<\/(?:strong|b)>)?\s*<\/\1>/i, (m0, _t, text) => (text.trim() === title ? '' : m0));
+});
 const { slug, to, go, route, loading, error, load, setTitle } = usePortal();
 const d = ref<PortalNewsVo>();
 const tops = ref<PortalNewsVo[]>([]);
@@ -75,14 +81,14 @@ const fetch = () =>
     } catch {
       tops.value = [];
     }
-  });
+  }, '该资讯不存在或已下线');
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 
 <style lang="scss" scoped>
 .sp-nd {
   max-width: 1200px; margin: 0 auto 48px; padding: 0 24px; min-height: 60vh;
-  &__crumb { padding: 16px 0; font-size: 13px; color: var(--sp-text-secondary); a { color: var(--sp-text-secondary); text-decoration: none; &:hover { color: var(--sp-brand); } } span { color: var(--sp-text); } }
+  &__crumb { display: flex; align-items: center; gap: 6px; padding: 16px 0; font-size: 13px; color: var(--sp-text-secondary); .sp-nd__back { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--sp-text-regular); cursor: pointer; &:hover { color: var(--sp-brand); } } a { color: var(--sp-text-secondary); text-decoration: none; &:hover { color: var(--sp-brand); } } span { color: var(--sp-text); } }
   &__card { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; padding: 28px; background: var(--sp-card-bg); border-radius: 12px; border: 1px solid var(--sp-border-light); }
   &__main { min-width: 0; }
   &__tags { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
@@ -91,8 +97,6 @@ watch(() => [slug.value, route.params.id], fetch, { immediate: true });
   &__read { display: inline-flex; align-items: center; gap: 4px; }
   &__summary { padding: 12px 16px; margin-bottom: 18px; border-radius: 8px; background: var(--sp-brand-light); color: var(--sp-text-regular); font-size: 14px; line-height: 1.8; }
   &__cover { margin-bottom: 18px; border-radius: 8px; overflow: hidden; img { display: block; width: 100%; max-height: 420px; object-fit: cover; } }
-  &__ops { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--sp-border-light); }
-  &__back.el-button { color: var(--sp-brand); border-color: var(--sp-brand); }
   &__side { display: flex; flex-direction: column; gap: 12px; }
   &__btn.el-button { width: 100%; margin-left: 0; }
 }

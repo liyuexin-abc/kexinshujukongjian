@@ -81,7 +81,7 @@ const fetch = () =>
     d.value = (await getPortalDemand(slug.value, String(route.params.id))).data;
     setTitle(d.value?.demandName);
     visit('DEMAND', d.value?.demandId);
-  });
+  }, '该需求不存在或已关闭');
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 
@@ -98,7 +98,9 @@ watch(() => [slug.value, route.params.id], fetch, { immediate: true });
   &__desc { font-size: 14px; color: var(--sp-text-regular); line-height: 1.9; white-space: pre-wrap; }
   &__tagline { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
   &__side { display: flex; flex-direction: column; gap: 12px; }
-  &__btn.el-button { width: 100%; margin-left: 0; background: var(--sp-brand); border-color: var(--sp-brand); &--ghost { background: transparent; color: var(--sp-brand); } }
+  &__btn.el-button { width: 100%; margin-left: 0; background: var(--sp-brand); border-color: var(--sp-brand); color: #fff; &:hover { background: var(--sp-brand-dark); border-color: var(--sp-brand-dark); } }
+  // R8-D（UA-48）：次级「返回需求大厅」降为 text 风格，与主操作拉开权重
+  &__btn--ghost.el-button { background: transparent; border-color: transparent; color: var(--sp-text-regular); &:hover { color: var(--sp-brand); background: var(--sp-brand-lighter); border-color: transparent; } }
 }
 .kv { display: flex; flex-direction: column; gap: 4px; &__k { font-size: 12px; color: var(--sp-text-secondary); } &__v { font-size: 15px; color: var(--sp-text); font-weight: 500; &--primary { color: var(--sp-brand); font-weight: 600; } } }
 .tag { padding: 2px 10px; border-radius: 4px; font-size: 12px; background: var(--sp-page-bg); color: var(--sp-text-regular); &--type { background: var(--sp-brand-light); color: var(--sp-brand-dark); } &--urg-urgent { background: var(--el-color-danger-light-9); color: var(--el-color-danger); } &--urg-high { background: var(--el-color-warning-light-9); color: var(--el-color-warning-dark-2); } }

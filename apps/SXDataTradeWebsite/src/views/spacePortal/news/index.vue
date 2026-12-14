@@ -58,7 +58,8 @@
         </div>
       </main>
 
-      <aside v-if="tops.length" class="sp-card news-side">
+      <!-- R8-D（UA-49）：仅 3 条新闻时置顶栏与列表完全重复 → 隐藏 -->
+      <aside v-if="tops.length && !topsDuplicateList" class="sp-card news-side">
         <div class="sp-card__title">置顶资讯</div>
         <ul class="news-side__list">
           <li v-for="(t, i) in tops" :key="t.newsId" class="news-side__item" @click="go(`news/${t.newsId}`)">
@@ -87,6 +88,7 @@ const pageNum = ref(1);
 const total = ref(0);
 const rows = ref<PortalNewsVo[]>([]);
 const tops = ref<PortalNewsVo[]>([]);
+const topsDuplicateList = computed(() => rows.value.length <= tops.value.length && tops.value.every((t) => rows.value.some((r) => r.newsId === t.newsId)));
 const query = reactive({ keyword: '' });
 
 const fetch = () =>

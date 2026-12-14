@@ -37,7 +37,8 @@
         </div>
         <div class="sp-detail__side">
           <div class="sp-detail__price" :class="{ 'is-neg': d.priceType !== 'FIXED' }">{{ fmtPrice(d.priceType, d.price, d.priceUnit) }}</div>
-          <el-button size="large" class="sp-btn-primary sp-detail__order" @click="order">立即订购</el-button>
+          <!-- R8-D（UA-78）：面议产品主按钮改「申请报价」，避免与「面议」语义冲突 -->
+          <el-button size="large" class="sp-btn-primary sp-detail__order" @click="order">{{ d.priceType === 'FIXED' ? '立即订购' : '申请报价' }}</el-button>
           <el-button size="large" plain class="sp-detail__consult" @click="consultRef?.open()">发起咨询</el-button>
           <div class="sp-detail__hint">订购需登录，提交后由运营人员联系签约交付；咨询可匿名留资</div>
         </div>
@@ -154,7 +155,7 @@ const fetch = () =>
     d.value = (await getPortalProduct(slug.value, String(route.params.id))).data;
     setTitle(d.value?.objName);
     visit('PRODUCT', d.value?.objId);
-  });
+  }, '该产品不存在或已下架');
 watch(() => [slug.value, route.params.id], fetch, { immediate: true });
 </script>
 

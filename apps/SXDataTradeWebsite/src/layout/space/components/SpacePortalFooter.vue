@@ -35,7 +35,8 @@
         <router-link v-for="c in links" :key="c.code" :to="`/space/${slug}/${c.code}`" class="sp-footer__link">{{ c.name }}</router-link>
       </div>
 
-      <div class="sp-footer__col">
+      <!-- R8-D（UA-53）：7 个专区分两列，页脚高度与其他列持平 -->
+      <div class="sp-footer__col sp-footer__col--zones">
         <div class="sp-footer__title">特色专区</div>
         <router-link v-for="i in INDUSTRIES" :key="i.code" :to="`/space/${i.slug}/home`" class="sp-footer__link" :class="{ 'is-current': i.slug === slug }">
           <span v-if="i.slug === slug" class="sp-footer__arrow">→ </span>{{ i.name }}专区
@@ -90,6 +91,16 @@ const links = [
     display: flex;
     flex-direction: column;
     gap: 14px;
+    &--zones {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      column-gap: 24px;
+      row-gap: 14px;
+      align-content: start;
+      .sp-footer__title {
+        grid-column: 1 / -1;
+      }
+    }
   }
 
   &__brand {
@@ -127,7 +138,7 @@ const links = [
   }
   &__brand-sub {
     margin-top: 3px;
-    font-size: 9px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.6);
     letter-spacing: 0.4px;
     white-space: nowrap;

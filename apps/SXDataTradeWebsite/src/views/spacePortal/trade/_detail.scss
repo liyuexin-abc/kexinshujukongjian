@@ -1,9 +1,9 @@
 /**
  * 标题：      spacePortal/trade/_detail.scss
  * 功能：      产品 / 资源详情页共用样式（只用 var(--sp-*) 取色）
- * 当前版本：   2.0
+ * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
- * 修改记录：   2026-12-12 AI研发（W2）移动端断点
+ * 修改记录：   2026-12-12 AI研发（W2）移动端断点；2026-12-14 R8-D（UA-46/78）面议走品牌色、meta 行换行、descriptions 13px、related 卡 auto-fill
  */
 .sp-detail {
   max-width: 1200px;
@@ -15,9 +15,9 @@
   &__tags { display: flex; gap: 8px; margin-bottom: 12px; }
   &__title { margin: 0 0 10px; font-size: 26px; font-weight: 600; color: var(--sp-text); }
   &__summary { margin: 0 0 16px; font-size: 14px; color: var(--sp-text-regular); line-height: 1.8; }
-  &__meta { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--sp-text-secondary); .link { color: var(--sp-brand); cursor: pointer; } }
+  &__meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 20px; font-size: 13px; line-height: 20px; color: var(--sp-text-secondary); .link { color: var(--sp-brand); cursor: pointer; } }
   &__side { display: flex; flex-direction: column; gap: 10px; padding-left: 24px; border-left: 1px solid var(--sp-border-light); }
-  &__price { font-size: 30px; font-weight: 700; color: var(--sp-brand); &.is-neg { color: var(--el-color-warning); } }
+  &__price { font-size: 30px; font-weight: 700; color: var(--sp-brand); &.is-neg { font-size: 24px; font-weight: 600; color: var(--sp-brand-dark); } }
   &__order.el-button { background: var(--sp-brand); border-color: var(--sp-brand); &:hover { background: var(--sp-brand-dark); border-color: var(--sp-brand-dark); } }
   &__consult.el-button { margin-left: 0; color: var(--sp-brand); border-color: var(--sp-brand); }
   &__hint { font-size: 12px; color: var(--sp-text-secondary); }
@@ -30,7 +30,9 @@
 .scene { padding: 14px 16px; border-radius: 8px; background: var(--sp-brand-light); &__title { font-weight: 600; color: var(--sp-brand-dark); margin-bottom: 4px; } &__desc { font-size: 13px; color: var(--sp-text-regular); line-height: 1.7; } }
 .reviews { display: flex; flex-direction: column; gap: 12px; }
 .review { padding: 14px 0; border-bottom: 1px dashed var(--sp-border-light); &__head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; } &__name { font-weight: 600; color: var(--sp-text); } &__time { margin-left: auto; font-size: 12px; color: var(--sp-text-secondary); } &__content { font-size: 14px; color: var(--sp-text-regular); line-height: 1.7; } }
-.related { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.related { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+// UA-46：详情 Tab 内 descriptions 字号与正文一致
+.sp-detail__body .el-descriptions { --el-descriptions-item-bordered-label-background: var(--sp-page-bg); font-size: 13px; .el-descriptions__label, .el-descriptions__content { font-size: 13px; line-height: 20px; } .el-descriptions__label { width: 110px; } }
 .fields { margin-top: 8px; }
 @media (max-width: 1024px) { .sp-detail__head { grid-template-columns: 1fr; } .sp-detail__side { padding-left: 0; border-left: none; } .related, .scene-list { grid-template-columns: 1fr; } }
 @media (max-width: 768px) {
