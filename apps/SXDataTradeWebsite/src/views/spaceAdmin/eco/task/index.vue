@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：Q-7 / P2-06 进度列改用后端 progress（受理人填报均值）（架构师）
     - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-14：R9 UA-20：逾期行仅红「截止 + 状态」；统计卡数字统一默认色（仅逾期红）
     - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
@@ -244,7 +245,8 @@ const priorityTagClass = (p?: string) => (p === 'URGENT' || p === 'HIGH' ? 'ts-t
 const receiverStatusLabel = (s?: string) => ({ PENDING_ACCEPT: '待受理', IN_PROGRESS: '进行中', SUBMITTED: '已提交', DONE: '已完成', REJECTED: '已驳回', TRANSFERRED: '已转交' })[s || ''] || s || '-';
 const has = (row: TsTaskVo | undefined, a: TaskAction) => !!row?.actions?.includes(a);
 const rowClass = ({ row }: { row: TsTaskVo }) => (row.overdue ? 'row-overdue' : '');
-const progressOf = (r: TsTaskVo) => (({ PENDING_ACCEPT: 0, IN_PROGRESS: 40, PENDING_ACCEPTANCE: 80, REJECTED: 60, DONE: 100, OVERDUE: 40 }) as Record<string, number>)[r.taskStatus] ?? 0;
+/** Q-7：进度以后端 progress（活跃受理人填报均值）为准；缺省回落状态映射 */
+const progressOf = (r: TsTaskVo) => (typeof r.progress === 'number' ? r.progress : ((({ PENDING_ACCEPT: 0, IN_PROGRESS: 40, PENDING_ACCEPTANCE: 80, REJECTED: 60, DONE: 100, OVERDUE: 40 }) as Record<string, number>)[r.taskStatus] ?? 0));
 
 // 页签（墨刀 047 状态）→ taskStatusList / overdueOnly
 const tab = ref<string>('');

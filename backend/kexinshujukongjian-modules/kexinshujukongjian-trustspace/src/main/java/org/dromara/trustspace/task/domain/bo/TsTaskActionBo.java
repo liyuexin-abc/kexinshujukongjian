@@ -41,6 +41,10 @@ public class TsTaskActionBo implements Serializable {
     @Size(max = 500, message = "意见不超过 500 字")
     private String opinion;
 
+    /** Q-7 进度填报 0–100（/progress 必填） */
+    @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(100)
+    private Integer progress;
+
     /** 验收通过时顺带评分（0–5，写伙伴合作记录） */
     private java.math.BigDecimal score;
 }

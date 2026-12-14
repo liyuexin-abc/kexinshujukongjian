@@ -47,6 +47,8 @@ public class TsTaskVo implements Serializable {
     private String receiverNames;
     /** 是否已逾期（deadline 已过且未完成；含 OVERDUE 状态） */
     private Boolean overdue;
+    /** Q-7 任务进度 0–100 = 活跃受理人 progress 均值（无受理人 0；DONE 100） */
+    private Integer progress;
     /** 剩余 / 超期天数（负数为超期） */
     private Long daysLeft;
     /** 当前登录人视角的受理记录（伙伴侧 my 列表） */

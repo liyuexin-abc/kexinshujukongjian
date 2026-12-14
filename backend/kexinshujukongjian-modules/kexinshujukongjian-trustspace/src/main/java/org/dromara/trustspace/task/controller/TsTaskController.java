@@ -107,6 +107,16 @@ public class TsTaskController extends BaseController {
         return R.ok();
     }
 
+    /** Q-7：受理人填报进度（0–100，仅进行中本人） */
+    @SaCheckPermission(value = {"ts:task:accept", "ts:task:upload", "ts:task:submit"}, mode = SaMode.OR)
+    @Log(title = "任务进度", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/progress")
+    public R<Void> progress(@Validated @RequestBody TsTaskActionBo bo) {
+        taskService.progress(bo);
+        return R.ok();
+    }
+
     /** 上传交付物（版本累加）并提交验收 */
     @SaCheckPermission(value = {"ts:task:upload", "ts:task:submit"}, mode = SaMode.OR)
     @Log(title = "任务交付", businessType = BusinessType.UPDATE)

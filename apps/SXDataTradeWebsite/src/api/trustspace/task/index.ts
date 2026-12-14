@@ -38,6 +38,9 @@ export const transferTask = (data: TsTaskActionBo): AxiosPromise<void> => reques
 export const acceptTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/accept`, method: 'post', data });
 
 /** 上传交付物（版本累加）并提交验收 */
+/** Q-7：受理人填报进度 POST /progress */
+export const progressTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/progress`, method: 'post', data });
+
 export const deliverTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/deliver`, method: 'post', data });
 
 export const acceptanceTask = (data: TsTaskActionBo): AxiosPromise<void> => request({ url: `${BASE}/acceptance`, method: 'post', data });

@@ -17,6 +17,7 @@ public enum TaskActionEnum {
     ASSIGN("ASSIGN", "分派"),
     TRANSFER("TRANSFER", "转交"),
     ACCEPT("ACCEPT", "受理"),
+    PROGRESS("PROGRESS", "进度填报"),
     UPLOAD("UPLOAD", "上传交付物"),
     SUBMIT("SUBMIT", "提交验收"),
     ACCEPTANCE_PASS("ACCEPTANCE_PASS", "验收通过"),

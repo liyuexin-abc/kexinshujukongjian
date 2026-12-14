@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：Q-7 / P2-06 受理人「填报进度」（滑块 0–100 + 说明，POST /task/progress）（架构师）
     - 2026-12-13：R7 UI 收尾：列表骨架 + 详情弹窗组件复用（W3）
 -->
 <template>
@@ -81,6 +82,7 @@
             <div class="ts-ops">
               <el-button type="primary" link @click="openDetail(row)">详情</el-button>
               <el-button v-if="has(row, 'accept')" v-hasPermi="['ts:task:accept']" type="primary" link @click="doAccept(row)">受理</el-button>
+              <el-button v-if="has(row, 'progress')" v-hasPermi="['ts:task:accept', 'ts:task:upload', 'ts:task:submit']" type="primary" link @click="openProgress(row)">填报进度</el-button>
               <el-button v-if="has(row, 'deliver')" v-hasPermi="['ts:task:upload', 'ts:task:submit']" type="primary" link @click="openDeliver(row)">上传交付物</el-button>
               <el-button v-if="has(row, 'transfer')" v-hasPermi="['ts:task:accept']" type="primary" link @click="openTransfer(row)">转交</el-button>
             </div>
@@ -100,6 +102,22 @@
     <file-preview-drawer ref="previewRef" />
 
     <!-- 交付 -->
+    <!-- Q-7：进度填报 -->
+    <el-dialog v-model="prog.visible" title="填报进度" class="ts-dialog ts-dialog--sm" align-center destroy-on-close append-to-body>
+      <div v-if="prog.row" class="ts-form-tip mb-3">任务「{{ prog.row.title }}」 · 截止 {{ parseTime(prog.row.deadline, "{y}-{m}-{d}") }}</div>
+      <div class="flex items-center gap-3 mb-3">
+        <el-slider v-model="prog.value" :step="5" show-stops class="flex-1" />
+        <el-input-number v-model="prog.value" :min="0" :max="100" :step="5" controls-position="right" style="width: 110px" />
+        <span>%</span>
+      </div>
+      <el-input v-model="prog.opinion" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="进展说明（可选，写入流转记录）" />
+      <div class="ts-form-tip mt-2">提交验收后进度自动置为 100%；多人任务的整体进度为各受理人进度的平均值。</div>
+      <template #footer>
+        <el-button @click="prog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="prog.saving" @click="saveProgress">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="deliver.visible" title="上传交付物并提交验收" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
       <el-form ref="deliverRef" :model="deliver" label-position="top">
         <div class="ts-desc ts-desc--cols-1 mb-3"><div class="ts-desc__item"><span class="ts-desc__label">任务</span><span class="ts-desc__value">{{ deliver.row?.taskNo }} · {{ deliver.row?.title }}</span></div></div>
@@ -137,7 +155,7 @@
 </template>
 
 <script setup lang="ts" name="EcoMyTask">
-import { listMyTask, acceptTask, deliverTask, transferTask } from '@/api/trustspace/task';
+import { listMyTask, acceptTask, deliverTask, transferTask, progressTask } from '@/api/trustspace/task';
 import type { TsTaskQuery, TsTaskVo, TaskAction } from '@/api/trustspace/task/types';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
@@ -175,8 +193,29 @@ const preview = (f: PreviewFile) => previewRef.value?.open(f);
 const openDetail = (row: TsTaskVo) => detailRef.value?.open(row);
 const onDetailAction = (name: TaskAction, task: TsTaskVo) => {
   if (name === 'accept') doAccept(task);
+  else if (name === 'progress') openProgress(task);
   else if (name === 'deliver') openDeliver(task);
   else if (name === 'transfer') openTransfer(task);
+};
+
+// ---------------------------------------------------------------- Q-7 进度填报（受理人本人，0–100）
+const prog = reactive<{ visible: boolean; saving: boolean; row?: TsTaskVo; value: number; opinion: string }>({ visible: false, saving: false, value: 0, opinion: '' });
+const openProgress = (row: TsTaskVo) => {
+  prog.row = row;
+  prog.value = row.myReceiver?.progress ?? row.progress ?? 0;
+  prog.opinion = '';
+  prog.visible = true;
+};
+const saveProgress = async () => {
+  prog.saving = true;
+  try {
+    await progressTask({ taskId: prog.row!.taskId, progress: prog.value, opinion: prog.opinion || undefined });
+    ElMessage.success('进度已更新');
+    prog.visible = false;
+    await refreshAll();
+  } finally {
+    prog.saving = false;
+  }
 };
 const refreshAll = async () => {
   await Promise.all([load(), detailRef.value?.refresh()]);

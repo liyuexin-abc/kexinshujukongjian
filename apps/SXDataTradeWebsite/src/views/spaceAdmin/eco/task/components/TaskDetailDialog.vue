@@ -7,7 +7,8 @@
               只做展示与事件转发（emit action），业务弹窗与接口调用仍在父页面；文件预览复用 FilePreviewDrawer（保留抽屉 + .file-preview__iframe）。
   当前版本：   1.0
   创建信息：   AI研发(W3) 2026-12-13
-  修改记录：   - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
+  修改记录：   - 2026-12-14：Q-7 进度改后端 progress（受理人填报均值）；伙伴侧 footer 增「填报进度」动作（架构师）
+              - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
 -->
 <template>
   <el-dialog v-model="visible" class="ts-dialog ts-dialog--xl eco-task-dialog" align-center destroy-on-close append-to-body>
@@ -43,7 +44,7 @@
             <div class="ts-desc__item ts-desc__item--full"><span class="ts-desc__label">任务说明</span><span class="ts-desc__value pre-wrap">{{ data.description || '—' }}</span></div>
             <div class="ts-desc__item ts-desc__item--full">
               <span class="ts-desc__label">当前进度</span>
-              <span class="ts-desc__value eco-task-dialog__progress"><el-progress :percentage="progressPct" :status="data.taskStatus === 'DONE' ? 'success' : data.taskStatus === 'REJECTED' || data.overdue ? 'exception' : undefined" :stroke-width="8" /></span>
+              <span class="ts-desc__value eco-task-dialog__progress"><span v-if="data.myReceiver && typeof data.myReceiver.progress === 'number' && mode === 'partner'" class="ts-cell-sub">我的填报：{{ data.myReceiver.progress }}%</span><el-progress :percentage="progressPct" :status="data.taskStatus === 'DONE' ? 'success' : data.taskStatus === 'REJECTED' || data.overdue ? 'exception' : undefined" :stroke-width="8" /></span>
             </div>
           </div>
 
@@ -119,6 +120,7 @@
         <el-button @click="visible = false">关 闭</el-button>
         <el-button v-if="has('transfer')" v-hasPermi="['ts:task:accept']" @click="emit('action', 'transfer', data!)">转交</el-button>
         <el-button v-if="has('accept')" v-hasPermi="['ts:task:accept']" type="primary" @click="emit('action', 'accept', data!)">受理</el-button>
+        <el-button v-if="has('progress')" v-hasPermi="['ts:task:accept', 'ts:task:upload', 'ts:task:submit']" @click="emit('action', 'progress', data!)">填报进度</el-button>
         <el-button v-if="has('deliver')" v-hasPermi="['ts:task:upload', 'ts:task:submit']" type="primary" @click="emit('action', 'deliver', data!)">上传交付物</el-button>
       </template>
     </template>
@@ -149,7 +151,8 @@ const visible = ref(false);
 const data = ref<TsTaskVo>();
 const has = (a: TaskAction) => !!data.value?.actions?.includes(a);
 const stepActive = computed(() => (({ PENDING_ACCEPT: 1, IN_PROGRESS: 2, PENDING_ACCEPTANCE: 3, REJECTED: 3, DONE: 4, OVERDUE: 2 }) as Record<string, number>)[data.value?.taskStatus || ''] ?? 1);
-const progressPct = computed(() => (({ PENDING_ACCEPT: 0, IN_PROGRESS: 40, PENDING_ACCEPTANCE: 80, REJECTED: 60, DONE: 100, OVERDUE: 40 }) as Record<string, number>)[data.value?.taskStatus || ''] ?? 0);
+/** Q-7：进度以后端 progress 为准（受理人填报均值），缺省回落状态映射 */
+const progressPct = computed(() => (typeof data.value?.progress === 'number' ? data.value.progress : ((({ PENDING_ACCEPT: 0, IN_PROGRESS: 40, PENDING_ACCEPTANCE: 80, REJECTED: 60, DONE: 100, OVERDUE: 40 }) as Record<string, number>)[data.value?.taskStatus || ''] ?? 0)));
 const receiverSummary = computed(() => (data.value?.receivers || []).map((r) => r.receiverName).filter(Boolean).join('、'));
 const firstTime = (k: 'acceptTime' | 'submitTime') => {
   const t = (data.value?.receivers || []).map((r) => r[k]).filter(Boolean).sort()[0];

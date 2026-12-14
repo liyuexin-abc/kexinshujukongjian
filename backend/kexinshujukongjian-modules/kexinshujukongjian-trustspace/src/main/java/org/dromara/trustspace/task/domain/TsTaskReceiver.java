@@ -34,4 +34,7 @@ public class TsTaskReceiver implements Serializable {
     private Date submitTime;
     private Date finishTime;
     private Long transferredFrom;
+    /** Q-7 受理人自填进度 0–100 */
+    private Integer progress;
+    private Date progressTime;
 }

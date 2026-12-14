@@ -60,6 +60,7 @@ import java.util.stream.Collectors;
  *   <li>伙伴合作记录：分派写 TASK、交付写 DELIVERY、验收通过写 ACCEPT（含评分）→ ts_partner_coop_log（W6 读）</li>
  * </ul>
  * 版本：v2.0.0-m1  创建：AI研发(W3)  日期：2026-12-12
+ * 修改记录：2026-12-14 架构师 Q-7 受理人进度填报 progress()；TsTaskVo.progress = 活跃受理人均值；deliver 自动置 100；actions 增 progress
  *
  * @author 蚂蚁
  */
@@ -264,6 +265,25 @@ public class TsTaskServiceImpl implements ITsTaskService {
         refreshStatus(e);
     }
 
+    /** Q-7 / P2-06（2026-12-14）：受理人填报进度；仅本人、进行中（含验收驳回后返工）可填，0–100，写流转记录 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void progress(TsTaskActionBo bo) {
+        if (bo.getProgress() == null) {
+            throw new ServiceException("请填写进度（0–100）");
+        }
+        TsTask e = requireTask(bo.getTaskId());
+        TsTaskReceiver r = requireMyReceiver(e.getTaskId());
+        if (!R_IN_PROGRESS.equals(r.getStatus()) && !R_REJECTED.equals(r.getStatus())) {
+            throw new ServiceException("仅进行中的任务可填报进度");
+        }
+        int p = Math.max(0, Math.min(100, bo.getProgress()));
+        r.setProgress(p);
+        r.setProgressTime(new Date());
+        receiverMapper.updateById(r);
+        log(e.getTaskId(), TaskActionEnum.PROGRESS, r.getReceiverName() + " 更新进度 " + p + "%" + (StringUtils.isBlank(bo.getOpinion()) ? "" : "：" + bo.getOpinion()));
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deliver(TsTaskActionBo bo) {
@@ -297,6 +317,8 @@ public class TsTaskServiceImpl implements ITsTaskService {
             deliverableMapper.insert(d);
             names.add(oss.getOriginalName());
         }
+        r.setProgress(100);
+        r.setProgressTime(new Date());
         r.setStatus(R_SUBMITTED);
         r.setSubmitTime(now);
         receiverMapper.updateById(r);
@@ -671,6 +693,15 @@ public class TsTaskServiceImpl implements ITsTaskService {
                 vo.setTaskStatus(TaskStatusEnum.OVERDUE.getCode());
             }
             vo.setDaysLeft(vo.getDeadline() == null ? null : (vo.getDeadline().getTime() - now.getTime()) / 86400000L);
+            // Q-7：任务进度 = 活跃受理人进度均值（已提交 / 已完成按 100；未受理按 0）
+            if (done) {
+                vo.setProgress(100);
+            } else if (active.isEmpty()) {
+                vo.setProgress(0);
+            } else {
+                vo.setProgress((int) Math.round(active.stream().mapToInt(r -> R_SUBMITTED.equals(r.getStatus()) || R_DONE.equals(r.getStatus()) ? 100
+                    : R_PENDING.equals(r.getStatus()) ? 0 : (r.getProgress() == null ? 0 : r.getProgress())).average().orElse(0)));
+            }
             vo.setReceivers(rs.stream().map(r -> {
                 TsTaskReceiverVo rv = MapstructUtils.convert(r, TsTaskReceiverVo.class);
                 rv.setPartnerName(r.getPartnerId() == null ? null : partnerNames.get(r.getPartnerId()));
@@ -692,6 +723,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
                 a.add("accept");
             }
             if (R_IN_PROGRESS.equals(mine.getStatus()) || R_REJECTED.equals(mine.getStatus())) {
+                a.add("progress");
                 a.add("deliver");
             }
             if (!R_DONE.equals(mine.getStatus())) {

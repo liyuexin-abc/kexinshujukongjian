@@ -4,6 +4,7 @@
 -- 范围：入驻申请与资质、伙伴档案、分级流水、合作记录、能力库、消息中心、任务协同、
 --       资源便捷申请、产品空间绑定、场景解决方案
 -- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+-- 修改记录：2026-12-14 架构师 Q-7 ts_task_receiver 增 progress / progress_time（受理人填报进度）
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -323,12 +324,16 @@ create table ts_task_receiver (
     submit_time     timestamp,
     finish_time     timestamp,
     transferred_from int8,
+    progress        int4          not null default 0,
+    progress_time   timestamp,
     primary key (id)
 );
 create index idx_ts_task_receiver on ts_task_receiver (task_id, receiver_id);
 create index idx_ts_task_receiver_user on ts_task_receiver (receiver_id, status);
 comment on table  ts_task_receiver               is '任务接收方（多人任务展示完成比例）';
 comment on column ts_task_receiver.receiver_type is 'PARTNER 伙伴账号 / STAFF 内部员工';
+comment on column ts_task_receiver.progress      is 'Q-7 受理人自填进度 0–100（受理 0 / 提交验收自动 100）；任务进度 = 活跃受理人均值';
+comment on column ts_task_receiver.progress_time is '最近一次进度填报时间';
 
 drop table if exists ts_task_deliverable;
 create table ts_task_deliverable (

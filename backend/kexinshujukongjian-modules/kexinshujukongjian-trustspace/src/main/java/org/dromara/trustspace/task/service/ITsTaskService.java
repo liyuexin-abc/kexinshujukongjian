@@ -47,6 +47,9 @@ public interface ITsTaskService {
     /** 上传交付物（版本累加）并提交验收 */
     void deliver(TsTaskActionBo bo);
 
+    /** Q-7：受理人填报进度（0–100，仅 IN_PROGRESS 受理人本人） */
+    void progress(TsTaskActionBo bo);
+
     /** 验收通过 */
     void acceptance(TsTaskActionBo bo);
 

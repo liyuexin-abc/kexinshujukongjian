@@ -10,7 +10,7 @@ import type { AttachmentVo, PageQuery } from '../types';
 export type TaskStatus = 'PENDING_ACCEPT' | 'IN_PROGRESS' | 'PENDING_ACCEPTANCE' | 'DONE' | 'REJECTED' | 'OVERDUE';
 export type ReceiverStatus = 'PENDING_ACCEPT' | 'IN_PROGRESS' | 'SUBMITTED' | 'DONE' | 'REJECTED' | 'TRANSFERRED';
 export type DeliverableStatus = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
-export type TaskAction = 'accept' | 'deliver' | 'transfer' | 'assign' | 'acceptance' | 'reject';
+export type TaskAction = 'accept' | 'progress' | 'deliver' | 'transfer' | 'assign' | 'acceptance' | 'reject';
 
 export interface TsTaskReceiverVo {
   id: number;
@@ -25,6 +25,9 @@ export interface TsTaskReceiverVo {
   submitTime?: string;
   finishTime?: string;
   transferredFrom?: number;
+  /** Q-7 受理人自填进度 0–100 */
+  progress?: number;
+  progressTime?: string;
 }
 
 export interface TsTaskDeliverableVo {
@@ -76,6 +79,8 @@ export interface TsTaskVo {
   updateTime?: string;
   receiverNames?: string;
   overdue?: boolean;
+  /** Q-7：任务进度 0–100（活跃受理人均值） */
+  progress?: number;
   daysLeft?: number;
   myReceiver?: TsTaskReceiverVo;
   actions?: TaskAction[];
@@ -129,6 +134,8 @@ export interface TsTaskActionBo {
   deliverableIds?: number[];
   opinion?: string;
   score?: number;
+  /** Q-7：进度填报 0–100 */
+  progress?: number;
 }
 
 /** 逾期扫描结果 */
