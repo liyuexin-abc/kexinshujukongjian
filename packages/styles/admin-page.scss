@@ -441,7 +441,8 @@
   }
   .el-dialog__body {
     padding: 20px;
-    max-height: calc(100vh - 220px);
+    // R8-C（UA-72）：1440×900 下弹窗总高 ≤ 740，留出上下 80px 呼吸；长表单在 body 内滚
+    max-height: calc(100vh - 280px);
     overflow: auto;
     font-size: 13px;
     color: var(--el-text-color-regular);
@@ -726,8 +727,15 @@
   grid-template-columns: minmax(0, 1fr) var(--ts-aside-w, 420px);
   gap: 16px;
   align-items: start;
+  // R8-C（UA-11）：主栏含表格时在 1440 以下右栏收窄，避免操作列被压到只剩一词
+  @media (max-width: 1500px) {
+    grid-template-columns: minmax(0, 1fr) min(var(--ts-aside-w, 420px), 300px);
+  }
   @media (max-width: 1200px) {
     grid-template-columns: 1fr;
+  }
+  > * {
+    min-width: 0;
   }
   // 左窄右宽变体（W4 知识树 200px + 表格）
   &--aside-left {

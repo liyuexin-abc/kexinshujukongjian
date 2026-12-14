@@ -144,7 +144,7 @@
           </div>
         </div>
       </div>
-      <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
+      <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" :page-sizes="[12, 24, 48]" @pagination="load" />
     </div>
 
     <div class="ts-tip-bar ts-tip-bar--dev">

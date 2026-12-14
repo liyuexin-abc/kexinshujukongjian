@@ -369,7 +369,8 @@ const doPublish = async () => {
   &.is-read { background: var(--el-border-color); }
 }
 :deep(.el-table__row) { cursor: pointer; }
-:deep(.row-unread) td { background: var(--el-color-primary-light-9); }
+// R8-C（UA-19）：未读行只保留「圆点 + 加粗」两重强调，去掉整行浅蓝底
+:deep(.row-unread) td { background: transparent; }
 // 右侧说明栏（墨刀 044）
 .msg-aside {
   display: flex;

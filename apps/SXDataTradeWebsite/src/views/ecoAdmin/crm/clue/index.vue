@@ -677,11 +677,27 @@ onMounted(async () => {
     border: 1px solid var(--el-color-danger-light-5);
   }
 }
-:deep(.el-table .row-od-warn) td {
-  background: var(--el-color-warning-light-9) !important;
+// R8-C（UA-32）：逾期行不再整行铺色（同屏多行即「彩条表」），改为行首 3px 色条 + 首列文字着色
+:deep(.el-table .row-od-warn) td:first-child,
+:deep(.el-table .row-od-danger) td:first-child {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+  }
 }
-:deep(.el-table .row-od-danger) td {
-  background: var(--el-color-danger-light-9) !important;
+:deep(.el-table .row-od-warn) td:first-child::before {
+  background: var(--el-color-warning);
+}
+:deep(.el-table .row-od-danger) td:first-child::before {
+  background: var(--el-color-danger);
+}
+:deep(.el-table .row-od-danger) .ts-cell-sub {
+  color: var(--el-color-danger);
 }
 .clue-detail {
   min-height: 120px;

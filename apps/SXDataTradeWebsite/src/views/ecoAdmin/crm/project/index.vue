@@ -91,7 +91,8 @@
           </template>
         </el-table-column>
         <el-table-column prop="progress" label="进度" width="140" sortable="custom">
-          <template #default="{ row }"><el-progress :percentage="row.progress" :stroke-width="6" :status="row.projectStatus === 'CLOSED' ? 'success' : row.overdue ? 'exception' : undefined" /></template>
+          <template #default="{ row }"><!-- R8-C（UA-36）：统一「条 + 百分比」，不用 status 图标（已交付 / 风险行不再丢百分比、列内不跳动）；状态语义由状态列承担 -->
+            <el-progress :percentage="row.progress" :stroke-width="6" :color="row.projectStatus === 'CLOSED' ? 'var(--el-color-success)' : row.overdue ? 'var(--el-color-danger)' : undefined" /></template>
         </el-table-column>
         <el-table-column label="里程碑" width="80" align="center"><template #default="{ row }">{{ row.milestoneDone }} / {{ row.milestoneTotal }}</template></el-table-column>
         <el-table-column prop="planEndDate" label="计划周期" width="190" sortable="custom">
