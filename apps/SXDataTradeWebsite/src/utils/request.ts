@@ -83,7 +83,8 @@ service.interceptors.request.use(
         if (s_data === requestObj.data && requestObj.time - s_time < interval && s_url === requestObj.url) {
           const message = '数据正在处理，请勿重复提交';
           console.warn(`[${s_url}]: ` + message);
-          return Promise.reject(new Error(message));
+          // 二期：silent 探测 / 埋点类请求被防重拦截时不弹错误提示，由调用方兜底
+          return Promise.reject(Object.assign(new Error(message), { silent: isSilent }));
         } else {
           cache.session.setJSON('sessionObj', requestObj);
         }
@@ -182,7 +183,10 @@ service.interceptors.response.use(
     } else if (message.includes('Request failed with status code')) {
       message = '系统接口' + message.substr(message.length - 3) + '异常';
     }
-    ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    // 二期：headers.silent === 'true' 的请求（埋点 / 探测）失败不弹通知
+    if (!(error?.silent || error?.config?.headers?.silent === 'true')) {
+      ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    }
     return Promise.reject(error);
   }
 );

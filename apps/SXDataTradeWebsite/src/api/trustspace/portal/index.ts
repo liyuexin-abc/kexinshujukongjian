@@ -6,7 +6,8 @@
  *             列表接口用 res.rows / res.total，其它 res.data。
  * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
- * 修改记录：   2026-12-13 AI研发（W2）R7：新闻 3 接口（F-3，匿名）；发布需求 publish / mine（F-15，登录态）
+ * 修改记录：   2026-12-14 架构师：recordPortalVisit 加 repeatSubmit:false（页面重建时二次埋点被防重拦截弹错）
+ *             2026-12-13 AI研发（W2）R7：新闻 3 接口（F-3，匿名）；发布需求 publish / mine（F-15，登录态）
  */
 import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
@@ -77,9 +78,9 @@ export const getPortalMerchant = (slug: string, partnerId: number | string): Axi
 export const submitPortalConsult = (slug: string, data: PortalConsultBo): AxiosPromise<number> =>
   request({ url: `${base(slug)}/consult`, method: 'post', data });
 
-/** 访问埋点（失败静默） */
+/** 访问埋点（失败静默；幂等且已在 usePortal 按 objType:objId 去重，跳过前端防重复提交拦截） */
 export const recordPortalVisit = (slug: string, data: PortalVisitBo): AxiosPromise<void> =>
-  request({ url: `${base(slug)}/visit`, method: 'post', data, headers: SILENT });
+  request({ url: `${base(slug)}/visit`, method: 'post', data, headers: { ...SILENT, repeatSubmit: false } });
 
 // ---------------------------------------------------------------- W4 公开知识（政策与公告区块，@SaIgnore）
 /** 公开知识列表：仅 PUBLISHED，不含正文，limit ≤20；category 空取全部 */
