@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-65：正文编辑器去固定高（240px 起自增）
     - 2026-12-13：UI 改版 R6：按墨刀 077_P07-I01-弹窗-发布知识 改 ts-dialog--lg + label-position=top（知识分类 / 标题 ｜ 标签 / 来源·发布部门 / 生效日期 ｜ 摘要 ｜ 正文 ｜ 附件）
                   + 政策法规分类提示 ts-tip-bar；footer「取消 ｜ 存草稿 ｜ 发布」。保留 .el-form-item 文案「所属栏目→知识分类」同步 e2e、「标题 / 来源」
 -->
@@ -34,7 +35,7 @@
         <el-col :span="6"><el-form-item label="来源 / 发布部门"><el-input v-model="form.source" maxlength="100" placeholder="发文机关 / 作者 / 部门" /></el-form-item></el-col>
         <el-col :span="6"><el-form-item label="生效日期"><el-date-picker v-model="form.effectiveDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
         <el-col :span="24"><el-form-item label="摘要"><el-input v-model="form.summary" type="textarea" :rows="2" maxlength="300" show-word-limit placeholder="列表与门户卡片展示，留空自动取正文前 120 字" /></el-form-item></el-col>
-        <el-col :span="24"><el-form-item label="正文（富文本）" prop="content"><editor v-model="form.content" :height="300" :min-height="300" /></el-form-item></el-col>
+        <el-col :span="24"><el-form-item label="正文（富文本）" prop="content"><editor v-model="form.content" :height="0" :min-height="240" /></el-form-item></el-col>
         <el-col :span="24"><el-form-item label="附件"><file-upload v-model="attachments" :limit="10" :file-size="50" :file-type="['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'png', 'jpg']" /></el-form-item></el-col>
       </el-row>
     </el-form>

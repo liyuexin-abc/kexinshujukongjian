@@ -11,6 +11,7 @@
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
     - 2026-12-14：R9 UA-59：编辑伙伴档案联系人区 3 列 → 2 列
+    - 2026-12-14：R9 UA-66（部分）：档案抽屉「资质材料 / 合作记录」为空时隐藏页签（能力档案页签保留，含跳转入口）
     - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 档案抽屉 4 页签按 035/031–034 改版（W3）
 -->
 <template>
@@ -177,7 +178,7 @@
             <div class="ts-tip-bar ts-tip-bar--plain mt-3">伙伴档案由入驻审核通过后自动建档，随交易与协同数据持续更新；变更全程留痕。</div>
           </el-tab-pane>
 
-          <el-tab-pane name="qual"><template #label>资质材料<span v-if="detail.data.qualifications?.length" class="ts-tabs__count">{{ detail.data.qualifications?.length }}</span></template>
+          <el-tab-pane v-if="detail.data.qualifications?.length" name="qual"><template #label>资质材料<span v-if="detail.data.qualifications?.length" class="ts-tabs__count">{{ detail.data.qualifications?.length }}</span></template>
             <div class="ts-section-title">资质材料（电子档案柜）</div>
             <el-alert v-if="expiringCount" type="warning" :closable="false" show-icon class="mb-3" :title="`${expiringCount} 项资质即将到期或已过期，请提醒伙伴更新`" />
             <div v-if="detail.data.qualifications?.length" class="qual-grid">
@@ -216,7 +217,7 @@
             <div class="ts-tip-bar ts-tip-bar--plain mt-3">账号随入驻审核通过时绑定并自动授予卖方 / 服务商角色；权限走统一菜单驱动机制。</div>
           </el-tab-pane>
 
-          <el-tab-pane name="coop"><template #label>合作记录<span v-if="detail.data.coopLogs?.length" class="ts-tabs__count">{{ detail.data.coopLogs?.length }}</span></template>
+          <el-tab-pane v-if="detail.data.coopLogs?.length" name="coop"><template #label>合作记录<span v-if="detail.data.coopLogs?.length" class="ts-tabs__count">{{ detail.data.coopLogs?.length }}</span></template>
             <el-timeline v-if="detail.data.coopLogs?.length" class="ts-timeline">
               <el-timeline-item v-for="l in detail.data.coopLogs" :key="l.logId" :timestamp="parseTime(l.logTime) || ''" placement="top" :type="coopTone(l.logType)">
                 <b>{{ coopTypeLabel(l.logType) }}</b> · {{ l.title }}

@@ -114,7 +114,7 @@
           </el-col>
           <el-col :span="24">
             <el-form-item label="正文" prop="content">
-              <editor v-model="dlg.form.content" :min-height="260" :height="260" />
+              <editor v-model="dlg.form.content" :height="0" :min-height="240" />
             </el-form-item>
           </el-col>
         </el-row>

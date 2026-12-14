@@ -15,6 +15,7 @@
   修改记录：
     - 2026-12-13：R5 UI 改版：列表骨架按 052；详情 / 预览抽屉改居中 ts-dialog；去写死颜色（W7）
     - 2026-12-14：R8-C3 UA-24：报告模板 5 行表 → 紧凑卡片栅格（ts-card-grid + ts-obj-card），高度减半
+    - 2026-12-14：R9 UA-63：任务步骤条失败态只红当前步
 -->
 <template>
   <div class="ts-page list-page report-page">
@@ -219,7 +220,8 @@
     <!-- 任务详情弹窗 -->
     <el-dialog v-model="detail.visible" :title="`报告任务 · ${detail.data?.taskNo || ''}`" class="ts-dialog ts-dialog--md report-detail-dialog" align-center destroy-on-close>
       <template v-if="detail.data">
-        <el-steps :active="stepOf(detail.data.taskStatus)" :finish-status="detail.data.taskStatus === 'FAILED' ? 'error' : 'success'" align-center class="ts-steps">
+        <!-- R9 UA-63：失败态只红当前步（process-status=error），前两步保持 success；紧凑 ts-steps -->
+        <el-steps :active="stepOf(detail.data.taskStatus)" finish-status="success" :process-status="detail.data.taskStatus === 'FAILED' ? 'error' : 'process'" align-center class="ts-steps">
           <el-step title="排队中" />
           <el-step title="生成中" />
           <el-step :title="isCanceled(detail.data) ? '已取消' : detail.data.taskStatus === 'FAILED' ? '失败' : '成功'" />
@@ -496,7 +498,7 @@ const openTaskDetail = async (row: TsReportTaskVo) => {
   detail.data = res.data;
   detail.visible = true;
 };
-const stepOf = (s: string) => ({ QUEUED: 0, RUNNING: 1, SUCCESS: 3, FAILED: 3 })[s] ?? 0;
+const stepOf = (s: string) => ({ QUEUED: 0, RUNNING: 1, SUCCESS: 3, FAILED: 2 })[s] ?? 0; // R9 UA-63：FAILED 停在第 3 步（process=error）
 const { run } = useConfirmAction();
 const handleRetry = (row: TsReportTaskVo) =>
   run({ message: `确定重试任务「${row.taskNo}」？（已重试 ${row.retryCount || 0} / 3 次）`, successText: '已重新排队' }, () => retryReportTask(row.taskId), async () => {

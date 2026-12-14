@@ -10,6 +10,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-61：释放认领 prompt 加 ts-msgbox--reason
     - 2026-12-13：UI 改版 R6（双卡 → 单卡骨架；el-tag → ts-tag；认领 ElMessageBox → claim.vue 弹窗；新增超市详情弹窗）
     - 2026-12-13：R7：F-12 认领 / 跟进按钮只凭后端 canClaim / canFollow，待认领未上架显示置灰「待上架」；F-17 已转化需求后端恒排除；
                   积木回收 v3.1：card-grid--wide / obj-card__name（删本地样式）
@@ -223,7 +224,7 @@ const doRelease = async (row: TsDemandVo) => {
   let reason: string;
   try {
     const r = await ElMessageBox.prompt('释放后需求回到待认领队列，请填写原因', '释放认领', {
-      inputType: 'textarea', inputPlaceholder: '必填', inputValidator: (v) => (!!v && !!v.trim()) || '请填写释放原因', confirmButtonText: '确定', cancelButtonText: '取消'
+      inputType: 'textarea', customClass: 'ts-msgbox--reason', inputPlaceholder: '必填', inputValidator: (v) => (!!v && !!v.trim()) || '请填写释放原因', confirmButtonText: '确定', cancelButtonText: '取消'
     });
     reason = r.value.trim();
   } catch {

@@ -12,6 +12,7 @@
   当前版本：   4.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-61：驳回 / 重新上架 prompt 加 ts-msgbox--reason（480 宽 + 4 行 textarea）
     - 2026-12-14：R9 UA-12：状态速览 4+1 卡改 stat-card--compact 横排（全部置首，选中态底色）
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
     - 2026-12-13：R7 F-5/F-6 取消 P06，审批能力并入本页（审核 / 驳回 / 批量审批 / 导出审批清单 / 需求审核 / ?applyId 直达）
@@ -309,7 +310,7 @@ const batching = ref(false);
 const promptReason = async (title: string, msg: string) => {
   try {
     const { value } = await ElMessageBox.prompt(msg, title, {
-      inputType: 'textarea', inputPlaceholder: '请填写意见（必填，≤500 字）', confirmButtonText: '确定', cancelButtonText: '取消',
+      inputType: 'textarea', customClass: 'ts-msgbox--reason', inputPlaceholder: '请填写意见（必填，≤500 字）', confirmButtonText: '确定', cancelButtonText: '取消',
       inputValidator: (v: string) => (!!v && !!v.trim() && v.trim().length <= 500) || '意见必填且不超过 500 字'
     });
     return (value || '').trim();
@@ -411,7 +412,7 @@ const handleReOn = async (row: TsShelfItemVo) => {
   let desc = '';
   try {
     desc = ((await ElMessageBox.prompt('请填写上架说明（可选，≤300 字）', `重新上架「${row.objName}」`, {
-      inputType: 'textarea', confirmButtonText: '提交上架申请', cancelButtonText: '取消',
+      inputType: 'textarea', customClass: 'ts-msgbox--reason', confirmButtonText: '提交上架申请', cancelButtonText: '取消',
       inputValidator: (v: string) => (!v || v.length <= 300 ? true : '上架说明 ≤300 字')
     })) as { value: string }).value || '';
   } catch { return; }

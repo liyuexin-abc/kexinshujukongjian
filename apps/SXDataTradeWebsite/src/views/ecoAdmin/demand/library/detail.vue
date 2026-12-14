@@ -10,6 +10,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-11
   修改记录：
+    - 2026-12-14：R9 UA-61：释放 / 关闭原因 prompt 加 ts-msgbox--reason
     - 2026-12-13：UI 改版 R6：抽屉 → 居中弹窗；匹配页签改两栏卡片；跟进 / 咨询 / 转线索 / 发布改 ts-dialog 范式；el-descriptions → ts-desc；el-tag → ts-tag
     - 2026-12-13：R7：F-13「发布到需求超市」只凭后端 canPublish；F-12 认领 / 跟进按钮只凭后端 canClaim / canFollow（未发布提示条）；F-17 已转化提示条；
                   积木回收 v3.1：ts-dialog__head(-tags) / ts-timeline / ts-match-card / ts-tag-cloud / ts-file-card，删除同义本地样式
@@ -487,7 +488,7 @@ const doConsult = async () => {
 const doClaim = () => run({ message: `确认认领「${d.value!.demandName}」？认领后由您负责跟进。`, successText: '已认领' }, () => claimDemand({ demandId: d.value!.demandId }), after);
 const promptReason = async (title: string, tip: string) => {
   try {
-    const { value } = await ElMessageBox.prompt(tip, title, { inputType: 'textarea', inputPlaceholder: '必填', inputValidator: (v) => (!!v && !!v.trim()) || '请填写原因', confirmButtonText: '确定', cancelButtonText: '取消' });
+    const { value } = await ElMessageBox.prompt(tip, title, { inputType: 'textarea', customClass: 'ts-msgbox--reason', inputPlaceholder: '必填', inputValidator: (v) => (!!v && !!v.trim()) || '请填写原因', confirmButtonText: '确定', cancelButtonText: '取消' });
     return value.trim();
   } catch {
     return null;

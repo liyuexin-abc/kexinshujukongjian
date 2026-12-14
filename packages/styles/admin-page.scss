@@ -14,7 +14,7 @@
  *   - 2026-12-13 v3.1：阶段 C 按 7 个 Worker 回报补积木：ts-avatar / ts-file-card / ts-quick-card / ts-block-title / ts-timeline /
  *                      ts-dialog__head-actions / ts-dialog__head-tags / ts-two-col--aside-left / ts-obj-card__name / ts-filter__switch /
  *                      ts-match-card / card-grid--wide / ts-tag-cloud（架构师）
- *   - 2026-12-14 v3.4 R9：ts-form-tip 表单项限制说明（UA-59）；stat-card--compact 紧凑速览（UA-12）
+ *   - 2026-12-14 v3.4 R9：ts-form-tip 表单项限制说明（UA-59）；stat-card--compact 紧凑速览（UA-12）；ts-msgbox--reason（UA-61）；ts-steps 紧凑（UA-63）
  *   - 2026-12-14 v3.3 R8-C3：ts-seg 分段切换（UA-14）；ts-table--compact 副标单行（UA-13）；toolbar 左区可换行承载标签云（UA-18/30）
  *   - 2026-12-14 v3.2 R8-B：ts-tabs__count（Tab 计数统一徽标，UA-68）；ts-desc 标签列最小 96px（UA-56）；ts-dialog 四档宽度 + body 内滚上限（UA-55/72）；ts-empty（UA-25/64）
  */
@@ -253,6 +253,17 @@
     color: var(--el-text-color-secondary);
     line-height: 18px;
   }
+}
+
+// R9 UA-61：原因 / 说明类 MessageBox.prompt 统一外观 —— 480 宽、textarea ≥4 行、标题左对齐
+// 用法：ElMessageBox.prompt(msg, title, { inputType: 'textarea', customClass: 'ts-msgbox--reason', … })
+// （保留 MessageBox 而非改 ts-dialog：e2e_w1_shelf 断言 .el-message-box / __errormsg）
+.el-message-box.ts-msgbox--reason {
+  width: 480px;
+  max-width: 92vw;
+  .el-message-box__message { margin-bottom: 4px; color: var(--el-text-color-regular); }
+  .el-message-box__input { padding-top: 8px; }
+  .el-textarea__inner { min-height: 96px !important; line-height: 22px; }
 }
 
 // R9 UA-59：表单项限制说明 —— 格式 / 大小 / 数量限制不写进 label，放在控件下方一行灰字
@@ -527,8 +538,13 @@
     text-align: right;
   }
   // 弹窗内步骤条
+  // R9 UA-63：弹窗内步骤条紧凑版（标题 13 / 图标 24 / 间距 16），小弹窗里不再占 27% 高
   .ts-steps {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
+    .el-step__head { .el-step__icon { width: 24px; height: 24px; font-size: 12px; } }
+    .el-step__title { font-size: 13px; line-height: 20px; }
+    .el-step__description { font-size: 12px; }
+    .el-step__main { margin-top: 2px; }
   }
   &--sm {
     width: 480px !important;

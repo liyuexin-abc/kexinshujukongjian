@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-14 v3.1 架构师 R9 UA-59：上传项格式限制从 label 移至 ts-form-tip
+               2026-12-14 v3.2 架构师 R9 UA-65：解决思路编辑器去固定高，200px 起自增
                2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/021 改 ts-dialog--lg + label-position=top 两列、底部 ts-tip-bar、
               按钮「取消 ｜ 存草稿 / 保存 ｜ 发布」（发布 = 保存后直接调用 publish）
 -->
@@ -29,7 +30,7 @@
           </el-form-item>
         </el-col>
         <el-col :span="24"><el-form-item label="场景概述" prop="sceneSummary"><el-input v-model="form.sceneSummary" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="20–1000 字" /></el-form-item></el-col>
-        <el-col :span="24"><el-form-item label="解决思路" prop="approach"><editor v-model="form.approach" :min-height="160" /></el-form-item></el-col>
+        <el-col :span="24"><el-form-item label="解决思路" prop="approach"><editor v-model="form.approach" :height="0" :min-height="200" /></el-form-item></el-col>
         <el-col :span="12">
           <el-form-item label="所用数据产品">
             <el-select v-model="form.productIds" multiple filterable remote reserve-keyword :remote-method="searchProducts" :loading="prdLoading" :multiple-limit="20" placeholder="+ 关联产品（输入名称检索，≤20）" style="width: 100%">
