@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：目录只展示本空间在架对象；移除「仅看已预置」开关、已预置标签与预置入口
+               2026-12-14 v2.2 架构师 R8-C3 UA-13/14：热度并入交易列、ts-table--compact、快捷 Tab 改 ts-seg 分段切换
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/019 改版（卡片 → ts-filter + ts-table；详情抽屉 → 同页二级页）
 -->
 <template>
@@ -70,7 +71,7 @@
               <el-button type="primary" :loading="loading" @click="search">查询</el-button>
               <el-button @click="handleReset">重置</el-button>
               <el-divider direction="vertical" />
-              <el-radio-group :model-value="query.heatTag || ''" class="reslib-quick" @change="setHeat">
+              <el-radio-group :model-value="query.heatTag || ''" class="ts-seg reslib-quick" @change="setHeat">
                 <el-radio-button value="">全部</el-radio-button>
                 <el-radio-button v-for="h in ts_heat_tag" :key="h.value" :value="h.value">{{ h.label }}</el-radio-button>
               </el-radio-group>
@@ -90,8 +91,9 @@
           </div>
         </div>
 
-        <el-table v-loading="loading" :data="rows" class="ts-table" row-key="productId" @row-click="openDetail">
-          <el-table-column prop="productCode" label="产品标识" width="170" show-overflow-tooltip />
+        <!-- R8-C3 UA-13：ts-table--compact 副标单行；热度并入「交易 / 访问」列，列数 10 → 9 -->
+        <el-table v-loading="loading" :data="rows" class="ts-table ts-table--compact" row-key="productId" @row-click="openDetail">
+          <el-table-column prop="productCode" label="产品标识" width="150" show-overflow-tooltip />
           <el-table-column prop="productName" label="产品名称" min-width="220">
             <template #default="{ row }">
               <el-link type="primary" :underline="false" class="ts-cell-title" @click.stop="openDetail(row)">{{ row.productName }}</el-link>
@@ -108,19 +110,16 @@
           <el-table-column label="价格" width="120">
             <template #default="{ row }"><b class="text-primary">{{ fmtPrice(row.priceType, row.price, row.priceUnit) }}</b></template>
           </el-table-column>
-          <el-table-column label="热度" width="100">
+          <el-table-column label="热度 · 交易 / 访问" min-width="190">
             <template #default="{ row }">
-              <span v-if="row.heatTag" class="ts-tag" :class="heatClass(row.heatTag)">{{ dictLabel(ts_heat_tag, row.heatTag) }}</span>
-              <span v-else class="text-gray-400">—</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="交易 / 访问" width="150">
-            <template #default="{ row }">
-              <span>{{ row.tradeCount || 0 }} 笔 · {{ fmtAmount(row.tradeAmount) }} 元</span>
+              <span class="ts-cell-nowrap">
+                <span v-if="row.heatTag" class="ts-tag mr-1" :class="heatClass(row.heatTag)">{{ dictLabel(ts_heat_tag, row.heatTag) }}</span>
+                {{ row.tradeCount || 0 }} 笔 · {{ fmtAmount(row.tradeAmount) }} 元
+              </span>
               <span class="ts-cell-sub">近 30 天访问 {{ fmtCount(row.visitCount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="updateTime" label="更新时间" width="110"><template #default="{ row }">{{ fmtDate(row.updateTime) }}</template></el-table-column>
+          <el-table-column prop="updateTime" label="更新时间" width="116"><template #default="{ row }"><span class="ts-cell-nowrap">{{ fmtDate(row.updateTime) }}</span></template></el-table-column>
           <el-table-column label="操作" width="80" fixed="right">
             <template #default="{ row }">
               <div class="ts-ops"><el-button link type="primary" @click.stop="openDetail(row)">详情</el-button></div>
@@ -190,7 +189,6 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.reslib-quick :deep(.el-radio-button__inner) { padding: 8px 14px; }
 .ts-table :deep(.el-table__row) { cursor: pointer; }
 .text-primary { color: var(--el-color-primary); }
 </style>

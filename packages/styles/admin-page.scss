@@ -14,6 +14,7 @@
  *   - 2026-12-13 v3.1：阶段 C 按 7 个 Worker 回报补积木：ts-avatar / ts-file-card / ts-quick-card / ts-block-title / ts-timeline /
  *                      ts-dialog__head-actions / ts-dialog__head-tags / ts-two-col--aside-left / ts-obj-card__name / ts-filter__switch /
  *                      ts-match-card / card-grid--wide / ts-tag-cloud（架构师）
+ *   - 2026-12-14 v3.3 R8-C3：ts-seg 分段切换（UA-14）；ts-table--compact 副标单行（UA-13）；toolbar 左区可换行承载标签云（UA-18/30）
  *   - 2026-12-14 v3.2 R8-B：ts-tabs__count（Tab 计数统一徽标，UA-68）；ts-desc 标签列最小 96px（UA-56）；ts-dialog 四档宽度 + body 内滚上限（UA-55/72）；ts-empty（UA-25/64）
  */
 
@@ -250,6 +251,68 @@
     font-size: 12px;
     color: var(--el-text-color-secondary);
     line-height: 18px;
+  }
+}
+
+// R8-C3 UA-13：紧凑目录表 —— 副标题单行省略，保证每行 ≤2 行文字（标题 + 副标）
+.ts-table--compact {
+  .ts-cell-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ts-cell-nowrap {
+    white-space: nowrap;
+  }
+}
+
+// R8-C3 UA-14：分段切换（segmented）—— 工具栏里的快捷视图 / 快捷筛选用它，与主按钮组视觉区分
+// 用法：<el-radio-group class="ts-seg"> … </el-radio-group>（或 size="small" 配 .ts-seg--sm）
+.ts-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--app-radius-base, 4px);
+  background: var(--el-fill-color-light, #f5f7fa);
+  .el-radio-button {
+    --el-radio-button-checked-bg-color: #fff;
+    --el-radio-button-checked-text-color: var(--el-color-primary);
+    --el-radio-button-checked-border-color: transparent;
+  }
+  .el-radio-button__inner,
+  .el-radio-button:first-child .el-radio-button__inner,
+  .el-radio-button:last-child .el-radio-button__inner {
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    box-shadow: none;
+    padding: 5px 12px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--el-text-color-regular);
+  }
+  .el-radio-button__original-radio:checked + .el-radio-button__inner {
+    background: #fff;
+    color: var(--el-color-primary);
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .el-radio-button__original-radio:disabled + .el-radio-button__inner {
+    color: var(--el-text-color-placeholder);
+  }
+  &--sm .el-radio-button__inner {
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+}
+
+// R8-C3 UA-18/30：工具栏左区允许换行承载标签云 / 快捷标签
+.ts-table-toolbar__left,
+.table-toolbar__left {
+  flex-wrap: wrap;
+  min-width: 0;
+  .ts-tag-cloud {
+    gap: 6px;
   }
 }
 

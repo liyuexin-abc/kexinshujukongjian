@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：目录只展示本空间在架对象；移除「仅看本空间已上架」开关与预置 / 便捷申请入口
+               2026-12-14 v2.2 架构师 R8-C3 UA-13/14：更新频率并入量级列、ts-table--compact、快捷 Tab 改 ts-seg 分段切换
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/017 改版（左树 + 卡片 → ts-filter + 快捷页签 + ts-table；详情抽屉 → 同页二级页）
 -->
 <template>
@@ -70,7 +71,7 @@
               <el-button type="primary" :loading="loading" @click="search">查询</el-button>
               <el-button @click="handleReset">重置</el-button>
               <el-divider direction="vertical" />
-              <el-radio-group v-model="quick" class="reslib-quick" @change="onQuickChange">
+              <el-radio-group v-model="quick" class="ts-seg reslib-quick" @change="onQuickChange">
                 <el-radio-button value="ALL">全部</el-radio-button>
                 <el-radio-button value="HOT">高频使用</el-radio-button>
                 <el-radio-button value="ACTIVE">近期活跃</el-radio-button>
@@ -90,8 +91,9 @@
           </div>
         </div>
 
-        <el-table v-loading="loading" :data="rows" class="ts-table" row-key="resourceId" @row-click="openDetail">
-          <el-table-column prop="resourceCode" label="资源标识" width="170" show-overflow-tooltip />
+        <!-- R8-C3 UA-13：ts-table--compact 副标单行；更新频率并入「数据量级」副标，列数 11 → 10 -->
+        <el-table v-loading="loading" :data="rows" class="ts-table ts-table--compact" row-key="resourceId" @row-click="openDetail">
+          <el-table-column prop="resourceCode" label="资源标识" width="150" show-overflow-tooltip />
           <el-table-column prop="resourceName" label="资源名称" min-width="220">
             <template #default="{ row }">
               <el-link type="primary" :underline="false" class="ts-cell-title" @click.stop="openDetail(row)">{{ row.resourceName }}</el-link>
@@ -105,8 +107,12 @@
             <template #default="{ row }"><span class="ts-tag">{{ dictLabel(ts_resource_type, row.resourceType) }}</span></template>
           </el-table-column>
           <el-table-column prop="sourceDept" label="来源部门" min-width="150" show-overflow-tooltip />
-          <el-table-column label="更新频率" width="90"><template #default="{ row }">{{ dictLabel(ts_update_freq, row.updateFreq) }}更</template></el-table-column>
-          <el-table-column label="数据量级" width="110"><template #default="{ row }">{{ row.dataScaleDesc || dictLabel(ts_data_scale, row.dataScale) }}</template></el-table-column>
+          <el-table-column label="数据量级 / 更新频率" min-width="130">
+            <template #default="{ row }">
+              <span class="ts-cell-nowrap">{{ row.dataScaleDesc || dictLabel(ts_data_scale, row.dataScale) || '—' }}</span>
+              <span class="ts-cell-sub">{{ row.updateFreq ? dictLabel(ts_update_freq, row.updateFreq) + '更' : '—' }}</span>
+            </template>
+          </el-table-column>
           <el-table-column label="安全等级" width="96">
             <template #default="{ row }"><span class="ts-tag" :class="secClass(row.securityLevel)">{{ dictLabel(ts_security_level, row.securityLevel) }}</span></template>
           </el-table-column>
@@ -118,7 +124,7 @@
               <span class="ts-cell-sub">近 30 天访问 {{ fmtCount(row.visitCount) }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="updateTime" label="更新时间" width="110"><template #default="{ row }">{{ fmtDate(row.updateTime) }}</template></el-table-column>
+          <el-table-column prop="updateTime" label="更新时间" width="116"><template #default="{ row }"><span class="ts-cell-nowrap">{{ fmtDate(row.updateTime) }}</span></template></el-table-column>
           <el-table-column label="操作" width="80" fixed="right">
             <template #default="{ row }">
               <div class="ts-ops"><el-button link type="primary" @click.stop="openDetail(row)">详情</el-button></div>
@@ -231,6 +237,5 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.reslib-quick :deep(.el-radio-button__inner) { padding: 8px 14px; }
 .ts-table :deep(.el-table__row) { cursor: pointer; }
 </style>

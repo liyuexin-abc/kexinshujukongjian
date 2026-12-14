@@ -12,6 +12,7 @@
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
     - 2026-12-13：R7 积木回收：场景标签云 → ts-tag-cloud
+    - 2026-12-14：R8-C3 UA-30：场景标签云并入工具栏左侧、视图切换改 ts-seg、服务内容列缩窄 200
     - 2026-12-13：UI 改版 R6（双卡 → 单卡骨架；默认表格；详情抽屉 → 居中弹窗；el-tag → ts-tag；页签去「全部能力」改两页签对齐稿，另保留「全部」在筛选内）
 -->
 <template>
@@ -52,22 +53,23 @@
             <div class="ts-filter__switch"><el-switch v-model="includeInactive" @change="search" /><span>默认仅显示启用中的能力</span></div>
           </div>
         </div>
-        <!-- 积木 v3.1：ts-tag-cloud（可切换 ts-tag，is-active 高亮 + __count）；保留 .tag-cloud 语义类 -->
-        <div v-if="tagCloud.length" class="tag-cloud">
-          <span class="ts-filter__label">场景标签</span>
-          <div class="ts-tag-cloud">
-            <span v-for="t in tagCloud" :key="t.tag" class="ts-tag ts-tag--grey tag-cloud__item" :class="{ 'is-active': selectedTags.includes(t.tag) }" @click="toggleTag(t.tag)">{{ t.tag }}<span class="ts-tag-cloud__count">{{ t.count }}</span></span>
-          </div>
-        </div>
         <div class="ts-table-toolbar table-toolbar">
           <div class="ts-table-toolbar__left">
             <el-button type="primary" :loading="loading" @click="search">搜索</el-button>
             <el-button @click="handleReset">重置</el-button>
             <el-divider direction="vertical" />
-            <el-radio-group v-model="view" size="small">
+            <el-radio-group v-model="view" class="ts-seg ts-seg--sm">
               <el-radio-button value="table">表格</el-radio-button>
               <el-radio-button value="card">卡片</el-radio-button>
             </el-radio-group>
+            <!-- R8-C3 UA-30：场景标签云并入工具栏左侧（积木 ts-tag-cloud；保留 .tag-cloud 语义类） -->
+            <template v-if="tagCloud.length">
+              <el-divider direction="vertical" />
+              <div class="tag-cloud ts-tag-cloud">
+                <span class="ts-filter__label">场景标签</span>
+                <span v-for="t in tagCloud" :key="t.tag" class="ts-tag ts-tag--grey tag-cloud__item" :class="{ 'is-active': selectedTags.includes(t.tag) }" @click="toggleTag(t.tag)">{{ t.tag }}<span class="ts-tag-cloud__count">{{ t.count }}</span></span>
+              </div>
+            </template>
           </div>
           <div class="ts-table-toolbar__right">共 {{ total }} 项</div>
         </div>
@@ -95,7 +97,7 @@
           <el-table-column v-if="sourceTab === 'PARTNER'" label="提供方" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">{{ row.partnerName || row.providerNames || '—' }}</template>
           </el-table-column>
-          <el-table-column :label="sourceTab === 'PARTNER' ? '核心优势' : '服务内容'" min-width="260" show-overflow-tooltip>
+          <el-table-column :label="sourceTab === 'PARTNER' ? '核心优势' : '服务内容'" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">{{ row.serviceContent || '—' }}</template>
           </el-table-column>
           <el-table-column label="场景标签" min-width="160">
@@ -263,7 +265,8 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .ts-filter__switch { display: flex; align-items: center; gap: 8px; height: 32px; font-size: 12px; color: var(--el-text-color-secondary); }
 // R7 积木回收：标签项 / 计数 → ts-tag-cloud（本地 __item / __cnt 样式已删，仅保留行布局）
-.tag-cloud { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0 12px; .ts-filter__label { margin-right: 4px; } }
+// R8-C3 UA-30：标签云并入 toolbar 左区，仅保留标签文字间距
+.tag-cloud { align-items: center; .ts-filter__label { margin-right: 2px; } }
 .section-title { margin: 4px 0 8px; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }

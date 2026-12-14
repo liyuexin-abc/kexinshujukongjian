@@ -7,6 +7,7 @@
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
     - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 类型快捷标签行按 038 改版；能力档案 ts-dialog--lg（036）、登记能力 ts-dialog--md（037）（W3）
+    - 2026-12-14：R8-C3 UA-18：类型快捷标签并入工具栏左侧（ts-tag-cloud），删除独立标签行
 -->
 <template>
   <div class="ts-page list-page">
@@ -55,15 +56,15 @@
           <div class="ts-table-toolbar__left">
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>
             <el-button @click="reset">重置</el-button>
+            <el-divider direction="vertical" />
+            <!-- R8-C3 UA-18：类型快捷标签（墨刀 038）并入工具栏左侧，复用 ts-tag-cloud；与「能力类型」筛选联动 -->
+            <div class="ts-tag-cloud cap-quick">
+              <span class="ts-tag ts-tag--grey cap-quick__item" :class="{ 'is-active': !query.capabilityTypes?.length }" @click="quickType('')">全部</span>
+              <span v-for="d in ts_capability_type" :key="d.value" class="ts-tag ts-tag--grey cap-quick__item" :class="{ 'is-active': isQuick(d.value) }" @click="quickType(d.value)">{{ d.label }}</span>
+            </div>
           </div>
           <div class="ts-table-toolbar__right">共 {{ total }} 条</div>
         </div>
-      </div>
-
-      <!-- 类型快捷标签行（墨刀 038）：与「能力类型」筛选联动 -->
-      <div class="cap-quick">
-        <span class="ts-tag cap-quick__item" :class="{ 'is-active': !query.capabilityTypes?.length }" @click="quickType('')">全部</span>
-        <span v-for="d in ts_capability_type" :key="d.value" class="ts-tag cap-quick__item" :class="{ 'is-active': isQuick(d.value) }" @click="quickType(d.value)">{{ d.label }}</span>
       </div>
 
       <el-table v-loading="loading" :data="rows" class="ts-table" @sort-change="onSortChange">
@@ -327,29 +328,12 @@ const handleToggle = (row: TsCapabilityVo, enable: boolean) =>
 <style lang="scss" scoped>
 .ts-card.table-card {
   > .ts-filter,
-  > .cap-quick,
   > .pagination-container {
     flex-shrink: 0;
   }
 }
 .ts-filter { margin-bottom: 12px; }
-// 类型快捷标签行（墨刀 038）
-.cap-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-  &__item {
-    cursor: pointer;
-    user-select: none;
-    &:hover { color: var(--el-color-primary); }
-    &.is-active {
-      color: var(--el-color-primary);
-      background: var(--el-color-primary-light-9);
-      border-color: var(--el-color-primary-light-7);
-    }
-  }
-}
+// R8-C3 UA-18：.cap-quick 本地样式已删（并入 toolbar，复用 ts-tag-cloud 积木）
 .link { cursor: pointer; &:hover { color: var(--el-color-primary); } }
 .pre-wrap { white-space: pre-wrap; }
 .mt-4 { margin-top: 16px; }

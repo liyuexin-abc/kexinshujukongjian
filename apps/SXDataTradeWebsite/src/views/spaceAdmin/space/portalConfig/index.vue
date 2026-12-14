@@ -14,6 +14,7 @@
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
+    - 2026-12-14：R8-C3 UA-08/09 — Logo 独占行、简介字数提示移至编辑器底部、Banner 操作横排 + 序号并入手柄
 -->
 <template>
   <div class="ts-page list-page">
@@ -59,8 +60,12 @@
             <el-form-item label="门户标题" prop="portalTitle"><el-input v-model="form.portalTitle" maxlength="20" show-word-limit placeholder="≤20 字，显示在门户头部" /></el-form-item>
             <el-form-item label="门户域名（示例）"><el-input :model-value="space?.portalUrl ? `${origin}${space.portalUrl}` : ''" disabled /></el-form-item>
             <el-form-item label="门户标语" prop="slogan" class="pc-span-2"><el-input v-model="form.slogan" maxlength="100" show-word-limit placeholder="门户首页横幅标语（≤100 字）" /></el-form-item>
-            <el-form-item label="门户 Logo" prop="logoOssId"><image-upload v-model="logoIds" :limit="1" :file-size="2" :file-type="['png', 'jpg', 'jpeg', 'svg']" :is-show-tip="false" /></el-form-item>
           </div>
+          <!-- R8-C3 UA-08：Logo 上传块 100×100 独占一行，不再撑开 4 列栅格 -->
+          <el-form-item label="门户 Logo" prop="logoOssId" class="pc-logo">
+            <image-upload v-model="logoIds" :limit="1" :file-size="2" :file-type="['png', 'jpg', 'jpeg', 'svg']" :is-show-tip="false" />
+            <span class="pc-logo__tip">png / jpg / svg，≤2MB，建议 1:1 透明底；显示在门户头部标题左侧</span>
+          </el-form-item>
           <el-form-item label="主题色（门户头部 / 按钮 / 标签）" prop="themeColor">
             <div class="pc-theme">
               <el-color-picker v-model="form.themeColor" :predefine="INDUSTRIES.map((i) => i.color)" color-format="hex" />
@@ -71,8 +76,11 @@
             </div>
           </el-form-item>
           <el-form-item label="空间简介" prop="intro">
-            <editor v-model="form.intro" :min-height="140" :height="140" :read-only="!editable" />
-            <div class="text-xs text-gray-400 mt-1">纯文本长度 ≤200 字（当前 {{ introLen }} 字）</div>
+            <div class="pc-intro">
+              <editor v-model="form.intro" :min-height="140" :height="140" :read-only="!editable" />
+              <!-- R8-C3 UA-08：字数提示移到编辑器底部右对齐 -->
+              <div class="pc-intro__count" :class="{ 'is-over': introLen > 200 }">{{ introLen }} / 200 字（纯文本）</div>
+            </div>
           </el-form-item>
         </div>
 
@@ -87,14 +95,14 @@
               </div>
               <div v-if="!banners.length" class="ts-empty empty-tip">暂无 Banner，门户首页将使用主题色默认横幅</div>
               <div v-for="(b, i) in banners" :key="b.key" class="banner-row" :class="{ 'banner-row--over': dragOver === i }" :draggable="editable" @dragstart="onDragStart(i)" @dragover.prevent="dragOver = i" @dragleave="dragOver = -1" @drop.prevent="onDrop(i)" @dragend="dragOver = -1">
-                <span class="banner-row__handle" title="拖动排序"><el-icon><Rank /></el-icon>{{ i + 1 }}</span>
+                <span class="banner-row__handle" title="拖动排序"><el-icon><Rank /></el-icon><b>{{ i + 1 }}</b><i class="banner-row__idx">/ {{ banners.length }}</i></span>
                 <div class="banner-row__img"><image-upload v-model="b.ossIds" :limit="1" :file-size="5" :is-show-tip="false" /></div>
                 <div class="banner-row__fields">
                   <el-input v-model="b.title" maxlength="60" placeholder="标题（≤60 字）" class="mb-2" />
                   <el-input v-model="b.linkUrl" maxlength="255" placeholder="点击跳转链接，如 /space/fin/trade" />
                 </div>
+                <!-- R8-C3 UA-09：操作横排放在行尾，序号信息并入拖动手柄下方 -->
                 <div class="banner-row__ops ts-ops">
-                  <span class="banner-row__idx">第 {{ i + 1 }} 张 / 共 {{ banners.length }} 张</span>
                   <el-button link type="primary" :disabled="i === 0" @click="moveBanner(i, -1)">上移</el-button>
                   <el-button link type="primary" :disabled="i === banners.length - 1" @click="moveBanner(i, 1)">下移</el-button>
                   <el-button link type="danger" @click="banners.splice(i, 1)">删除</el-button>
@@ -377,12 +385,17 @@ onMounted(() => Promise.all([load(), loadNews()]));
   display: flex; align-items: flex-start; gap: 12px; padding: 12px; margin-bottom: 10px;
   border: 1px solid var(--el-border-color-lighter); border-radius: var(--app-radius-md, 4px); background: var(--el-fill-color-light);
   &--over { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
-  &__handle { display: flex; align-items: center; gap: 4px; width: 44px; padding-top: 36px; color: var(--el-text-color-secondary); cursor: grab; font-size: 13px; }
+  // R8-C3 UA-09：手柄列承载「序号 / 总数」，操作横排居中对齐输入区，不再竖排挤在窄列
+  &__handle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 44px; align-self: stretch; color: var(--el-text-color-secondary); cursor: grab; font-size: 13px;
+    b { font-weight: 600; color: var(--el-text-color-regular); } }
   &__img { width: 160px; flex-shrink: 0; }
-  &__fields { flex: 1; }
-  &__ops { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-  &__idx { font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 4px; }
+  &__fields { flex: 1; min-width: 0; }
+  &__ops { display: flex; flex-direction: row; align-items: center; align-self: center; gap: 4px; flex-shrink: 0; white-space: nowrap; }
+  &__idx { font-size: 12px; font-style: normal; color: var(--el-text-color-placeholder); }
 }
+// R8-C3 UA-08：Logo 独占行 + 简介字数提示落在编辑器右下
+.pc-logo { :deep(.el-form-item__content) { align-items: flex-end; gap: 12px; } &__tip { font-size: 12px; color: var(--el-text-color-placeholder); line-height: 20px; padding-bottom: 4px; } }
+.pc-intro { width: 100%; &__count { text-align: right; font-size: 12px; color: var(--el-text-color-placeholder); line-height: 18px; margin-top: 4px; &.is-over { color: var(--el-color-danger); } } }
 :deep(.el-transfer) { display: flex; align-items: center; justify-content: space-between; }
 :deep(.el-transfer-panel) { width: 42%; }
 :deep(.el-transfer__buttons) { padding: 0 6px; display: flex; flex-direction: column; gap: 6px; }

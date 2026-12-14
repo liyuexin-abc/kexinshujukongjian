@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 001 重做版式（积木化，跨端入口上移页头，新增系统入口与核心指标进度）
+               2026-12-14 v3.1 架构师 R8-C3 UA-04：待办列表限高内滚、入口奇数末块通栏
 -->
 <template>
   <div class="ts-page list-page">
@@ -78,11 +79,14 @@
             <el-button v-if="(data?.todoTotal || 0) > (data?.todos.length || 0)" link type="primary" @click="moreTodo = true">查看更多</el-button>
           </div>
           <div v-if="!data?.todos.length" class="empty-tip">暂无待办</div>
-          <div v-for="t in data?.todos" :key="t.todoId" class="wb-todo" :class="{ 'is-link': canEnter(t) }" @click="enterTodo(t)">
-            <span class="wb-todo__dot" :class="`is-${(t.priority || 'MEDIUM').toLowerCase()}`" />
-            <span class="ts-tag ts-tag--grey">{{ todoTypeLabel(t.todoType) }}</span>
-            <span class="wb-todo__title">{{ t.title }}</span>
-            <span class="wb-todo__time">{{ fmtTime(t.createTime) }}</span>
+          <!-- R8-C3 UA-04：待办列表限高内滚，避免把右侧入口卡撑出大块空白 -->
+          <div v-else class="wb-todo-list">
+            <div v-for="t in data?.todos" :key="t.todoId" class="wb-todo" :class="{ 'is-link': canEnter(t) }" @click="enterTodo(t)">
+              <span class="wb-todo__dot" :class="`is-${(t.priority || 'MEDIUM').toLowerCase()}`" />
+              <span class="ts-tag ts-tag--grey">{{ todoTypeLabel(t.todoType) }}</span>
+              <span class="wb-todo__title">{{ t.title }}</span>
+              <span class="wb-todo__time">{{ fmtTime(t.createTime) }}</span>
+            </div>
           </div>
         </div>
       </el-col>
@@ -90,7 +94,7 @@
       <el-col :xs="24" :lg="13" class="mb-4">
         <div class="ts-card h-full">
           <div class="ts-card__title">平台系统入口</div>
-          <div class="ts-quick-grid" style="--ts-quick-cols: 2">
+          <div class="ts-quick-grid wb-entries" style="--ts-quick-cols: 2">
             <div v-for="q in entries" :key="q.path" class="ts-quick-card" @click="router.push(q.path)">
               <span class="ts-quick-card__icon" :style="{ color: q.color, background: q.bg }"><el-icon><component :is="q.icon" /></el-icon></span>
               <div>
@@ -260,6 +264,9 @@ onBeforeUnmount(() => {
 // 页面专属：待办行与核心指标进度（无同义积木，TODO(UI) 若第三处复用则上收 admin-page.scss）
 .dotc { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
 .wb-unit { font-size: 13px; font-weight: 400; color: var(--el-text-color-secondary); margin-left: 4px; }
+// R8-C3 UA-04：待办限高（约 7 行）内滚；入口为奇数个时末块通栏，避免 3+2 末行空缺
+.wb-todo-list { max-height: 336px; overflow-y: auto; margin-right: -4px; padding-right: 4px; }
+.wb-entries :deep(.ts-quick-card:nth-child(odd):last-child) { grid-column: 1 / -1; }
 .wb-todo {
   display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--el-border-color-lighter);
   &:last-child { border-bottom: 0; }
