@@ -102,7 +102,7 @@
         <el-table-column label="主要需求类型" min-width="170">
           <template #default="{ row }">
             <span v-for="t in (row.typePreferenceList || []).slice(0, 3)" :key="t" class="ts-tag ts-tag--grey mr-1">{{ dictLabel(ts_demand_type.value, t) }}</span>
-            <span v-if="!row.typePreferenceList?.length">—</span>
+           <span v-if="!row.typePreferenceList?.length">—</span>
           </template>
         </el-table-column>
         <el-table-column prop="lastTouchTime" label="最近触达" width="150" sortable="custom"><template #default="{ row }">{{ fmtTime(row.lastTouchTime) }}</template></el-table-column>
@@ -115,7 +115,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：画像 = 生态主体档案 × 需求库 × 商机 / 跟进记录（近 90 天）自动聚合；高潜 = 近 90 天需求 ≥3 或预期 ≥50 万 或商机 ≥30 万；流失预警 = 60 天无触达 或 45 天内有需求但无跟进。查看完整联系人将记录敏感操作日志。</span>
     </div>
 
@@ -147,7 +147,7 @@
             <div class="ts-section-title mt-0">需求偏好</div>
             <div class="pref-cloud">
               <span v-for="t in detail.data.typePreferenceList || []" :key="t" class="ts-tag">{{ dictLabel(ts_demand_type.value, t) }}</span>
-              <span v-if="!detail.data.typePreferenceList?.length" class="text-muted">暂无类型偏好</span>
+             <span v-if="!detail.data.typePreferenceList?.length" class="text-muted">暂无类型偏好</span>
             </div>
             <div v-if="prefBars.length" class="pref-bars">
               <div v-for="(b, i) in prefBars" :key="b.name" class="pref-bars__item">
@@ -180,7 +180,7 @@
             </el-timeline>
             <div v-else class="ts-empty empty-tip">近 90 天无触达记录</div>
           </el-tab-pane>
-          <el-tab-pane :label="`关联需求（${detail.data.recentDemands?.length || 0}）`" name="demand">
+          <el-tab-pane name="demand"><template #label>关联需求<span v-if="detail.data.recentDemands?.length" class="ts-tabs__count">{{ detail.data.recentDemands?.length }}</span></template>
             <el-table :data="detail.data.recentDemands || []" class="ts-table">
               <el-table-column prop="demandNo" label="编号" width="150"><template #default="{ row }"><b class="link" @click="goDemand(row)">{{ row.demandNo || row.demandId }}</b></template></el-table-column>
               <el-table-column prop="demandTitle" label="需求标题" min-width="180" show-overflow-tooltip />
@@ -191,7 +191,7 @@
               <template #empty><div class="ts-empty empty-tip">近 90 天无需求</div></template>
             </el-table>
           </el-tab-pane>
-          <el-tab-pane :label="`关联商机（${detail.data.recentOpportunities?.length || 0}）`" name="opp">
+          <el-tab-pane name="opp"><template #label>关联商机<span v-if="detail.data.recentOpportunities?.length" class="ts-tabs__count">{{ detail.data.recentOpportunities?.length }}</span></template>
             <el-table :data="detail.data.recentOpportunities || []" class="ts-table">
               <el-table-column label="编号" width="150"><template #default="{ row }"><b class="link" @click="goOpportunity(row)">{{ row.opportunityNo || row.oppNo || row.opportunityId }}</b></template></el-table-column>
               <el-table-column label="商机名称" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.opportunityName || row.oppName || '—' }}</template></el-table-column>
@@ -202,7 +202,7 @@
               <template #empty><div class="ts-empty empty-tip">暂无商机</div></template>
             </el-table>
           </el-tab-pane>
-          <el-tab-pane :label="`跟进记录（${detail.data.recentFollows?.length || 0}）`" name="follow">
+          <el-tab-pane name="follow"><template #label>跟进记录<span v-if="detail.data.recentFollows?.length" class="ts-tabs__count">{{ detail.data.recentFollows?.length }}</span></template>
             <el-timeline v-if="detail.data.recentFollows?.length">
               <el-timeline-item v-for="(f, i) in detail.data.recentFollows" :key="i" :timestamp="fmtTime(f.followTime || f.createTime)" placement="top">
                 <div class="text-sm"><b>{{ f.followerName || f.createByName || '' }}</b> {{ f.followType ? `[${f.followType}]` : '' }} {{ f.content || f.followContent || '' }}</div>

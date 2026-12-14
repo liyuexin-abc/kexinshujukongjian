@@ -29,7 +29,7 @@
       <!-- 积木 v3.1：ts-dialog__head（标题 + 右侧标签）；保留 .dlg-head-tags 语义类 -->
       <div class="ts-dialog__head">
         <b class="ts-dialog__head-title">需求详情<span v-if="d" class="text-gray-400 font-normal"> · {{ d.demandNo }}</span></b>
-        <span v-if="d" class="ts-dialog__head-tags dlg-head-tags">
+       <span v-if="d" class="ts-dialog__head-tags dlg-head-tags">
           <span :class="pillClass(d.demandStatus)">{{ dictLabel(ts_demand_status, d.demandStatus) }}</span>
           <span class="ts-tag" :class="urgencyClass(d.urgency)">{{ dictLabel(ts_urgency, d.urgency) }}</span>
         </span>
@@ -55,7 +55,7 @@
           <div class="ts-desc__item"><div class="ts-desc__label">预算区间</div><div class="ts-desc__value">{{ budgetText }}</div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">期望完成</div><div class="ts-desc__value">{{ d.expectedDate || '—' }}</div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">归属部门</div><div class="ts-desc__value">{{ d.ownerDeptName || '—' }}</div></div>
-          <div class="ts-desc__item"><div class="ts-desc__label">认领人</div><div class="ts-desc__value">{{ d.claimUserName ? `${d.claimUserName}（${d.claimDeptName}）` : '未认领' }}<span v-if="d.claimTime" class="text-gray-400 ml-1">{{ fmtTime(d.claimTime) }}</span></div></div>
+          <div class="ts-desc__item"><div class="ts-desc__label">认领人</div><div class="ts-desc__value">{{ d.claimUserName ? fmtUser(d.claimUserName, d.claimDeptName) : '未认领' }}<span v-if="d.claimTime" class="text-gray-400 ml-1">{{ fmtTime(d.claimTime) }}</span></div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">跟进</div><div class="ts-desc__value">{{ d.followCount || 0 }} 次 · 最近 {{ fmtTime(d.lastFollowTime) }}</div></div>
           <div class="ts-desc__item"><div class="ts-desc__label">联系人</div><div class="ts-desc__value">{{ d.contactName || '—' }}</div></div>
           <div class="ts-desc__item">
@@ -74,7 +74,7 @@
 
         <el-tabs v-model="tab" class="detail-tabs">
           <!-- 跟进 -->
-          <el-tab-pane :label="`跟进记录 (${d.follows?.length || 0})`" name="follow">
+          <el-tab-pane name="follow"><template #label>跟进记录<span v-if="d.follows?.length" class="ts-tabs__count">{{ d.follows?.length }}</span></template>
             <div class="tab-head">
               <span class="ts-card__sub">按时间倒序；系统留痕（认领 / 释放 / 发布）灰点显示</span>
               <el-button v-if="d.canFollow" v-hasPermi="['ts:demand:follow']" type="primary" @click="followDlg.visible = true">添加跟进</el-button>
@@ -99,7 +99,7 @@
 
           <!-- 匹配（墨刀 057：两栏） -->
           <el-tab-pane name="match">
-            <template #label>需求匹配 <el-badge v-if="matchResults.length" :value="matchResults.length" type="primary" class="ml-1" /></template>
+            <template #label>需求匹配<span v-if="matchResults.length" class="ts-tabs__count">{{ matchResults.length }}</span></template>
             <div class="tab-head">
               <span class="ts-card__sub">对需求进行智能匹配推荐：推荐平台上现有的数据资源、数据产品、场景解决方案与生态服务商<span v-if="d.lastMatch">；上次 {{ d.lastMatch.matchUserName || '—' }} {{ fmtTime(d.lastMatch.matchTime) }}</span></span>
               <el-button v-hasPermi="['ts:demand:match']" type="primary" :loading="matching" :disabled="d.demandStatus === 'DRAFT'" @click="doMatch">{{ d.lastMatch ? '重新匹配' : '开始匹配' }}</el-button>
@@ -162,11 +162,11 @@
                 <el-button v-if="d.canToClue" v-hasPermi="['ts:demand:toClue']" @click="openToClue">转为商机线索</el-button>
               </div>
             </div>
-            <div class="ts-tip-bar">设计说明：一期实现「标签匹配 + 行业过滤」规则引擎（行业一致 +40 · 标签命中每个 +15 · 类型匹配 +20 · 预算区间 +10 · 近 90 天成交 +15；每类 Top10），无需引入推荐算法。</div>
+            <div class="ts-tip-bar ts-tip-bar--dev">设计说明：一期实现「标签匹配 + 行业过滤」规则引擎（行业一致 +40 · 标签命中每个 +15 · 类型匹配 +20 · 预算区间 +10 · 近 90 天成交 +15；每类 Top10），无需引入推荐算法。</div>
           </el-tab-pane>
 
           <!-- 认领记录 -->
-          <el-tab-pane :label="`认领记录 (${d.claims?.length || 0})`" name="claims">
+          <el-tab-pane name="claims"><template #label>认领记录<span v-if="d.claims?.length" class="ts-tabs__count">{{ d.claims?.length }}</span></template>
             <div v-if="!d.claims?.length" class="ts-empty">暂无认领记录</div>
             <el-table v-else :data="d.claims" class="ts-table" size="small">
               <el-table-column prop="claimUserName" label="认领人" width="120" />
@@ -179,7 +179,7 @@
 
           <!-- 关联方案（W3 方案库「引用方案到需求」） -->
           <el-tab-pane name="solutions">
-            <template #label>关联方案 <el-badge v-if="d.refSolutions?.length" :value="d.refSolutions.length" type="primary" class="ml-1" /></template>
+            <template #label>关联方案<span v-if="d.refSolutions?.length" class="ts-tabs__count">{{ d.refSolutions.length }}</span></template>
             <div v-if="!d.refSolutions?.length" class="ts-empty">暂无关联方案；可在「需求匹配」中对方案点「引用方案」</div>
             <el-table v-else :data="d.refSolutions" class="ts-table ref-solutions" size="small">
               <el-table-column prop="solutionNo" label="方案编号" width="170" />
@@ -194,7 +194,7 @@
           </el-tab-pane>
 
           <!-- 附件 -->
-          <el-tab-pane :label="`附件 (${d.attachments?.length || 0})`" name="files">
+          <el-tab-pane name="files"><template #label>附件<span v-if="d.attachments?.length" class="ts-tabs__count">{{ d.attachments?.length }}</span></template>
             <div v-if="!d.attachments?.length" class="ts-file-card is-empty">暂无附件</div>
             <!-- 积木 v3.1：ts-file-card（虚线附件卡） -->
             <div v-else class="files">
@@ -319,7 +319,7 @@
             </el-form-item></el-col>
             <el-col :span="12"><el-form-item label="线索负责人">
               <el-select v-model="clue.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="默认认领人" clearable style="width: 100%">
-                <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+                <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
               </el-select>
             </el-form-item></el-col>
             <el-col :span="24"><el-form-item label="线索名称" prop="clueName"><el-input v-model="clue.data.clueName" maxlength="60" /></el-form-item></el-col>
@@ -351,7 +351,7 @@ import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { industryOf, pillClass } from '@/enums/trustspace';
 import { useConfirmAction } from '@/hooks/trustspace';
-import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
+import { fmtAmount, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import type { FormInstance, FormRules } from 'element-plus';
 
 const props = defineProps<{ modelValue: boolean; demandId?: number | string; initialTab?: string }>();

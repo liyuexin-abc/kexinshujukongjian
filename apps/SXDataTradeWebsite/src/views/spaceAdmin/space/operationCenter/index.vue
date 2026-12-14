@@ -57,7 +57,7 @@
           <el-tabs v-model="tab">
             <!-- 咨询 / 订购意向（R5 台账 W2-R4-6：只读 W2 的 ts_portal_consult，运营回复仅写 reply_content / reply_time / status） -->
             <el-tab-pane v-if="checkPermi(['ts:opCenter:consult'])" name="consults">
-              <template #label>咨询 / 订购意向<el-badge v-if="cPending" :value="cPending" class="ml-1" type="warning" /></template>
+              <template #label>咨询 / 订购意向<span v-if="cPending" class="ts-tabs__count ts-tabs__count--warn">{{ cPending }}</span></template>
               <div class="ts-filter consult-toolbar" style="--ts-filter-cols: 3">
                 <div class="ts-filter__grid">
                   <div class="ts-filter__row">
@@ -120,7 +120,7 @@
                     <span class="dotc" :style="{ background: t.themeColor }" />
                     <span>{{ t.industryName }}</span>
                     <span class="ts-tag ts-tag--grey">{{ t.templateCode }}</span>
-                    <span v-if="t.templateCode === ov?.space?.templateCode" class="ts-tag ts-tag--success">当前空间</span>
+                   <span v-if="t.templateCode === ov?.space?.templateCode" class="ts-tag ts-tag--success">当前空间</span>
                   </div>
                   <div class="obj-card__desc">默认标题：{{ t.defaultTitle || '—' }}</div>
                   <div class="obj-card__meta">
@@ -226,7 +226,7 @@
           <template #default="{ row }">
             <span class="ts-avatar ts-avatar--sm mr-2" :class="avatarClass(row.userName)">{{ (row.userName || '?').slice(0, 1) }}</span>
             <span class="ts-cell-title inline">{{ row.userName }}</span>
-            <span v-if="row.owner" class="ts-tag ts-tag--warning ml-2">空间负责人</span>
+           <span v-if="row.owner" class="ts-tag ts-tag--warning ml-2">空间负责人</span>
           </template>
         </el-table-column>
         <el-table-column prop="deptName" label="部门" min-width="130"><template #default="{ row }">{{ row.deptName || '—' }}</template></el-table-column>
@@ -284,7 +284,7 @@
       <el-form ref="addFormRef" :model="add.form" :rules="addRules" label-position="top">
         <el-form-item label="选择用户" prop="userId">
           <el-select v-model="add.form.userId" filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索" style="width: 100%">
-            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || '—'}）`" :value="u.userId" />
+            <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName)" :value="u.userId" />
           </el-select>
         </el-form-item>
         <el-form-item label="成员角色" prop="memberRole">
@@ -319,7 +319,7 @@ import { SpaceStatus, industryOf, pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
 import { checkPermi } from '@/utils/permission';
 import { useSpaceStore } from '@/store/modules/space';
-import { fmtDate, fmtTime } from '@/utils/trustspace/format';
+import { fmtDate, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 

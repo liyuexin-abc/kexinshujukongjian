@@ -132,7 +132,7 @@
       </div>
     </div>
 
-    <div class="ts-tip-bar">设计说明：专题分析 = 预置维度组合的参数化查询（专题 × 维度 × 周期 × 排序），不做自助 BI；<b>排名榜 Top 20，下钻明细 Top 50</b>，超出请缩小筛选范围；图表复用一期 ECharts。</div>
+    <div class="ts-tip-bar ts-tip-bar--dev">设计说明：专题分析 = 预置维度组合的参数化查询（专题 × 维度 × 周期 × 排序），不做自助 BI；<b>排名榜 Top 20，下钻明细 Top 50</b>，超出请缩小筛选范围；图表复用一期 ECharts。</div>
   </div>
 </template>
 

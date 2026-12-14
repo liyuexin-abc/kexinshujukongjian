@@ -19,14 +19,14 @@
         <div class="sp-detail__main">
           <div class="sp-detail__tags">
             <span class="tag tag--type">{{ subTypeLabel('RESOURCE', d.objSubType) }}</span>
-            <span v-if="d.categoryL1" class="tag">{{ d.categoryL1 }}<span v-if="d.categoryL2"> / {{ d.categoryL2 }}</span></span>
-            <span v-if="d.securityLevel" class="tag">{{ d.securityLevel }}</span>
+           <span v-if="d.categoryL1" class="tag">{{ d.categoryL1 }}<span v-if="d.categoryL2"> / {{ d.categoryL2 }}</span></span>
+           <span v-if="d.securityLevel" class="tag">{{ d.securityLevel }}</span>
           </div>
           <h1 class="sp-detail__title">{{ d.objName }}</h1>
           <p class="sp-detail__summary">{{ d.businessDesc || d.summary }}</p>
           <div class="sp-detail__meta">
             <span>提供方：{{ d.providerName || d.subjectName || '—' }}</span>
-            <span v-if="d.sourceDept">来源部门：{{ d.sourceDept }}</span>
+           <span v-if="d.sourceDept">来源部门：{{ d.sourceDept }}</span>
             <span>更新频率：{{ d.updateFreq || '—' }}</span>
             <span>数据规模：{{ d.dataScaleDesc || d.dataScale || '—' }}</span>
             <span>浏览 {{ fmtCount(d.visitCount) }}</span>
@@ -54,7 +54,7 @@
               <el-descriptions-item v-if="d.shelfDesc" label="上架说明" :span="2">{{ d.shelfDesc }}</el-descriptions-item>
             </el-descriptions>
           </el-tab-pane>
-          <el-tab-pane :label="`字段清单（${d.fields.length}）`" name="fields">
+          <el-tab-pane name="fields"><template #label>字段清单<span v-if="d.fields.length" class="ts-tabs__count">{{ d.fields.length }}</span></template>
             <el-table v-if="d.fields.length" :data="d.fields" size="small" stripe class="fields">
               <el-table-column type="index" width="50" />
               <el-table-column prop="fieldName" label="字段名" min-width="140" />

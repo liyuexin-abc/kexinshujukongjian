@@ -41,7 +41,7 @@
                 <span class="flex items-center gap-2"><span class="dotc" :style="{ background: sp.themeColor }" />{{ sp.spaceName }}<span class="text-xs text-gray-400 ml-auto">{{ sp.spaceCode }}</span></span>
               </el-option>
             </el-select>
-            <span v-if="cfg && !editable" class="status-pill status-pill--canceled">空间已停用 · 只读</span>
+           <span v-if="cfg && !editable" class="status-pill status-pill--canceled">空间已停用 · 只读</span>
             <span v-else-if="cfg && !cfg.configId" class="status-pill status-pill--pending">未初始化 · 模板默认值</span>
             <span v-else-if="cfg" class="status-pill status-pill--approved">配置已生效</span>
           </div>
@@ -80,7 +80,7 @@
         <div class="pc-section pc-section--tabs">
           <el-tabs v-model="tab">
             <el-tab-pane name="banner">
-              <template #label>轮播图管理<span class="pc-tab-count">{{ banners.length }}/5</span></template>
+              <template #label>轮播图管理<span class="ts-tabs__count ts-tabs__count--ratio">{{ banners.length }}/5</span></template>
               <div class="pc-tab-head">
                 <span class="pc-tab-desc">维护门户首页 Banner：图片、标题、跳转链接，支持拖动左侧手柄排序。启用的轮播图按顺序在门户首页轮播展示。</span>
                 <el-button type="primary" :disabled="!editable || banners.length >= 5" @click="addBanner">+ 添加 Banner</el-button>
@@ -103,7 +103,7 @@
             </el-tab-pane>
 
             <el-tab-pane name="columns">
-              <template #label>门户栏目<span class="pc-tab-count">{{ columns.filter((c) => c.enabled).length }}/{{ columns.length }}</span></template>
+              <template #label>门户栏目<span class="ts-tabs__count ts-tabs__count--ratio">{{ columns.filter((c) => c.enabled).length }}/{{ columns.length }}</span></template>
               <div class="pc-tab-head"><span class="pc-tab-desc">开关控制栏目是否在门户导航显示（首页恒显示），上下调整顺序；保存后门户头部同步变化。</span></div>
               <div v-for="(c, i) in columns" :key="c.code" class="col-row">
                 <el-switch v-model="c.enabled" :disabled="c.code === 'home'" />
@@ -117,7 +117,7 @@
             </el-tab-pane>
 
             <el-tab-pane name="recommend">
-              <template #label>推荐数商<span class="pc-tab-count">{{ recommendIds.length }}/6</span></template>
+              <template #label>推荐数商<span class="ts-tabs__count ts-tabs__count--ratio">{{ recommendIds.length }}/6</span></template>
               <div class="pc-tab-head"><span class="pc-tab-desc">推荐数商 ≤6，候选 = 本空间已入驻（合作中）主体；门户首页「数商专区」按此展示。</span></div>
               <el-transfer v-model="recommendIds" :data="partnerOptions" :props="{ key: 'partnerId', label: 'label' }" :titles="['候选数商', '门户推荐']" filterable filter-placeholder="搜索数商" :button-texts="['移除', '推荐']" @change="onRecommendChange">
                 <template #default="{ option }">
@@ -128,14 +128,14 @@
 
             <!-- R7 W1 F-3：空间资讯（只读：本空间最新 5 条 + 置顶标记；管理在「子空间新闻」页） -->
             <el-tab-pane name="news">
-              <template #label>空间资讯<span class="pc-tab-count">{{ newsTotal }}</span></template>
+              <template #label>空间资讯<span class="ts-tabs__count ts-tabs__count--ratio">{{ newsTotal }}</span></template>
               <div class="pc-tab-head">
                 <span class="pc-tab-desc">门户「新闻中心」展示已发布新闻；此处只读预览本空间最新 5 条。</span>
                 <el-link type="primary" :underline="false" class="pc-news-manage" @click="goNews">管理新闻 →</el-link>
               </div>
               <div v-if="newsRows.length" class="news-list">
                 <div v-for="n in newsRows" :key="n.newsId" class="news-row">
-                  <span v-if="n.topFlag === '1'" class="ts-tag ts-tag--warning">置顶</span>
+                 <span v-if="n.topFlag === '1'" class="ts-tag ts-tag--warning">置顶</span>
                   <span :class="pillClass(n.publishStatus)">{{ newsStatusLabel(n.publishStatus) }}</span>
                   <span class="news-row__title ts-cell-title">{{ n.title }}</span>
                   <span class="news-row__meta">{{ n.source || '—' }} · {{ fmtTime(n.publishTime || n.updateTime) }} · 阅读 {{ n.readCount ?? 0 }}</span>
@@ -148,7 +148,7 @@
       </div>
     </el-form>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <b>设计说明：</b>门户配置存储于 <b>ts_space_portal_config</b>（JSON：栏目 / Banner / 推荐位），C 端门户按空间 slug 动态渲染（URL <b>/space/{slug}</b>）；保存即时生效，「发布」记录发布时间并推进空间建设进度。
     </div>
   </div>
@@ -369,7 +369,6 @@ onMounted(() => Promise.all([load(), loadNews()]));
 }
 .pc-tab-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 4px 0 12px; }
 .pc-tab-desc { font-size: 13px; color: var(--el-text-color-secondary); }
-.pc-tab-count { margin-left: 6px; font-size: 12px; color: var(--el-color-primary); }
 .col-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--el-border-color-lighter); &:last-child { border-bottom: 0; } &__name { font-size: 14px; } }
 // F-3 空间资讯只读列表（复用 col-row 节奏）
 .news-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--el-border-color-lighter); &:last-child { border-bottom: 0; } &__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } &__meta { font-size: 12px; color: var(--el-text-color-secondary); white-space: nowrap; } }

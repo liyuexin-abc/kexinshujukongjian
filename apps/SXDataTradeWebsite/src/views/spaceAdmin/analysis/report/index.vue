@@ -208,7 +208,7 @@
         </el-form-item>
         <el-form-item label="通知收件人">
           <el-select v-model="form.data.notifyUserIds" multiple filterable remote reserve-keyword :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索（可多选）" style="width: 100%">
-            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || '-'}）`" :value="u.userId" />
+            <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName)" :value="u.userId" />
           </el-select>
           <div class="text-xs mt-1 form-hint">生成完成或失败后以站内消息通知创建人与收件人。</div>
         </el-form-item>
@@ -322,7 +322,7 @@ import { pillClass } from '@/enums/trustspace';
 import { usePageList, useConfirmAction } from '@/hooks/trustspace';
 import { useRoute } from 'vue-router';
 import { useSpaceStore } from '@/store/modules/space';
-import { fmtDate, fmtTime } from '@/utils/trustspace/format';
+import { fmtDate, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import { parseTime } from '@/utils/ruoyi';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;

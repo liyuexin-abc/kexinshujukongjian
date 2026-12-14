@@ -137,7 +137,7 @@
           <el-col :span="12"><el-form-item label="签约金额(元)" prop="signAmount"><el-input-number v-model="form.data.signAmount" :min="0.01" :precision="2" :controls="false" style="width: 100%" placeholder="默认订单金额" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="form.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" :disabled="!!form.data.projectId && !canReassign" placeholder="默认本人">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="计划开始" prop="planStartDate"><el-date-picker v-model="form.data.planStartDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
@@ -145,7 +145,7 @@
           <el-col :span="24"><el-form-item label="交付内容" prop="deliveryContent"><el-input v-model="form.data.deliveryContent" type="textarea" :rows="3" maxlength="2000" show-word-limit /></el-form-item></el-col>
           <el-col :span="24"><el-form-item label="项目成员" prop="memberUserIds">
             <el-select v-model="form.data.memberUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="20" placeholder="最多 20 人（不含负责人）" style="width: 100%">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
         </el-row>
@@ -161,12 +161,12 @@
       <template #header>
         <div class="ts-dialog__head">
           <b class="ts-dialog__head-title">{{ detail.data?.projectName || '项目详情' }}</b>
-          <span v-if="detail.data" class="ts-dialog__head-tags">
+         <span v-if="detail.data" class="ts-dialog__head-tags">
             <span :class="pillClass(detail.data.projectStatus)">{{ dictLabel(ts_project_status, detail.data.projectStatus) }}</span>
-            <span v-if="detail.data.riskFlag === '1'" class="ts-tag ts-tag--danger">风险</span>
-            <span v-if="isProjectReadonly(detail.data.projectStatus)" class="ts-tag ts-tag--grey">（只读）归档</span>
+           <span v-if="detail.data.riskFlag === '1'" class="ts-tag ts-tag--danger">风险</span>
+           <span v-if="isProjectReadonly(detail.data.projectStatus)" class="ts-tag ts-tag--grey">（只读）归档</span>
           </span>
-          <span v-if="detail.data" class="ts-dialog__head-actions head-progress">
+         <span v-if="detail.data" class="ts-dialog__head-actions head-progress">
             <el-progress :percentage="detail.data.progress" :stroke-width="6" :status="detail.data.projectStatus === 'CLOSED' ? 'success' : detail.data.overdue ? 'exception' : undefined" />
           </span>
         </div>
@@ -193,7 +193,7 @@
           <div class="ts-two-col detail-cols" style="--ts-aside-w: 300px">
             <div class="detail-main">
               <el-tabs v-model="tab">
-                <el-tab-pane :label="`项目计划 (${detail.data.milestones?.length || 0})`" name="milestone">
+                <el-tab-pane name="milestone"><template #label>项目计划<span v-if="detail.data.milestones?.length" class="ts-tabs__count">{{ detail.data.milestones?.length }}</span></template>
                   <div class="pane-bar">
                     <span class="pane-bar__hint">最多 10 个；首次制定计划后项目进入「进行中」；勾选即标记完成</span>
                     <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:plan']" type="primary" size="small" @click="openMilestone()">+ 新建里程碑</el-button>
@@ -203,7 +203,7 @@
                       <div class="gantt-row__name">
                         <el-checkbox :model-value="m.doneFlag === '1'" :disabled="!detail.data.canEdit || !hasPermi('ts:project:plan')" @change="(v: any) => toggleMilestone(m, !!v)" />
                         <span class="ml-2">{{ idx + 1 }}. {{ m.milestoneName }}</span>
-                        <span v-if="m.ownerName" class="ts-tag ts-tag--grey ml-2">{{ m.ownerName }}</span>
+                       <span v-if="m.ownerName" class="ts-tag ts-tag--grey ml-2">{{ m.ownerName }}</span>
                       </div>
                       <div class="gantt-row__bar"><div class="gantt-bar" :style="ganttStyle(m)"><span>{{ m.planDate }}</span></div></div>
                       <div class="gantt-row__state"><span :class="pillClass(m.doneFlag === '1' ? 'CLOSED' : m.overdue ? 'DELAYED' : 'IN_PROGRESS')">{{ m.doneFlag === '1' ? '已完成' : m.overdue ? '已超期' : '进行中' }}</span></div>
@@ -221,7 +221,7 @@
                   <div v-else class="ts-empty">尚未制定里程碑计划</div>
                 </el-tab-pane>
 
-                <el-tab-pane :label="`周报 (${detail.data.weeklies?.length || 0})`" name="weekly">
+                <el-tab-pane name="weekly"><template #label>周报<span v-if="detail.data.weeklies?.length" class="ts-tabs__count">{{ detail.data.weeklies?.length }}</span></template>
                   <div v-if="detail.data.canEdit && hasPermi('ts:project:weekly')" class="ts-card weekly-card">
                     <div class="ts-card__title">填报周报<span class="ts-card__sub">同一周重复填报将覆盖</span></div>
                     <el-form ref="weeklyRef" :model="weekly.data" :rules="weeklyRules" label-position="top">
@@ -250,7 +250,7 @@
                   <div v-else class="ts-empty">暂无周报</div>
                 </el-tab-pane>
 
-                <el-tab-pane :label="`交付物管理 (${detail.data.deliverables?.length || 0})`" name="deliverable">
+                <el-tab-pane name="deliverable"><template #label>交付物管理<span v-if="detail.data.deliverables?.length" class="ts-tabs__count">{{ detail.data.deliverables?.length }}</span></template>
                   <div class="pane-bar">
                     <span class="pane-bar__hint">同一标题再次上传即生成新版本</span>
                     <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:deliverable']" type="primary" size="small" @click="openDeliverable">+ 提交交付物</el-button>
@@ -271,7 +271,7 @@
                   <div v-else class="ts-file-card is-empty">暂无交付物</div>
                 </el-tab-pane>
 
-                <el-tab-pane :label="`沟通纪要 (${detail.data.minutes?.length || 0})`" name="minutes">
+                <el-tab-pane name="minutes"><template #label>沟通纪要<span v-if="detail.data.minutes?.length" class="ts-tabs__count">{{ detail.data.minutes?.length }}</span></template>
                   <div class="pane-bar">
                     <span class="pane-bar__hint">对项目各方（平台 / 买方 / 卖方）跨部门可见</span>
                     <el-button v-if="detail.data.canEdit" v-hasPermi="['ts:project:minutes']" type="primary" size="small" @click="minutes.visible = true">+ 添加沟通纪要</el-button>
@@ -289,7 +289,7 @@
                   <div v-else class="ts-empty">暂无沟通纪要</div>
                 </el-tab-pane>
 
-                <el-tab-pane :label="`验收记录 (${detail.data.acceptances?.length || 0})`" name="acceptance">
+                <el-tab-pane name="acceptance"><template #label>验收记录<span v-if="detail.data.acceptances?.length" class="ts-tabs__count">{{ detail.data.acceptances?.length }}</span></template>
                   <el-table :data="detail.data.acceptances" class="ts-table" size="small">
                     <el-table-column label="类型" width="80"><template #default="{ row }"><span class="ts-tag ts-tag--grey">{{ row.acceptanceType === 'ACCEPT' ? '验收' : '结项' }}</span></template></el-table-column>
                     <el-table-column label="发起" width="200"><template #default="{ row }">{{ row.initiateUserName }} · {{ fmtTime(row.initiateTime) }}</template></el-table-column>
@@ -299,7 +299,7 @@
                   </el-table>
                 </el-tab-pane>
 
-                <el-tab-pane :label="`成员 (${detail.data.members?.length || 0})`" name="member">
+                <el-tab-pane name="member"><template #label>成员<span v-if="detail.data.members?.length" class="ts-tabs__count">{{ detail.data.members?.length }}</span></template>
                   <div class="member-list">
                     <span v-for="m in detail.data.members" :key="m.id" class="member-item"><span class="ts-avatar ts-avatar--sm" :class="{ 'is-success': m.roleName === '项目经理' }">{{ (m.userName || '?').slice(0, 1) }}</span>{{ m.userName }}<span class="ts-tag" :class="m.roleName === '项目经理' ? '' : 'ts-tag--grey'">{{ m.roleName }}</span></span>
                   </div>
@@ -318,7 +318,7 @@
                   <div class="ts-desc__item"><div class="ts-desc__label">来源商机</div><div class="ts-desc__value"><el-link v-if="detail.data.opportunityId" type="primary" :underline="false" @click="openSrcOpp(detail.data!.opportunityId)">{{ detail.data.opportunityNo || detail.data.opportunityId }}</el-link><span v-else>—</span></div></div>
                   <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ detail.data.customerName }}</div></div>
                   <div class="ts-desc__item"><div class="ts-desc__label">签约金额</div><div class="ts-desc__value">{{ fmtAmount(detail.data.signAmount) }} 元</div></div>
-                  <div class="ts-desc__item"><div class="ts-desc__label">项目负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+                  <div class="ts-desc__item"><div class="ts-desc__label">项目负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}</div></div>
                   <div class="ts-desc__item"><div class="ts-desc__label">项目周期</div><div class="ts-desc__value">{{ detail.data.planStartDate }} ~ {{ detail.data.planEndDate }}<div class="ts-cell-sub" :class="{ 'od-text': detail.data.overdue }">{{ remainText(detail.data) }}</div></div></div>
                   <div class="ts-desc__item"><div class="ts-desc__label">实际完成</div><div class="ts-desc__value">{{ detail.data.actualEndDate || '—' }}</div></div>
                   <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">交付内容</div><div class="ts-desc__value pre-wrap">{{ detail.data.deliveryContent }}</div></div>
@@ -398,7 +398,7 @@
           <el-col :span="12"><el-form-item label="计划日期" prop="planDate"><el-date-picker v-model="milestone.data.planDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="milestone.data.ownerUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="选填" style="width: 100%">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
           <el-col v-if="milestone.data.milestoneId" :span="24"><el-form-item label="已完成"><el-switch v-model="milestone.data.doneFlag" active-value="1" inactive-value="0" /></el-form-item></el-col>
@@ -507,7 +507,7 @@ import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
-import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
+import { fmtAmount, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
 import type { FormInstance, FormRules } from 'element-plus';
 import OrderPicker from '../opportunity/orderPicker.vue';

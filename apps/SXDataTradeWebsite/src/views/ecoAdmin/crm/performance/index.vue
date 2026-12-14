@@ -134,7 +134,7 @@
       <div v-if="tab === 'team' && target" class="ts-table-foot">目标达成口径：W6 经营目标为空间级总目标，按团队数均摊（{{ fmtAmount(rows[0]?.targetAmount) }} 元 / 团队）；团队级目标待甲方确认后再细化。</div>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：全部基于 ts_clue / ts_opportunity / ts_project 实时聚合查询（独立统计 SQL，不受线索 / 商机默认列表过滤影响）；绩效评级 = 本期签约额相对榜首比例（S ≥80% / A ≥40% / B ≥15% / C 其余 / D 无商机），不做独立绩效系统。</span>
     </div>
   </div>

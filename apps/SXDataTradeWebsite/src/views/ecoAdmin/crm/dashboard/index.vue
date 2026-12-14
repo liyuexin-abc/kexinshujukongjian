@@ -130,7 +130,7 @@
       </div>
     </div>
 
-    <div class="ts-tip-bar">设计说明：看板 = 预置维度的交叉统计（行业 / 区域 / 阶段 / 负责人 × 时间），接口 /trustspace/perf/board 实时聚合；数据范围按角色收敛（{{ board?.scopeName || '—' }}）；点击维度行 / 行业名可带参下钻到商机列表。</div>
+    <div class="ts-tip-bar ts-tip-bar--dev">设计说明：看板 = 预置维度的交叉统计（行业 / 区域 / 阶段 / 负责人 × 时间），接口 /trustspace/perf/board 实时聚合；数据范围按角色收敛（{{ board?.scopeName || '—' }}）；点击维度行 / 行业名可带参下钻到商机列表。</div>
   </div>
 </template>
 

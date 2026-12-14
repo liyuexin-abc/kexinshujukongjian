@@ -30,6 +30,9 @@ watchEffect(() => {
   el.classList.add(settingsStore.sideTheme);
 });
 
+// R8-B（UA-38）：开发向「设计说明」条（.ts-tip-bar--dev）默认隐藏；需要时 .env 设 VITE_SHOW_DESIGN_NOTE=true
+document.body.dataset.designNote = import.meta.env.VITE_SHOW_DESIGN_NOTE === 'true' ? 'on' : 'off';
+
 onMounted(() => {
   nextTick(() => {
     handleThemeStyle(settingsStore.theme);

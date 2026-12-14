@@ -129,7 +129,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：<b>复用一期</b>企业认证流程（含审批），扩展「服务商」主体类型；资质材料清单按主体类型配置。审核通过后自动建档、开通账号并授予卖方 / 服务商角色；<b>全流程不涉及基础支撑平台</b>。</span>
     </div>
 
@@ -295,12 +295,12 @@
             </el-form-item></el-col>
             <el-col :span="8"><el-form-item label="绑定账号">
               <el-select v-model="audit.accountUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="选填：企业登录账号">
-                <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.userName}）`" :value="u.userId" />
+                <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.userName)" :value="u.userId" />
               </el-select>
             </el-form-item></el-col>
             <el-col :span="8"><el-form-item label="客户经理">
               <el-select v-model="audit.managerUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="默认代填人">
-                <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.userName}）`" :value="u.userId" />
+                <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.userName)" :value="u.userId" />
               </el-select>
             </el-form-item></el-col>
           </el-row>
@@ -319,6 +319,7 @@
 </template>
 
 <script setup lang="ts" name="EcoEntry">
+import { fmtUser } from '@/utils/trustspace/format';
 import {
   listPartnerApply,
   getPartnerApply,

@@ -19,13 +19,13 @@
         <div v-if="d" class="flex items-center gap-2 mt-1">
           <span class="ts-tag ts-tag--grey">{{ d.productCode }}</span>
           <span class="ts-tag">{{ dictLabel(ts_delivery_mode, d.deliveryMode) }}</span>
-          <span v-if="d.heatTag" class="ts-tag" :class="heatClass(d.heatTag)">{{ dictLabel(ts_heat_tag, d.heatTag) }}</span>
+         <span v-if="d.heatTag" class="ts-tag" :class="heatClass(d.heatTag)">{{ dictLabel(ts_heat_tag, d.heatTag) }}</span>
           <span class="ts-tag ts-tag--grey">{{ industryOf(d.industryCode)?.name || d.industryCode || '—' }}</span>
-          <span v-if="d.spaceShelfStatus" :class="pillClass(d.spaceShelfStatus)">{{ shelfLabel(d.spaceShelfStatus) }}</span>
+         <span v-if="d.spaceShelfStatus" :class="pillClass(d.spaceShelfStatus)">{{ shelfLabel(d.spaceShelfStatus) }}</span>
         </div>
       </div>
       <div class="ts-page-head__extra flex items-center gap-2">
-        <span v-if="d" v-hasPermi="['ts:product:heatTag']" class="flex items-center gap-2 product-detail__heat">
+       <span v-if="d" v-hasPermi="['ts:product:heatTag']" class="flex items-center gap-2 product-detail__heat">
           <span class="text-xs text-gray-400">热度标签</span>
           <el-select :model-value="d.heatTag || ''" size="small" style="width: 120px" @change="changeHeat">
             <el-option label="无" value="" />
@@ -39,10 +39,10 @@
     <template v-if="d">
       <el-tabs v-model="tab" class="product-detail__tabs">
         <el-tab-pane label="产品概览" name="overview" />
-        <el-tab-pane :label="`典型场景 (${scenes.length})`" name="scenes" />
-        <el-tab-pane :label="`客户评价与案例 (${cases.length})`" name="cases" />
+        <el-tab-pane name="scenes"><template #label>典型场景<span v-if="scenes.length" class="ts-tabs__count">{{ scenes.length }}</span></template></el-tab-pane>
+        <el-tab-pane name="cases"><template #label>客户评价与案例<span v-if="cases.length" class="ts-tabs__count">{{ cases.length }}</span></template></el-tab-pane>
         <el-tab-pane label="API 文档" name="api" />
-        <el-tab-pane :label="`关联推荐 (${d.relatedProducts.length})`" name="related" />
+        <el-tab-pane name="related"><template #label>关联推荐<span v-if="d.relatedProducts.length" class="ts-tabs__count">{{ d.relatedProducts.length }}</span></template></el-tab-pane>
       </el-tabs>
 
       <!-- ===== 产品概览 ===== -->

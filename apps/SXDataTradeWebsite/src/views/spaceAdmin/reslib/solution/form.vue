@@ -39,7 +39,7 @@
         <el-col :span="12">
           <el-form-item label="所用数据资源">
             <el-select v-model="form.resourceIds" multiple filterable remote reserve-keyword :remote-method="searchResources" :loading="resLoading" :multiple-limit="20" placeholder="+ 关联资源（输入名称检索，≤20）" style="width: 100%">
-              <el-option v-for="r in resOptions" :key="r.resourceId" :label="`${r.resourceName}（${r.sourceDept || ''}）`" :value="r.resourceId" />
+              <el-option v-for="r in resOptions" :key="r.resourceId" :label="fmtUser(r.resourceName, r.sourceDept)" :value="r.resourceId" />
             </el-select>
           </el-form-item>
         </el-col>
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { fmtUser } from '@/utils/trustspace/format';
 import { ElMessage, type FormInstance } from 'element-plus';
 import { addSolution, editSolution, getSolution, listProducts, listResources, publishSolution } from '@/api/trustspace/reslib';
 import type { TsProductCardVo, TsResourceCardVo, TsSolutionBo } from '@/api/trustspace/reslib/types';

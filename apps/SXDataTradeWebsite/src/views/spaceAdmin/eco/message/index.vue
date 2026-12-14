@@ -28,7 +28,7 @@
       <div class="ts-card ts-card--tabs table-card">
         <el-tabs v-model="tab" @tab-change="onTabChange">
           <el-tab-pane name="all" label="全部" />
-          <el-tab-pane name="unread"><template #label>未读<el-badge v-if="unread" :value="unread" :max="99" class="ml-1" /></template></el-tab-pane>
+          <el-tab-pane name="unread"><template #label>未读<span v-if="unread" class="ts-tabs__count ts-tabs__count--warn">{{ unread }}</span></template></el-tab-pane>
           <el-tab-pane name="platform" label="平台通知" />
           <el-tab-pane name="task" label="任务提醒" />
           <el-tab-pane name="audit" label="审批" />
@@ -117,7 +117,7 @@
       </aside>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：复用一期 SysMessage 站内消息体系扩展：新增消息分类（通知 / 任务 / 审批 / 匹配 / 平台）与定向接收（角色 / 空间 / 指定用户），「审核结果」「任务分派」「任务逾期」「证照临期」等系统通知由业务事件自动触发，无需人工发布。
     </div>
 

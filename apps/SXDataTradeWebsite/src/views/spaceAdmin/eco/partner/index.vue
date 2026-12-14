@@ -94,7 +94,7 @@
         <el-table-column prop="partnerLevel" label="价值标签" width="160" sortable="custom">
           <template #default="{ row }">
             <span class="ts-tag" :class="levelTagClass(row.partnerLevel)">{{ dictLabel(ts_partner_level, row.partnerLevel) }}</span>
-            <span v-if="row.ratingScore != null" class="ts-tag ts-tag--grey ml-1">评分 {{ row.ratingScore }}</span>
+           <span v-if="row.ratingScore != null" class="ts-tag ts-tag--grey ml-1">评分 {{ row.ratingScore }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="coopStatus" label="合作状态" width="100" sortable="custom">
@@ -103,7 +103,7 @@
         <el-table-column prop="qualExpireDate" label="资质状态" width="170" sortable="custom">
           <template #default="{ row }">
             <span :class="pillClass(row.qualStatus || 'VALID')">{{ row.qualStatus === 'VALID' || !row.qualStatus ? '证照齐全' : dictLabel(ts_qual_status, row.qualStatus) }}</span>
-            <span v-if="row.qualExpireDate" class="ts-cell-sub">至 {{ row.qualExpireDate }}</span>
+           <span v-if="row.qualExpireDate" class="ts-cell-sub">至 {{ row.qualExpireDate }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="managerName" label="客户经理" width="90" />
@@ -120,7 +120,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：电子档案 = 入驻申请单归档 + <b>伙伴档案表</b>（关联平台账号、入驻认证记录），资质证照文件复用 OSS 存储。档案页为只读聚合视图 + 材料下载；资质到期前 30 天标为「即将到期」并站内提醒。</span>
     </div>
 
@@ -176,7 +176,7 @@
             <div class="ts-tip-bar ts-tip-bar--plain mt-3">伙伴档案由入驻审核通过后自动建档，随交易与协同数据持续更新；变更全程留痕。</div>
           </el-tab-pane>
 
-          <el-tab-pane :label="`资质材料（${detail.data.qualifications?.length || 0}）`" name="qual">
+          <el-tab-pane name="qual"><template #label>资质材料<span v-if="detail.data.qualifications?.length" class="ts-tabs__count">{{ detail.data.qualifications?.length }}</span></template>
             <div class="ts-section-title">资质材料（电子档案柜）</div>
             <el-alert v-if="expiringCount" type="warning" :closable="false" show-icon class="mb-3" :title="`${expiringCount} 项资质即将到期或已过期，请提醒伙伴更新`" />
             <div v-if="detail.data.qualifications?.length" class="qual-grid">
@@ -184,7 +184,7 @@
                 <div class="qual-card__name">{{ q.fileName || q.qualName || qualTypeLabel(q.qualType) }}</div>
                 <div class="qual-card__meta">
                   <span :class="pillClass(q.status)">{{ dictLabel(ts_qual_status, q.status) }}</span>
-                  <span v-if="q.certNo" class="text-gray-400">{{ q.certNo }}</span>
+                 <span v-if="q.certNo" class="text-gray-400">{{ q.certNo }}</span>
                 </div>
                 <div class="qual-card__hint">{{ q.validUntil ? `有效期至 ${q.validUntil}` : '长期有效' }}<span v-if="q.issuer"> · {{ q.issuer }}</span></div>
               </div>
@@ -193,7 +193,7 @@
             <div class="ts-tip-bar ts-tip-bar--plain mt-3">资质证照临期自动提醒（到期前 30 天站内消息推送），档案变更留痕。</div>
           </el-tab-pane>
 
-          <el-tab-pane :label="`能力档案（${caps.rows.length}）`" name="cap">
+          <el-tab-pane name="cap"><template #label>能力档案<span v-if="caps.rows.length" class="ts-tabs__count">{{ caps.rows.length }}</span></template>
             <el-table v-loading="caps.loading" :data="caps.rows" class="ts-table" size="small">
               <el-table-column prop="capabilityName" label="能力名称" min-width="180"><template #default="{ row }"><span class="ts-cell-title">{{ row.capabilityName }}</span><span class="ts-cell-sub">{{ row.capabilityNo }}</span></template></el-table-column>
               <el-table-column prop="capabilityType" label="能力类型" width="120"><template #default="{ row }"><span class="ts-tag">{{ dictLabel(ts_capability_type, row.capabilityType) }}</span></template></el-table-column>
@@ -215,19 +215,19 @@
             <div class="ts-tip-bar ts-tip-bar--plain mt-3">账号随入驻审核通过时绑定并自动授予卖方 / 服务商角色；权限走统一菜单驱动机制。</div>
           </el-tab-pane>
 
-          <el-tab-pane :label="`合作记录（${detail.data.coopLogs?.length || 0}）`" name="coop">
+          <el-tab-pane name="coop"><template #label>合作记录<span v-if="detail.data.coopLogs?.length" class="ts-tabs__count">{{ detail.data.coopLogs?.length }}</span></template>
             <el-timeline v-if="detail.data.coopLogs?.length" class="ts-timeline">
               <el-timeline-item v-for="l in detail.data.coopLogs" :key="l.logId" :timestamp="parseTime(l.logTime) || ''" placement="top" :type="coopTone(l.logType)">
                 <b>{{ coopTypeLabel(l.logType) }}</b> · {{ l.title }}
-                <span v-if="l.score != null" class="ml-2 text-warning">评分 {{ l.score }}</span>
-                <span v-if="l.amount != null" class="ml-2 text-success">金额 ¥{{ l.amount }}</span>
+               <span v-if="l.score != null" class="ml-2 text-warning">评分 {{ l.score }}</span>
+               <span v-if="l.amount != null" class="ml-2 text-success">金额 ¥{{ l.amount }}</span>
                 <div class="text-gray-500 text-12px">{{ l.operatorName }}<span v-if="l.result"> · {{ l.result }}</span><span v-if="l.content"> · {{ l.content }}</span></div>
               </el-timeline-item>
             </el-timeline>
             <div v-else class="ts-empty">暂无合作记录</div>
           </el-tab-pane>
 
-          <el-tab-pane :label="`评级流水（${detail.data.levelLogs?.length || 0}）`" name="level">
+          <el-tab-pane name="level"><template #label>评级流水<span v-if="detail.data.levelLogs?.length" class="ts-tabs__count">{{ detail.data.levelLogs?.length }}</span></template>
             <el-table :data="detail.data.levelLogs || []" class="ts-table" size="small">
               <el-table-column prop="operateTime" label="时间" width="160"><template #default="{ row }">{{ parseTime(row.operateTime, '{y}-{m}-{d} {h}:{i}') }}</template></el-table-column>
               <el-table-column label="变更" width="180"><template #default="{ row }">{{ dictLabel(ts_partner_level, row.fromLevel) }} → <b>{{ dictLabel(ts_partner_level, row.toLevel) }}</b></template></el-table-column>
@@ -251,7 +251,7 @@
           <el-col :span="12"><el-form-item label="展示名称" prop="displayName"><el-input v-model="edit.data.displayName" maxlength="100" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="客户经理" prop="managerUserId">
             <el-select v-model="edit.data.managerUserId" filterable remote clearable :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索" @change="onManagerChange">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
           <el-col :span="24"><el-form-item label="能力标签" prop="capabilityTags">
@@ -294,6 +294,7 @@
 </template>
 
 <script setup lang="ts" name="EcoPartner">
+import { fmtUser } from '@/utils/trustspace/format';
 import { listPartner, getPartner, getPartnerFull, editPartner, changePartnerLevel, getPartnerContribution } from '@/api/trustspace/partner';
 import { listCapability } from '@/api/trustspace/capability';
 import type { TsCapabilityVo } from '@/api/trustspace/capability/types';

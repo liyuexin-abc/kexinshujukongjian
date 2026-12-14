@@ -20,9 +20,9 @@
         <div class="sp-detail__main">
           <div class="sp-detail__tags">
             <span class="tag tag--type">{{ subTypeLabel('PRODUCT', d.objSubType) }}</span>
-            <span v-if="d.heatTag" class="tag tag--heat">{{ label(HEAT_TAG_LABEL, d.heatTag) }}</span>
-            <span v-if="d.deliveryMode" class="tag">{{ d.deliveryMode }}</span>
-            <span v-if="d.version" class="tag">{{ d.version }}</span>
+           <span v-if="d.heatTag" class="tag tag--heat">{{ label(HEAT_TAG_LABEL, d.heatTag) }}</span>
+           <span v-if="d.deliveryMode" class="tag">{{ d.deliveryMode }}</span>
+           <span v-if="d.version" class="tag">{{ d.version }}</span>
           </div>
           <h1 class="sp-detail__title">{{ d.objName }}</h1>
           <p class="sp-detail__summary">{{ d.summary }}</p>
@@ -31,7 +31,7 @@
             <span>编码：{{ d.objCode }}</span>
             <span>成交 {{ fmtCount(d.tradeCount) }}</span>
             <span>浏览 {{ fmtCount(d.visitCount) }}</span>
-            <span v-if="d.reviewCount">评分 {{ Number(d.reviewScore).toFixed(1) }}（{{ d.reviewCount }} 条）</span>
+           <span v-if="d.reviewCount">评分 {{ Number(d.reviewScore).toFixed(1) }}（{{ d.reviewCount }} 条）</span>
             <span>更新 {{ fmtDate(d.updateTime) }}</span>
           </div>
         </div>
@@ -63,7 +63,7 @@
             <div v-if="cases.length" class="mt-3"><div class="sub-title">典型案例</div><div class="scene-list"><div v-for="(c, i) in cases" :key="i" class="scene"><div class="scene__title">{{ c.title }}</div><div class="scene__desc">{{ c.desc }}</div></div></div></div>
             <div v-if="!scenes.length && !cases.length" class="empty-tip">暂无场景说明</div>
           </el-tab-pane>
-          <el-tab-pane :label="`客户评价（${d.reviews.length}）`" name="review">
+          <el-tab-pane name="review"><template #label>客户评价<span v-if="d.reviews.length" class="ts-tabs__count">{{ d.reviews.length }}</span></template>
             <div v-if="d.reviews.length" class="reviews">
               <div v-for="r in d.reviews" :key="r.reviewId" class="review">
                 <div class="review__head"><span class="review__name">{{ r.reviewerName || '匿名用户' }}</span><el-rate :model-value="r.score" disabled size="small" /><span class="review__time">{{ fmtDate(r.reviewTime) }}</span></div>
@@ -72,7 +72,7 @@
             </div>
             <div v-else class="empty-tip">暂无评价</div>
           </el-tab-pane>
-          <el-tab-pane :label="`成交记录（${d.tradeRecords.length}）`" name="trade">
+          <el-tab-pane name="trade"><template #label>成交记录<span v-if="d.tradeRecords.length" class="ts-tabs__count">{{ d.tradeRecords.length }}</span></template>
             <el-table v-if="d.tradeRecords.length" :data="d.tradeRecords" size="small" stripe>
               <el-table-column prop="orderNo" label="订单号" min-width="160" />
               <el-table-column prop="buyerName" label="买方" min-width="160" />

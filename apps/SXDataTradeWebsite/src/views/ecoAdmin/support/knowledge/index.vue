@@ -112,7 +112,7 @@
       </div>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：九类知识 = <b>一个通用内容模型 ts_knowledge</b>（栏目、标题、富文本正文、附件、标签、发布人、状态），栏目预置九类；政策法规类额外以「摘要 / 标签 / 附件」承载解读与原文。置顶全局最多 3 条。</span>
     </div>
 

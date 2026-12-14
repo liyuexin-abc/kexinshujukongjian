@@ -113,7 +113,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：ts_task（任务）+ ts_task_deliverable（交付物）+ ts_task_log（协作记录）。任务分派触发消息中心定向通知；交付物走一期 OSS 上传；逾期扫描每日 09:00 自动执行（同日幂等），不引入独立项目管理引擎。
     </div>
 

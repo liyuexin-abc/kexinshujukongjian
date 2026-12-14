@@ -26,7 +26,7 @@
     <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="tab" class="market-tabs" @tab-change="onTabChange">
         <el-tab-pane v-for="t in TABS" :key="t.key" :name="t.key">
-          <template #label>{{ t.label }} <el-badge v-if="counts[t.key] != null" :value="counts[t.key]" :max="99" type="primary" class="ml-1" /></template>
+          <template #label>{{ t.label }}<span v-if="counts[t.key] != null" class="ts-tabs__count">{{ counts[t.key] }}</span></template>
         </el-tab-pane>
       </el-tabs>
 
@@ -93,7 +93,7 @@
               <span class="ml-auto">{{ fmtTime(row.publishTime || row.createTime, '{y}-{m}-{d}') }}</span>
             </div>
             <div class="obj-card__foot">
-              <span>认领人：<template v-if="row.claimUserName">{{ row.claimUserName }}（{{ row.claimDeptName }}）</template><template v-else>无</template></span>
+              <span>认领人：<template v-if="row.claimUserName">{{ fmtUser(row.claimUserName, row.claimDeptName) }}</template><template v-else>无</template></span>
               <span class="ts-ops" @click.stop>
                 <el-button size="small" @click="openDetail(row)">详情</el-button>
                 <!-- F-12：认领 / 跟进完全以后端 canClaim / canFollow 为准；待认领但未上架（shelf 非 ON）显示置灰「待上架」 -->
@@ -150,7 +150,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：需求超市 = 需求库的<b>跨部门共享视图</b>（发布后字段脱敏：隐藏提出方联系人 / 联系方式 / 预算）；认领产生协作记录，无独立新表；认领后仅认领人本人、其部门负责人或管理员可释放。</span>
     </div>
 
@@ -165,7 +165,7 @@ import { listMarketDemand, publishDemand, releaseDemand } from '@/api/trustspace
 import type { MarketTab, TsDemandQuery, TsDemandVo } from '@/api/trustspace/demand/types';
 import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
-import { fmtTime } from '@/utils/trustspace/format';
+import { fmtTime, fmtUser } from '@/utils/trustspace/format';
 import DemandDetailDialog from '../library/detail.vue';
 import DemandClaimDialog from '../library/claim.vue';
 import MarketDemandDetail from './detail.vue';

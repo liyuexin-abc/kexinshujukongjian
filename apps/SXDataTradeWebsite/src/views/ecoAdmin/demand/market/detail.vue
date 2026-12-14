@@ -31,7 +31,7 @@
             <div class="ts-desc__label">认领状态</div>
             <div class="ts-desc__value">
               <span :class="pillClass(d.demandStatus)">{{ d.demandStatus === 'FOLLOWING' ? `已认领${d.claims?.length ? ' ' + d.claims.length : ''}` : dictLabel(ts_demand_status, d.demandStatus) }}</span>
-              <span v-if="d.claimUserName" class="text-gray-400 ml-2">{{ d.claimUserName }}（{{ d.claimDeptName }}）</span>
+              <span v-if="d.claimUserName" class="text-gray-400 ml-2">{{ fmtUser(d.claimUserName, d.claimDeptName) }}</span>
             </div>
           </div>
         </div>
@@ -64,7 +64,7 @@
 import { getDemand } from '@/api/trustspace/demand';
 import type { TsDemandVo } from '@/api/trustspace/demand/types';
 import { pillClass } from '@/enums/trustspace';
-import { fmtTime } from '@/utils/trustspace/format';
+import { fmtTime, fmtUser } from '@/utils/trustspace/format';
 
 const props = defineProps<{ modelValue: boolean; demandId?: number | string }>();
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'claim', d: TsDemandVo): void; (e: 'follow', d: TsDemandVo): void }>();

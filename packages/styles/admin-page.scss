@@ -7,13 +7,14 @@
  *             便于各 Worker 渐进迁移；E2E 依赖的 `.page-head__title`、`.stat-card` 选择器不变。
  *             颜色/尺寸全部取 themes/light.scss 的 CSS 变量，可整体换肤。
  *             用法示例见 docs/11-UI设计规范与改版指引.md。
- * 当前版本：   3.1
+ * 当前版本：   3.2
  * 创建信息：   AI研发 2026-12-11
  * 修改记录：
  *   - 2026-12-13：阶段 2 UI 改版，新增 ts-page / ts-card / ts-filter / ts-table / ts-tip-bar / ts-desc / ts-dialog 等积木（架构师）
  *   - 2026-12-13 v3.1：阶段 C 按 7 个 Worker 回报补积木：ts-avatar / ts-file-card / ts-quick-card / ts-block-title / ts-timeline /
  *                      ts-dialog__head-actions / ts-dialog__head-tags / ts-two-col--aside-left / ts-obj-card__name / ts-filter__switch /
  *                      ts-match-card / card-grid--wide / ts-tag-cloud（架构师）
+ *   - 2026-12-14 v3.2 R8-B：ts-tabs__count（Tab 计数统一徽标，UA-68）；ts-desc 标签列最小 96px（UA-56）；ts-dialog 四档宽度 + body 内滚上限（UA-55/72）；ts-empty（UA-25/64）
  */
 
 // ------------------------------------------------------------------
@@ -110,6 +111,36 @@
   font-size: 14px;
   height: 44px;
   line-height: 44px;
+}
+// R8-B（UA-68）Tab 计数统一写法：<span class="ts-tabs__count">12</span>（灰底数字徽标，0 时页面应 v-if 隐藏）
+// 变体：--warn 待处理橙色；--ratio 「3/5」配额型（门户配置）
+.ts-tabs__count {
+  display: inline-block;
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 6px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: 1px;
+  color: var(--el-text-color-secondary, #8c8c8c);
+  background: var(--el-fill-color, #f0f2f5);
+  .is-active & {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+  &--warn {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+  &--ratio {
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+  }
 }
 
 // ------------------------------------------------------------------
@@ -281,6 +312,13 @@
     background: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
   }
+  // R8-B（UA-38/62）：开发向「设计说明」条。body 带 data-design-note="off"（见 App.vue，由 VITE_SHOW_DESIGN_NOTE 控制）时整体隐藏；
+  // 业务向「规则说明」不加 --dev，始终显示
+  &--dev {
+    body[data-design-note='off'] & {
+      display: none;
+    }
+  }
 }
 
 // ------------------------------------------------------------------
@@ -304,7 +342,8 @@
     }
   }
   &__label {
-    flex: 0 0 var(--ts-desc-label-w, 104px);
+    // R8-B（UA-56）：默认 112px，可容纳「统一社会信用代码」8 字；更长 label 用 --ts-desc-label-w 覆盖
+    flex: 0 0 var(--ts-desc-label-w, 112px);
     background: var(--el-fill-color-lighter, #fafafa);
     color: var(--el-text-color-secondary);
     padding: 10px 12px;
@@ -317,7 +356,13 @@
     padding: 10px 12px;
     line-height: 20px;
     color: var(--el-text-color-primary);
-    word-break: break-all;
+    // R8-B（UA-73）：break-word 而非 break-all，避免日期 / 编号在窄格内被硬断成「20 / 27-02-16」
+    overflow-wrap: anywhere;
+    word-break: normal;
+    .ts-desc__nowrap,
+    time {
+      white-space: nowrap;
+    }
   }
   // 去掉最后一列右边线（默认 2 列；1 / 3 列用修饰类）、最后一项下边线
   &__item:nth-child(2n),
@@ -364,7 +409,9 @@
 
 // ------------------------------------------------------------------
 // 7. 弹窗（墨刀：居中、标题 16px 600、头底分隔线、底部右对齐）
-//    用法：<el-dialog class="ts-dialog" align-center width="640px">；尺寸档位 --sm 480 / --md 640 / --lg 880 / --xl 1080
+//    用法：<el-dialog class="ts-dialog ts-dialog--md" align-center>；尺寸档位 --sm 480 / --md 640 / --lg 880 / --xl 1080
+//    R8-B（UA-55/60/70）：所有管理端弹窗必须带档位类，不再手写 width；footer 规范「左：次要 / 危险（plain）｜右：关闭 + 1 个主按钮」，
+//    ≥4 个操作请收进 .ts-dialog__more（el-dropdown）。body 已限 max-height: calc(100vh - 220px) 内滚（UA-72）。
 // ------------------------------------------------------------------
 .el-dialog.ts-dialog {
   border-radius: var(--app-radius-md, 4px);
@@ -518,6 +565,10 @@
   display: grid;
   grid-template-columns: repeat(var(--ts-stat-cols, 4), minmax(0, 1fr));
   gap: 16px;
+  // R8-B（UA-03/10）：卡片数不是列数约数（7 / 9 张）时用 --auto：按 --ts-stat-min 自动排满、末行不留空洞
+  &--auto {
+    grid-template-columns: repeat(auto-fit, minmax(var(--ts-stat-min, 180px), 1fr));
+  }
 }
 .obj-card,
 .ts-obj-card {
@@ -578,6 +629,34 @@
   text-align: center;
   color: var(--el-text-color-placeholder);
   font-size: 13px;
+  line-height: 20px;
+  // R8-B（UA-25/64）：空态带图标 + 文案；--sm 用于弹窗 / 侧栏小区域；--boxed 虚线框
+  &::before {
+    content: '';
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 8px;
+    opacity: 0.6;
+    background: var(--el-fill-color-dark, #e4e7ed);
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm2-4h12l2 4H4l2-4zm3 9h6v2H9v-2z'/></svg>") center / contain no-repeat;
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm2-4h12l2 4H4l2-4zm3 9h6v2H9v-2z'/></svg>") center / contain no-repeat;
+  }
+  &--sm {
+    padding: 16px 0;
+    &::before {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 4px;
+    }
+  }
+  &--boxed {
+    border: 1px dashed var(--el-border-color);
+    border-radius: var(--app-radius-md, 4px);
+  }
+  &--plain::before {
+    display: none;
+  }
 }
 
 // ------------------------------------------------------------------

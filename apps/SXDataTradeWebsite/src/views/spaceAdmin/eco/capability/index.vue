@@ -111,7 +111,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：能力目录 = ts_capability（内部 / 生态同表，capSource 字段区分）+ 标签字典（能力类型 ts_capability_type / 适用场景）；停用后不再参与需求匹配与方案引用；联系电话默认脱敏。
     </div>
 
@@ -143,7 +143,7 @@
             </el-form-item>
             <el-form-item v-else label="提供人（内部）" prop="providerUserIds">
               <el-select v-model="form.data.providerUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索，可多选" style="width: 100%">
-                <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+                <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -215,6 +215,7 @@
 </template>
 
 <script setup lang="ts" name="EcoCapability">
+import { fmtUser } from '@/utils/trustspace/format';
 import { listCapability, getCapability, addCapability, editCapability, toggleCapability } from '@/api/trustspace/capability';
 import type { TsCapabilityBo, TsCapabilityQuery, TsCapabilityVo } from '@/api/trustspace/capability/types';
 import { listPartner } from '@/api/trustspace/partner';

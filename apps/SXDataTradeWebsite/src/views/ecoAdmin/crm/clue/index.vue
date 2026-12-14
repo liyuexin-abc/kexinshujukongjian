@@ -137,7 +137,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：线索（来源渠道、行业标签、可靠度评级、状态流）+ 跟进记录。数据权限复用部门数据范围：<b>普通业务员 = 本部门 / 本人，管理员 = 全局</b>。线索转化商机 = 生成商机并回写线索状态，全程留痕。
     </div>
 
@@ -169,7 +169,7 @@
           <el-col :span="24"><el-form-item label="线索说明（需求意向）" prop="intention"><el-input v-model="form.data.intention" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="客户需求详情、决策链、时间要求…" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="form.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" :disabled="!!form.data.clueId && !canReassign" placeholder="默认本人">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
         </el-row>
@@ -217,7 +217,7 @@
             <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.clueStatus)">{{ dictLabel(ts_clue_status, detail.data.clueStatus) }}</span><span v-if="detail.data.overdueLevel !== 'NONE'" :class="overdueClass(detail.data.overdueLevel)" class="ml-2">{{ detail.data.idleDays }} 天未跟进</span></div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">下次跟进</div><div class="ts-desc__value">{{ fmtTime(detail.data.nextFollowTime) || '—' }}</div></div>
             <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">线索描述</div><div class="ts-desc__value pre-wrap">{{ detail.data.intention }}</div></div>
-            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）<el-link v-if="detail.data.canEdit && canReassign" v-hasPermi="['ts:clue:reassign']" type="primary" :underline="false" class="ml-2" @click="openReassign">改派</el-link></div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}<el-link v-if="detail.data.canEdit && canReassign" v-hasPermi="['ts:clue:reassign']" type="primary" :underline="false" class="ml-2" @click="openReassign">改派</el-link></div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">录入</div><div class="ts-desc__value">{{ detail.data.createByName || '—' }} · {{ fmtTime(detail.data.createTime) }}</div></div>
           </div>
 
@@ -259,7 +259,7 @@
       <div v-if="detail.data" class="ts-desc mb-4">
         <div class="ts-desc__item"><div class="ts-desc__label">线索名称</div><div class="ts-desc__value">{{ detail.data.clueName }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.clueStatus)">{{ dictLabel(ts_clue_status, detail.data.clueStatus) }}</span></div></div>
-        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">可靠度</div><div class="ts-desc__value"><span class="ts-tag" :class="levelClass(detail.data.clueLevel)">{{ detail.data.clueLevel }} 级</span></div></div>
       </div>
       <el-form ref="followRef" :model="follow.data" :rules="followRules" label-position="top">
@@ -298,7 +298,7 @@
           <el-col :span="12"><el-form-item label="竞争对手" prop="competitors"><el-input v-model="convert.data.competitors" maxlength="200" placeholder="选填" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="协同人" prop="memberUserIds">
             <el-select v-model="convert.data.memberUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索，最多 5 人" style="width: 100%">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
         </el-row>
@@ -326,7 +326,7 @@
       <el-form label-position="top">
         <el-form-item label="新负责人">
           <el-select v-model="reassign.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" placeholder="输入姓名搜索" style="width: 100%">
-            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+            <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -346,7 +346,7 @@ import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { useConfirmAction, usePageList } from '@/hooks/trustspace';
-import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
+import { fmtAmount, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
 import type { FormInstance, FormRules } from 'element-plus';
 

@@ -27,8 +27,8 @@
 
     <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="tab" class="library-tabs" @tab-change="onTabChange">
-        <el-tab-pane name="ACTIVE"><template #label>需求列表<span v-if="tab === 'ACTIVE' && total" class="ml-1">（{{ total }}）</span></template></el-tab-pane>
-        <el-tab-pane name="CONVERTED"><template #label>已转化<span v-if="stats.toClue" class="ml-1">（{{ stats.toClue }}）</span></template></el-tab-pane>
+        <el-tab-pane name="ACTIVE"><template #label>需求列表<span v-if="tab === 'ACTIVE' && total" class="ts-tabs__count">{{ total }}</span></template></el-tab-pane>
+        <el-tab-pane name="CONVERTED"><template #label>已转化<span v-if="stats.toClue" class="ts-tabs__count">{{ stats.toClue }}</span></template></el-tab-pane>
       </el-tabs>
       <div class="scope-row">
         <span class="ts-tag">当前数据范围：{{ userStore.deptName || '本人' }}{{ userStore.deptName ? '（本部门）' : '' }}</span>
@@ -99,7 +99,7 @@
         <el-table-column label="需求名称" min-width="220">
           <template #default="{ row }">
             <b class="link ts-cell-title" @click="openDetail(row)">{{ row.demandName }}</b>
-            <span v-if="row.tags" class="ts-cell-sub">{{ splitTags(row.tags).join(' · ') }}</span>
+           <span v-if="row.tags" class="ts-cell-sub">{{ splitTags(row.tags).join(' · ') }}</span>
           </template>
         </el-table-column>
         <el-table-column label="行业" width="96">
@@ -129,7 +129,7 @@
         </el-table-column>
         <el-table-column label="超市 / 线索" width="150">
           <template #default="{ row }">
-            <span v-if="row.shelfStatus" :class="pillClass(row.shelfStatus)">{{ shelfLabel(row.shelfStatus) }}</span>
+           <span v-if="row.shelfStatus" :class="pillClass(row.shelfStatus)">{{ shelfLabel(row.shelfStatus) }}</span>
             <span v-else class="text-gray-400">未发布</span>
             <el-link v-if="row.clueNo" type="primary" :underline="false" class="ts-cell-sub" @click="goClue(row)">{{ row.clueNo }}</el-link>
           </template>

@@ -134,7 +134,7 @@
             <div class="ts-desc__item"><div class="ts-desc__label">项目编号</div><div class="ts-desc__value">{{ detail.data.projectNo }}</div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">客户</div><div class="ts-desc__value">{{ detail.data.customerName }}</div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">订单 / 金额</div><div class="ts-desc__value">{{ detail.data.orderNo }} · {{ fmtAmount(detail.data.signAmount) }} 元</div></div>
-            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}</div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">计划 / 实际</div><div class="ts-desc__value">{{ detail.data.planStartDate }} ~ {{ detail.data.planEndDate }} / {{ detail.data.actualEndDate || '—' }}</div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">结项</div><div class="ts-desc__value">{{ fmtTime(detail.data.closeTime) }} {{ detail.data.closeDesc || '' }}</div></div>
           </div>
@@ -168,7 +168,7 @@ import { confirmAcceptance, confirmClose, getProject, listProject } from '@/api/
 import type { TsProjectQuery, TsProjectVo } from '@/api/trustspace/project/types';
 import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
-import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
+import { fmtAmount, fmtTime, fmtUser } from '@/utils/trustspace/format';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();

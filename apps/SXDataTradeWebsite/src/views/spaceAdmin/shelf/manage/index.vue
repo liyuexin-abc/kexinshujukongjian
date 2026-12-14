@@ -23,7 +23,7 @@
         <div class="ts-page-head__desc page-head__desc">本空间全部数据资源、数据产品与数据需求的上架 / 审批 / 下架一站式管理；待审批对象置顶，管理员可在行内直接审核。</div>
       </div>
       <div class="ts-page-head__extra">
-        <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+       <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelfAudit:export']" @click="handleExportAudit">导出审批清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:export']" @click="handleExport">导出上架清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:add', 'ts:shelf:batchAdd']" type="primary" @click="picker.visible = true">+ 发起上架</el-button>
@@ -32,9 +32,9 @@
 
     <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="tab" @tab-change="onTabChange">
-        <el-tab-pane name="RESOURCE"><template #label>数据资源<el-badge v-if="pendingCount.RESOURCE" :value="pendingCount.RESOURCE" class="ml-1" /></template></el-tab-pane>
-        <el-tab-pane name="PRODUCT"><template #label>数据产品<el-badge v-if="pendingCount.PRODUCT" :value="pendingCount.PRODUCT" class="ml-1" /></template></el-tab-pane>
-        <el-tab-pane name="DEMAND"><template #label>数据需求<el-badge v-if="pendingCount.DEMAND" :value="pendingCount.DEMAND" class="ml-1" /></template></el-tab-pane>
+        <el-tab-pane name="RESOURCE"><template #label>数据资源<span v-if="pendingCount.RESOURCE" class="ts-tabs__count ts-tabs__count--warn">{{ pendingCount.RESOURCE }}</span></template></el-tab-pane>
+        <el-tab-pane name="PRODUCT"><template #label>数据产品<span v-if="pendingCount.PRODUCT" class="ts-tabs__count ts-tabs__count--warn">{{ pendingCount.PRODUCT }}</span></template></el-tab-pane>
+        <el-tab-pane name="DEMAND"><template #label>数据需求<span v-if="pendingCount.DEMAND" class="ts-tabs__count ts-tabs__count--warn">{{ pendingCount.DEMAND }}</span></template></el-tab-pane>
       </el-tabs>
 
       <!-- ============ 资源 / 产品 ============ -->
@@ -107,7 +107,7 @@
           <el-table-column prop="shelfStatus" label="状态" width="100" sortable="custom">
             <template #default="{ row }">
               <span :class="pillClass(row.shelfStatus)">{{ dictLabel(ts_shelf_status, row.shelfStatus) }}</span>
-              <span v-if="isPending(row)" class="ts-cell-sub">待审批 · {{ row.lastApplyType === 'OFF' ? '下架申请' : '上架申请' }}<template v-if="row.lastApplicantName"> · {{ row.lastApplicantName }}</template></span>
+             <span v-if="isPending(row)" class="ts-cell-sub">待审批 · {{ row.lastApplyType === 'OFF' ? '下架申请' : '上架申请' }}<template v-if="row.lastApplicantName"> · {{ row.lastApplicantName }}</template></span>
             </template>
           </el-table-column>
           <el-table-column prop="shelfTime" label="上架时间" width="150" sortable="custom">

@@ -21,10 +21,10 @@
     <div class="ts-card ts-card--tabs table-card">
       <el-tabs v-model="roleTab" @tab-change="onRoleChange">
         <el-tab-pane name="">
-          <template #label>全部伙伴<span v-if="tabCount['']" class="tab-count">（{{ tabCount[''] }}）</span></template>
+          <template #label>全部伙伴<span v-if="tabCount['']" class="ts-tabs__count">{{ tabCount[''] }}</span></template>
         </el-tab-pane>
         <el-tab-pane v-for="d in ts_partner_role" :key="d.value" :name="d.value">
-          <template #label>{{ d.label }}<span v-if="tabCount[d.value]" class="tab-count">（{{ tabCount[d.value] }}）</span></template>
+          <template #label>{{ d.label }}<span v-if="tabCount[d.value]" class="ts-tabs__count">{{ tabCount[d.value] }}</span></template>
         </el-tab-pane>
       </el-tabs>
 
@@ -105,7 +105,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：贡献值 = 一期订单（Phase1OrderGateway 聚合）+ 手工录入贡献 + 评级 + 任务验收；评级与贡献记录写入合作记录（ts_partner_coop_log），分级调整写入评级流水（ts_partner_level_log）并同步伙伴档案「价值标签」。
     </div>
 
@@ -392,7 +392,6 @@ const saveLevel = async () => {
   }
 }
 .ts-filter { margin-bottom: 12px; }
-.tab-count { color: var(--el-text-color-secondary); font-weight: 400; }
 .link { cursor: pointer; &:hover { color: var(--el-color-primary); } }
 .mt-4 { margin-top: 16px; }
 .text-warning { color: var(--el-color-warning); }

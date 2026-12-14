@@ -17,10 +17,10 @@
         <div v-if="d" class="flex items-center gap-2 mt-1">
           <span class="ts-tag ts-tag--grey">{{ d.resourceCode }}</span>
           <span class="ts-tag">{{ dictLabel(ts_resource_type, d.resourceType) }}</span>
-          <span v-if="d.visitCount >= HOT_THRESHOLD" class="ts-tag ts-tag--success">高频使用</span>
+         <span v-if="d.visitCount >= HOT_THRESHOLD" class="ts-tag ts-tag--success">高频使用</span>
           <span v-else-if="d.visitCount > 0" class="ts-tag ts-tag--warning">近期活跃</span>
           <span class="ts-tag ts-tag--grey">{{ industryOf(d.industryCode)?.name || d.categoryL1 || '—' }}</span>
-          <span v-if="d.spaceShelfStatus" :class="pillClass(d.spaceShelfStatus)">{{ shelfLabel(d.spaceShelfStatus) }}</span>
+         <span v-if="d.spaceShelfStatus" :class="pillClass(d.spaceShelfStatus)">{{ shelfLabel(d.spaceShelfStatus) }}</span>
         </div>
       </div>
       <div class="ts-page-head__extra">
@@ -50,7 +50,7 @@
           <div class="ts-card__title">业务含义说明</div>
           <div class="rd-desc">{{ d.businessDesc || '—' }}</div>
           <el-tabs v-model="tab" class="mt-2">
-            <el-tab-pane :label="`字段清单 (${d.fields.length})`" name="fields">
+            <el-tab-pane name="fields"><template #label>字段清单<span v-if="d.fields.length" class="ts-tabs__count">{{ d.fields.length }}</span></template>
               <el-table :data="d.fields" size="small" class="ts-table" max-height="360">
                 <el-table-column type="index" width="50" />
                 <el-table-column prop="fieldName" label="字段名" min-width="160" />
@@ -84,7 +84,7 @@
           <div class="ts-card__title">质量与热度</div>
           <div class="rd-kv"><span>安全等级</span><span class="ts-tag" :class="secClass(d.securityLevel)">{{ dictLabel(ts_security_level, d.securityLevel) }}</span></div>
           <div class="rd-kv"><span>热度标签</span><span>
-            <span v-if="d.visitCount >= HOT_THRESHOLD" class="ts-tag ts-tag--success">高频使用</span>
+           <span v-if="d.visitCount >= HOT_THRESHOLD" class="ts-tag ts-tag--success">高频使用</span>
             <span v-else-if="d.visitCount > 0" class="ts-tag ts-tag--warning">近期活跃</span>
             <span v-else class="text-gray-400">—</span>
           </span></div>

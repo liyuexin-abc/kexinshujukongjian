@@ -142,7 +142,7 @@
       </div>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       设计说明：商机（阶段 pipeline、金额、赢单概率、来源线索）+ 阶段 / 跟进记录。赢单概率随阶段自动取默认值（<b>10 / 40 / 60 / 80 / 100%</b>），可在变更阶段时人工修正；赢单须关联一期订单，赢单后一键生成交付项目。内部协同：商机下所有沟通记录对「本部门 + 授权协同人」可见。
     </div>
 
@@ -162,12 +162,12 @@
           <el-col :span="12"><el-form-item label="预计签约" prop="expectedSignDate"><el-date-picker v-model="form.data.expectedSignDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="负责人" prop="ownerUserId">
             <el-select v-model="form.data.ownerUserId" filterable remote :remote-method="searchUsers" :loading="userLoading" :disabled="!!form.data.opportunityId && !canReassign" placeholder="默认本人">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="协同人" prop="memberUserIds">
             <el-select v-model="form.data.memberUserIds" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="最多 5 人" style="width: 100%">
-              <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+              <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
             </el-select>
           </el-form-item></el-col>
           <el-col :span="24"><el-form-item label="竞争对手 / 商机说明" prop="competitors"><el-input v-model="form.data.competitors" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="竞争对手、商机背景说明…" /></el-form-item></el-col>
@@ -214,7 +214,7 @@
       <div v-if="detail.data" class="ts-desc mb-4">
         <div class="ts-desc__item"><div class="ts-desc__label">商机名称</div><div class="ts-desc__value">{{ detail.data.opportunityName }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span></div></div>
-        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+        <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">协同人</div><div class="ts-desc__value">{{ assistNames || '—' }}</div></div>
       </div>
       <el-form label-position="top" @submit.prevent="doFollow">
@@ -252,7 +252,7 @@
             <div class="ts-desc__item"><div class="ts-desc__label">预计金额</div><div class="ts-desc__value"><b>{{ fmtAmount(detail.data.expectedAmount) }}</b> 元<span class="text-gray-400 ml-2">加权 {{ fmtAmount(detail.data.weightedAmount) }} 元</span></div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">赢单概率</div><div class="ts-desc__value">{{ detail.data.winRate }}%<span class="text-gray-400 ml-2">预计签约 {{ detail.data.expectedSignDate }}</span></div></div>
             <div class="ts-desc__item"><div class="ts-desc__label">当前阶段</div><div class="ts-desc__value"><span :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span></div></div>
-            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ detail.data.ownerName }}（{{ detail.data.ownerDeptName || '—' }}）</div></div>
+            <div class="ts-desc__item"><div class="ts-desc__label">负责人</div><div class="ts-desc__value">{{ fmtUser(detail.data.ownerName, detail.data.ownerDeptName) }}</div></div>
             <div class="ts-desc__item ts-desc__item--full">
               <div class="ts-desc__label">协同人</div>
               <div class="ts-desc__value">
@@ -323,7 +323,7 @@
       <el-form label-position="top">
         <el-form-item label="协同人（最多 5 人）">
           <el-select v-model="members.ids" multiple filterable remote :remote-method="searchUsers" :loading="userLoading" :multiple-limit="5" placeholder="输入姓名搜索" style="width: 100%">
-            <el-option v-for="u in userOptions" :key="u.userId" :label="`${u.nickName}（${u.deptName || u.userName}）`" :value="u.userId" />
+            <el-option v-for="u in userOptions" :key="u.userId" :label="fmtUser(u.nickName, u.deptName || u.userName)" :value="u.userId" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -420,7 +420,7 @@ import type { TsClueVo } from '@/api/trustspace/clue/types';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { INDUSTRIES, pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
-import { fmtAmount, fmtTime } from '@/utils/trustspace/format';
+import { fmtAmount, fmtTime, fmtUser } from '@/utils/trustspace/format';
 import { useUserStore } from '@/store/modules/user';
 import type { FormInstance, FormRules } from 'element-plus';
 import OrderPicker from './orderPicker.vue';

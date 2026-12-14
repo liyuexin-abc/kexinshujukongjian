@@ -141,7 +141,7 @@
       </el-table>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：健康度 = 按期交付 / 延期 / 风险标记综合判定（健康 = 进行中且无延期无风险）；基于 ts_project + 里程碑实时聚合（独立统计 SQL），不依赖线索 / 商机列表口径；导出 Excel 按当前周期 / 维度 / 状态 / 关键字筛选。</span>
     </div>
   </div>

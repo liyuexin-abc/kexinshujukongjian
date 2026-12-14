@@ -87,7 +87,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <b>设计说明：</b>新建申请审批流 <b>SpaceApplyWorkflow</b>（一期 Warm-Flow 审批引擎复用）；审核通过后系统自动创建子空间档案、开通门户与运营中心并授予负责人「管理员」角色。全程留痕，支持驳回意见。
     </div>
 

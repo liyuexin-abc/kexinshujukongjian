@@ -116,7 +116,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <b>设计说明：</b>子空间 = 新增空间维度表 <b>ts_space</b>（空间标识 / 名称 / 主题色 / 运营主体 / 状态）。「预置 7 类」以初始化数据交付；自建子空间走「创建申请 → 平台审核 → 自动开通门户 + 运营中心」流程，不涉及基础支撑平台改造。
     </div>
 

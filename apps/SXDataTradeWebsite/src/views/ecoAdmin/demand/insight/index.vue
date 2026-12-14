@@ -156,7 +156,7 @@
       </div>
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：统计直接基于需求库（ts_demand）与一期交易数据实时聚合；热点分析报告由规则模板自动生成，「生成需求热点分析报告」可生成正式 PDF（报告中心 · 专题模板）。</span>
     </div>
 

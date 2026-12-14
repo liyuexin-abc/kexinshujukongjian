@@ -147,7 +147,7 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <div class="ts-tip-bar">
+    <div class="ts-tip-bar ts-tip-bar--dev">
       <span>设计说明：<b>ts_capability</b> 一张表统一承载内部 / 生态能力（cap_source 区分）；生态能力的提供方 = 生态主体档案引用，与「生态能力目录」同源，避免两套数据。字段：名称 / 类型 / 服务内容 / 提供人（内部）或提供方（生态）/ 场景标签 / 合作方式。</span>
     </div>
 
