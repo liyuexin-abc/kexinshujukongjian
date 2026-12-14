@@ -1,21 +1,21 @@
 # 07 K8S 无状态 Service 部署说明
 
 > 项目：山西（太原）可信数据空间 · 二期 ｜ 用途：代码可行性验证 ｜ 版本 v1.0 ｜ 2026-12-13 ｜ 编制：AI研发（架构师）
-> 清单文件：`deploy/k8s/*.yaml`（4 个文件 / 13 个对象）；镜像构建：`backend/ruoyi-admin/Dockerfile`（后端，RuoYi 原生）、`deploy/docker/frontend/Dockerfile` + `nginx.conf`（前端，本次新增）。已做 YAML 结构校验；集群侧 `kubectl apply --dry-run=server` 需在目标集群执行。
+> 清单文件：`deploy/k8s/*.yaml`（4 个文件 / 13 个对象）；镜像构建：`backend/kexinshujukongjian-admin/Dockerfile`（后端，RuoYi 原生）、`deploy/docker/frontend/Dockerfile` + `nginx.conf`（前端，本次新增）。已做 YAML 结构校验；集群侧 `kubectl apply --dry-run=server` 需在目标集群执行。
 
 ## 一、无状态性论证（为什么可以用 Deployment 而不是 StatefulSet）
 
 | 状态类型 | 二期处理 | 证据 |
 | --- | --- | --- |
-| 登录会话 | Sa-Token 会话存 Redis（`Authorization:login:*`） | `ruoyi-common-satoken` + `spring.data.redis`；任意副本可校验 token |
+| 登录会话 | Sa-Token 会话存 Redis（`Authorization:login:*`） | `kexinshujukongjian-common-satoken` + `spring.data.redis`；任意副本可校验 token |
 | 验证码 | Redis `global:captcha_codes:{uuid}` | 登录流程跨副本可用 |
 | 附件 / Logo / Banner | S3 对象存储（`sys_oss_config`） | `AttachmentService` 只存 `oss_id`，下载走 `/resource/oss/download/{ossId}` |
 | 报告文件（PDF/DOCX） | `TS_REPORT_STORE=oss` 时落对象存储 | ConfigMap 固定 `oss`；`local` 模式仅限单机 dev |
 | 业务编号序列 | 数据库 `ts_seq` 行锁自增 | 多副本并发安全 |
-| 分布式锁 / 幂等 | lock4j（Redisson）/ `ruoyi-common-idempotent`（Redis） | — |
+| 分布式锁 / 幂等 | lock4j（Redisson）/ `kexinshujukongjian-common-idempotent`（Redis） | — |
 | 定时任务（经营日汇总 T+1、逾期扫描） | SnailJob 客户端注册到调度中心，或 `@Scheduled` + lock4j 防重复 | 多副本不会重复执行（锁） |
-| 站内消息 SSE | 连接落在某个副本；消息经 Redis 发布订阅广播（`ruoyi-common-sse`） | 无需会话粘滞；Ingress/Nginx 关闭缓冲即可 |
-| 本地写盘 | 仅日志 `/ruoyi/server/logs`、临时 `/ruoyi/server/temp` | 挂 `emptyDir`，日志建议 stdout + 采集 |
+| 站内消息 SSE | 连接落在某个副本；消息经 Redis 发布订阅广播（`kexinshujukongjian-common-sse`） | 无需会话粘滞；Ingress/Nginx 关闭缓冲即可 |
+| 本地写盘 | 仅日志 `/kexinshujukongjian/server/logs`、临时 `/kexinshujukongjian/server/temp` | 挂 `emptyDir`，日志建议 stdout + 采集 |
 | 前端 | 纯静态 dist + Nginx 反代 | 完全无状态 |
 
 结论：**后端与前端均为无状态服务**，使用 `Deployment + ClusterIP Service + HPA + PDB`；PostgreSQL / 金仓、Redis、对象存储为外部有状态依赖（集群外或独立 StatefulSet / 云服务），不在本清单范围。
@@ -43,8 +43,8 @@
 
 ```bash
 # 后端（RuoYi 原生 Dockerfile，JDK 17 Liberica）
-cd backend && mvn -B -q -DskipTests package -pl ruoyi-admin -am
-docker build -t registry.example.com/trustspace/backend:2.0.0 -f ruoyi-admin/Dockerfile ruoyi-admin
+cd backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am
+docker build -t registry.example.com/trustspace/backend:2.0.0 -f kexinshujukongjian-admin/Dockerfile kexinshujukongjian-admin
 # 前端（多阶段：node:20-alpine 构建 → nginx-unprivileged 托管；构建上下文为仓库根）
 cd .. && docker build -t registry.example.com/trustspace/frontend:2.0.0 -f deploy/docker/frontend/Dockerfile .
 docker push registry.example.com/trustspace/backend:2.0.0 && docker push registry.example.com/trustspace/frontend:2.0.0

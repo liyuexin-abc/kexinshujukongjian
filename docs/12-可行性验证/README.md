@@ -11,7 +11,8 @@
 | 5 | 代码本地部署说明 | [`05-代码本地部署说明.md`](05-代码本地部署说明.md) | 从零到自检通过，含常见问题 |
 | 6 | 一二期项目合并说明 | [`06-一二期项目合并说明.md`](06-一二期项目合并说明.md) | 前端回填 Monorepo、6 个后端对接点、同域 / 分域部署、检查清单 |
 | 7 | K8S 无状态 Service yaml | [`../../deploy/k8s/`](../../deploy/k8s/)（00 配置 / 10 后端 / 20 前端 / 30 Ingress+NetworkPolicy，13 个对象）+ [`../../deploy/docker/frontend/`](../../deploy/docker/frontend/)（前端镜像 Dockerfile + nginx.conf）；说明 [`07-K8S无状态Service.md`](07-K8S无状态Service.md) | YAML 已结构校验；`kubectl --dry-run=server` 需在目标集群执行 |
+| 8 | 测试环境配置文件 | [`08-测试环境配置/`](08-测试环境配置/)（`application-test.yml`、`test.env.example`、`.env.test`）；说明 [`08-测试环境配置说明.md`](08-测试环境配置说明.md) | 事实源在代码仓（后端 `application-test.yml` + Maven profile `test`，前端 `.env.test` + `build:test`），此处为归档副本；口令类无缺省必须环境变量注入 |
 
 相关：`docs/03`（架构规范）、`docs/05`（数据字典，按 DDL）、`docs/06`（接口契约）、`docs/07`（部署说明）、`docs/08`（金仓兼容）、`docs/09`（缺陷与回归记录）。
 
-伴随代码变更：`backend/ruoyi-admin/src/main/resources/application.yml` 的 `security.excludes` 放行 `/actuator/health/**`（K8S 探针），对外仍由 Nginx / Ingress 屏蔽 `/actuator`。
+伴随代码变更：`backend/kexinshujukongjian-admin/src/main/resources/application.yml` 的 `security.excludes` 放行 `/actuator/health/**`（K8S 探针），对外仍由 Nginx / Ingress 屏蔽 `/actuator`。

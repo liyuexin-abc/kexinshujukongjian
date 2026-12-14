@@ -1,7 +1,7 @@
 # 标题：      deploy/k8s/10-backend.yaml
-# 功能：      二期后端（ruoyi-admin.jar）无状态 Deployment + ClusterIP Service + HPA + PDB
+# 功能：      二期后端（kexinshujukongjian-admin.jar）无状态 Deployment + ClusterIP Service + HPA + PDB
 # 说明：      无状态前提：会话在 Redis、附件在对象存储、报告 TS_REPORT_STORE=oss、无本地文件依赖，可任意副本数。
-#             镜像由 backend/ruoyi-admin/Dockerfile 构建（EXPOSE 8080 / 28080，ENTRYPOINT 读 JAVA_OPTS）。
+#             镜像由 backend/kexinshujukongjian-admin/Dockerfile 构建（EXPOSE 8080 / 28080，ENTRYPOINT 读 JAVA_OPTS）。
 #             探针使用 Spring Boot Actuator（application.yml 已暴露 /actuator/health，Ingress 层屏蔽外网访问）。
 # 当前版本：   1.0   创建信息：AI研发（架构师） 2026-12-13
 apiVersion: apps/v1
@@ -42,7 +42,7 @@ spec:
                   matchLabels:
                     app: trustspace-backend
       securityContext:
-        runAsNonRoot: false            # 基础镜像以 root 运行写 /ruoyi/server/logs；如需非 root 请改镜像 USER 并挂 emptyDir
+        runAsNonRoot: false            # 基础镜像以 root 运行写 /kexinshujukongjian/server/logs；如需非 root 请改镜像 USER 并挂 emptyDir
       containers:
         - name: backend
           image: registry.example.com/trustspace/backend:2.0.0   # ★ 替换为实际镜像仓库
@@ -101,9 +101,9 @@ spec:
                 command: ["sh", "-c", "sleep 10"]   # 等 Endpoint 摘除后再收到 SIGTERM，避免滚动更新 502
           volumeMounts:
             - name: logs
-              mountPath: /ruoyi/server/logs
+              mountPath: /kexinshujukongjian/server/logs
             - name: tmp
-              mountPath: /ruoyi/server/temp
+              mountPath: /kexinshujukongjian/server/temp
       volumes:
         - name: logs
           emptyDir: {}

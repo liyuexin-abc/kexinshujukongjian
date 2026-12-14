@@ -71,13 +71,13 @@ runs:
 
     - name: Build
       shell: bash
-      run: cd backend && mvn -B -q -DskipTests package -pl ruoyi-admin -am
+      run: cd backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am
 
     - name: Boot + API smoke
       shell: bash
       run: |
         cd backend
-        (java -Xms512m -Xmx1g -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev > boot.log 2>&1 &)
+        (java -Xms512m -Xmx1g -jar kexinshujukongjian-admin/target/kexinshujukongjian-admin.jar --spring.profiles.active=dev > boot.log 2>&1 &)
         for i in $(seq 1 60); do grep -q "Started DromaraApplication" boot.log && break; sleep 3; done
         grep -q "Started DromaraApplication" boot.log || { echo "::error::backend failed to start"; tail -80 boot.log; exit 1; }
         python3 script/smoke/smoke_space_flow.py || { tail -80 boot.log; exit 1; }

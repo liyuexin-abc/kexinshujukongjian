@@ -19,7 +19,7 @@ git add .github && git commit -m "ci: 更新 GitHub Actions 入口" && git push
 ## 本地等价检查
 ```bash
 # 后端（需本地 PG/Redis，见 docs/00）
-cd backend && mvn -B -q -DskipTests package -pl ruoyi-admin -am && python3 script/smoke/smoke_space_flow.py
+cd backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am && python3 script/smoke/smoke_space_flow.py
 # 前端
 pnpm --filter sx-data-trade-website build && cd apps/SXDataTradeWebsite && npx vue-tsc --noEmit
 ```

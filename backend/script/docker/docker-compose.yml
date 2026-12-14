@@ -98,9 +98,9 @@ services:
     privileged: true
     network_mode: "host"
 
-  ruoyi-server1:
-    image: ruoyi/ruoyi-server:5.6.1
-    container_name: ruoyi-server1
+  kexinshujukongjian-server1:
+    image: kexinshujukongjian/kexinshujukongjian-server:5.6.1
+    container_name: kexinshujukongjian-server1
     environment:
       # 时区上海
       TZ: Asia/Shanghai
@@ -108,15 +108,15 @@ services:
       SNAIL_PORT: 28080
     volumes:
       # 配置文件
-      - /docker/server1/logs/:/ruoyi/server/logs/
+      - /docker/server1/logs/:/kexinshujukongjian/server/logs/
       # skywalking 探针
-#      - /docker/skywalking/agent/:/ruoyi/skywalking/agent
+#      - /docker/skywalking/agent/:/kexinshujukongjian/skywalking/agent
     privileged: true
     network_mode: "host"
 
-  ruoyi-server2:
-    image: ruoyi/ruoyi-server:5.6.1
-    container_name: ruoyi-server2
+  kexinshujukongjian-server2:
+    image: kexinshujukongjian/kexinshujukongjian-server:5.6.1
+    container_name: kexinshujukongjian-server2
     environment:
       # 时区上海
       TZ: Asia/Shanghai
@@ -124,27 +124,27 @@ services:
       SNAIL_PORT: 28081
     volumes:
       # 配置文件
-      - /docker/server2/logs/:/ruoyi/server/logs/
+      - /docker/server2/logs/:/kexinshujukongjian/server/logs/
       # skywalking 探针
-#      - /docker/skywalking/agent/:/ruoyi/skywalking/agent
+#      - /docker/skywalking/agent/:/kexinshujukongjian/skywalking/agent
     privileged: true
     network_mode: "host"
 
-  ruoyi-monitor-admin:
-    image: ruoyi/ruoyi-monitor-admin:5.6.1
-    container_name: ruoyi-monitor-admin
+  kexinshujukongjian-monitor-admin:
+    image: kexinshujukongjian/kexinshujukongjian-monitor-admin:5.6.1
+    container_name: kexinshujukongjian-monitor-admin
     environment:
       # 时区上海
       TZ: Asia/Shanghai
     volumes:
       # 配置文件
-      - /docker/monitor/logs/:/ruoyi/monitor/logs
+      - /docker/monitor/logs/:/kexinshujukongjian/monitor/logs
     privileged: true
     network_mode: "host"
 
-  ruoyi-snailjob-server:
-    image: ruoyi/ruoyi-snailjob-server:5.6.1
-    container_name: ruoyi-snailjob-server
+  kexinshujukongjian-snailjob-server:
+    image: kexinshujukongjian/kexinshujukongjian-snailjob-server:5.6.1
+    container_name: kexinshujukongjian-snailjob-server
     environment:
       # 时区上海
       TZ: Asia/Shanghai
@@ -152,6 +152,6 @@ services:
       - "8800:8800"
       - "17888:17888"
     volumes:
-      - /docker/snailjob/logs/:/ruoyi/snailjob/logs
+      - /docker/snailjob/logs/:/kexinshujukongjian/snailjob/logs
     privileged: true
     network_mode: "host"

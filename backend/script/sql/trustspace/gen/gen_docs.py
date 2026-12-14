@@ -6,7 +6,7 @@
 产出：
   docs/04-权限矩阵.md     ← gen_menu_dict.py 的 ROLES / MENUS（菜单树 × 7 角色，按钮权限字符）
   docs/05-数据字典.md     ← 01~03_schema_*.sql + modules/*_schema.sql 的 create table + comment on（64 张表、字段、注释）
-  docs/06-接口契约总表.md ← 扫描 ruoyi-trustspace 下 *Controller.java 的 @RequestMapping/@XxxMapping/@SaCheckPermission
+  docs/06-接口契约总表.md ← 扫描 kexinshujukongjian-trustspace 下 *Controller.java 的 @RequestMapping/@XxxMapping/@SaCheckPermission
 重新生成：python3 gen/gen_docs.py（修改菜单/字典/DDL/Controller 后必须重跑并一并提交）
 
 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SQL_DIR = os.path.join(HERE, '..')
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..'))
 DOCS = os.path.join(ROOT, 'docs')
-JAVA_ROOT = os.path.join(ROOT, 'backend', 'ruoyi-modules', 'ruoyi-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace')
+JAVA_ROOT = os.path.join(ROOT, 'backend', 'kexinshujukongjian-modules', 'kexinshujukongjian-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace')
 HEAD = '> 本文件由 `backend/script/sql/trustspace/gen/gen_docs.py` 自动生成，**请勿手改**；修改源（菜单生成器 / DDL / Controller）后重新运行生成器。\n\n'
 
 spec = importlib.util.spec_from_file_location('gmd', os.path.join(HERE, 'gen_menu_dict.py'))

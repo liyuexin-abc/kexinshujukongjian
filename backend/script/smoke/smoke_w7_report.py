@@ -430,8 +430,8 @@ def main():
     resp = mgr2.s.post(base + '/trustspace/project/stat/export', headers=mgr2._h(), data={'period': 'YEAR'})
     ok('ts_manager2 project/stat/export → 403', '"code":403' in resp.text, resp.text[:80])
     # 导出守卫：临时降低不可行（常量），改为 SQL 造数 5001 条过重 → 用 EXPORT_MAX_ROWS 常量 + 文案存在性校验（ts_seller 不可见）
-    guard_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'ruoyi-modules', 'ruoyi-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsProjectStatService.java'), encoding='utf-8').read()
-    perf_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'ruoyi-modules', 'ruoyi-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsPerfService.java'), encoding='utf-8').read()
+    guard_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kexinshujukongjian-modules', 'kexinshujukongjian-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsProjectStatService.java'), encoding='utf-8').read()
+    perf_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'kexinshujukongjian-modules', 'kexinshujukongjian-trustspace', 'src', 'main', 'java', 'org', 'dromara', 'trustspace', 'insight', 'service', 'TsPerfService.java'), encoding='utf-8').read()
     ok('导出守卫：两个导出端点均含 EXPORT_MAX_ROWS=5000 + 「导出结果超过 5000 行，请缩小筛选范围」', 'EXPORT_MAX_ROWS = 5000' in guard_src and '导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围' in guard_src
        and 'EXPORT_MAX_ROWS = 5000' in perf_src and '导出结果超过 " + EXPORT_MAX_ROWS + " 行，请缩小筛选范围' in perf_src)
 

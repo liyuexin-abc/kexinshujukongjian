@@ -4,7 +4,7 @@
     "body": [
       "/**",
       " * @date $CURRENT_YEAR-$CURRENT_MONTH-$CURRENT_DATE",
-      " * @author xxxx",
+      " * @author 蚂蚁",
       " * xxxx接口描述",
       " */",
       "export const getList = (query?: any): AxiosPromise<DemoVO[]> => {",
