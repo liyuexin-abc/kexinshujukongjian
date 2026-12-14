@@ -342,9 +342,17 @@
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="detail.data?.canEdit">
-          <el-button v-if="canTerminate" v-hasPermi="['ts:project:terminate']" type="danger" plain @click="terminate.visible = true">终止项目</el-button>
-          <el-button v-hasPermi="['ts:project:edit']" :type="detail.data?.riskFlag === '1' ? 'default' : 'warning'" plain @click="openRisk">{{ detail.data?.riskFlag === '1' ? '解除风险' : '标记风险' }}</el-button>
-          <el-button v-hasPermi="['ts:project:edit']" @click="openForm(detail.data!)">编辑</el-button>
+          <!-- R8-C（UA-70）：编辑 / 标记风险 / 终止项目 收进「更多」，footer 只留 关闭 + 更多 + 1 个主操作 -->
+          <el-dropdown v-hasPermi="['ts:project:edit']" trigger="click" class="ts-dialog__more" @command="onDetailMore">
+            <el-button>更多<el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="edit">编辑项目</el-dropdown-item>
+                <el-dropdown-item command="risk">{{ detail.data?.riskFlag === '1' ? '解除风险' : '标记风险' }}</el-dropdown-item>
+                <el-dropdown-item v-if="canTerminate" command="terminate" divided><span class="text-danger">终止项目</span></el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <!-- 四态主操作：待交付 → 新建计划；交付中 → 发起验收；已交付 → 发起结项；已结项 / 已终止 → 只读 -->
           <el-button v-if="detail.data!.projectStatus === 'PENDING'" v-hasPermi="['ts:project:plan']" type="primary" @click="openMilestone()">+ 新建计划</el-button>
           <el-button v-else-if="['IN_PROGRESS', 'DELAYED'].includes(detail.data!.projectStatus) && detail.data!.acceptanceStatus !== 'PENDING'" v-hasPermi="['ts:project:acceptance']" type="primary" @click="openAccept(detail.data!, 'ACCEPT')">发起验收</el-button>
@@ -358,7 +366,7 @@
     <el-dialog v-model="srcOpp.visible" class="ts-dialog ts-dialog--md project-src-opp-dialog" align-center destroy-on-close append-to-body>
       <template #header>
         <div class="ts-dialog__head">
-          <b class="ts-dialog__head-title">来源商机 · {{ srcOpp.data?.opportunityNo || '' }}{{ srcOpp.data ? ` · ${srcOpp.data.opportunityName}` : '' }}</b>
+          <b class="ts-dialog__head-title">来源商机<template v-if="srcOpp.data"> · {{ srcOpp.data.opportunityName }}<span class="ts-dialog__head-sub">{{ srcOpp.data.opportunityNo }}</span></template></b>
           <span class="ts-dialog__head-tags"><span class="ts-tag ts-tag--grey">只读</span></span>
         </div>
       </template>
@@ -449,7 +457,7 @@
       <div v-else>确认解除该项目的风险标记？</div>
       <template #footer>
         <el-button @click="risk.visible = false">取消</el-button>
-        <el-button type="primary" :loading="risk.saving" :disabled="risk.flag && !risk.desc.trim()" @click="doRisk">确定</el-button>
+        <el-button type="primary" :loading="risk.saving" :disabled="risk.flag && !risk.desc.trim()" @click="doRisk">{{ risk.flag ? '确认标记' : '确认解除' }}</el-button>
       </template>
     </el-dialog>
 
@@ -772,6 +780,11 @@ const saveMinutesForm = async () => {
 
 // ---------------------------------------------------------------- 风险 / 验收 / 结项 / 终止
 const risk = reactive({ visible: false, saving: false, flag: true, desc: '' });
+const onDetailMore = (cmd: string) => {
+  if (cmd === 'edit') openForm(detail.data!);
+  else if (cmd === 'risk') openRisk();
+  else if (cmd === 'terminate') terminate.visible = true;
+};
 const openRisk = () => { risk.flag = detail.data!.riskFlag !== '1'; risk.desc = ''; risk.visible = true; };
 const doRisk = async () => {
   risk.saving = true;

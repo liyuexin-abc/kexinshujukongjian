@@ -120,14 +120,14 @@
     </div>
 
     <!-- 072 画像详情弹窗 -->
-    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--lg customer-detail-dialog customer-detail-drawer" align-center destroy-on-close>
+    <el-dialog v-model="detail.visible" class="ts-dialog ts-dialog--xl customer-detail-dialog customer-detail-drawer" align-center destroy-on-close>
       <template #header><span class="el-dialog__title">客户需求画像 · {{ detail.data?.customerName || '' }}</span></template>
       <template v-if="detail.data">
-        <div class="ts-two-col" style="--ts-aside-w: 340px">
-          <!-- 左：基本档案 -->
+        <div class="ts-two-col" style="--ts-aside-w: 300px">
+          <!-- 左：基本档案（R8-C UA-79：弹窗 lg→xl、侧栏 340→300、label 88→104，避免 3 列 desc 被压成 3 行） -->
           <div>
             <div class="ts-section-title mt-0">基本档案</div>
-            <div class="ts-desc" style="--ts-desc-label-w: 88px">
+            <div class="ts-desc" style="--ts-desc-label-w: 104px">
               <div class="ts-desc__item"><div class="ts-desc__label">主体名称</div><div class="ts-desc__value"><b>{{ detail.data.customerName }}</b></div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">行业</div><div class="ts-desc__value">{{ detail.data.industryName || industryOf(detail.data.industryCode)?.name || '—' }}</div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">企业规模</div><div class="ts-desc__value">{{ detail.data.companyScale || '—' }}</div></div>

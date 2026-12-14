@@ -210,7 +210,7 @@
 
     <!-- 跟进记录（不改阶段） -->
     <el-dialog v-model="follow.visible" class="ts-dialog ts-dialog--md" align-center destroy-on-close append-to-body>
-      <template #header><span class="el-dialog__title">商机跟进<template v-if="detail.data"> · {{ detail.data.opportunityNo }}</template></span></template>
+      <template #header><span class="el-dialog__title">新增跟进记录<template v-if="detail.data"> · {{ detail.data.opportunityNo }}</template></span></template>
       <div v-if="detail.data" class="ts-desc mb-4">
         <div class="ts-desc__item"><div class="ts-desc__label">商机名称</div><div class="ts-desc__value">{{ detail.data.opportunityName }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">当前状态</div><div class="ts-desc__value"><span :class="pillClass(detail.data.stage)">{{ dictLabel(ts_opp_stage, detail.data.stage) }}</span></div></div>
@@ -294,12 +294,20 @@
         </template>
       </div>
       <template #footer>
+        <!-- R8-C（UA-70）：footer 收敛为「关闭 ｜ 更多▾（编辑 / 变更阶段 / 标记输单）｜ 跟进记录 ｜ 标记赢单」 -->
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="detail.data?.canEdit">
-          <el-button v-hasPermi="['ts:opportunity:edit']" @click="openForm(detail.data!)">编辑</el-button>
-          <el-button v-hasPermi="['ts:opportunity:push']" type="danger" @click="openLose(detail.data!)">标记输单</el-button>
-          <el-button v-hasPermi="['ts:opportunity:push']" @click="openStage(detail.data!)">变更阶段</el-button>
-          <el-button v-hasPermi="['ts:opportunity:push']" @click="openFollow">+ 跟进记录</el-button>
+          <el-dropdown v-hasPermi="['ts:opportunity:push']" trigger="click" class="ts-dialog__more" @command="onDetailMore">
+            <el-button>更多<el-icon class="el-icon--right"><arrow-down /></el-icon></el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="edit">编辑商机</el-dropdown-item>
+                <el-dropdown-item command="stage">变更阶段</el-dropdown-item>
+                <el-dropdown-item command="lose" divided><span class="text-danger">标记输单</span></el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button v-hasPermi="['ts:opportunity:push']" @click="openFollow">新增跟进记录</el-button>
           <el-button v-hasPermi="['ts:opportunity:push']" type="primary" @click="openWin(detail.data!)">标记赢单</el-button>
         </template>
       </template>
@@ -373,7 +381,7 @@
     <el-dialog v-model="srcClue.visible" class="ts-dialog ts-dialog--md opp-src-clue-dialog" align-center destroy-on-close append-to-body>
       <template #header>
         <div class="ts-dialog__head">
-          <b class="ts-dialog__head-title">来源线索 · {{ srcClue.data?.clueNo || '' }}{{ srcClue.data ? ` · ${srcClue.data.clueName}` : '' }}</b>
+          <b class="ts-dialog__head-title">来源线索<template v-if="srcClue.data"> · {{ srcClue.data.clueName }}<span class="ts-dialog__head-sub">{{ srcClue.data.clueNo }}</span></template></b>
           <span class="ts-dialog__head-tags"><span class="ts-tag ts-tag--grey">只读</span></span>
         </div>
       </template>
@@ -610,6 +618,12 @@ const openDetail = async (id: number | string) => { detail.visible = true; follo
 const follow = reactive({ visible: false });
 const followContent = ref('');
 const followSaving = ref(false);
+const onDetailMore = (cmd: string) => {
+  const d = detail.data!;
+  if (cmd === 'edit') openForm(d);
+  else if (cmd === 'stage') openStage(d);
+  else if (cmd === 'lose') openLose(d);
+};
 const openFollow = () => { followContent.value = ''; follow.visible = true; };
 const doFollow = async () => {
   if (!followContent.value.trim() || !detail.data) return;

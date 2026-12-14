@@ -700,6 +700,10 @@
     color: var(--el-text-color-regular);
     background: var(--el-fill-color-light);
   }
+  &--primary {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
   &--success {
     color: var(--el-color-success);
     background: var(--el-color-success-light-9);
@@ -956,9 +960,20 @@
     font-size: 16px;
     font-weight: 600;
     color: var(--el-text-color-primary);
+    line-height: 22px;
+    // R8-C（UA-71）：长标题最多 2 行再省略，不再单行截断；编号 / 对象名请放 .ts-dialog__head-sub
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    word-break: break-all;
+    min-width: 0;
+    .ts-dialog__head-sub {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--el-text-color-secondary);
+      margin-left: 6px;
+    }
   }
   &-tags {
     display: inline-flex;
