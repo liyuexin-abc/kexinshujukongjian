@@ -43,6 +43,8 @@
           <el-form ref="formRef" :model="form" :rules="rules" label-width="120px" class="wizard__form" @submit.prevent>
             <!-- 第 1 步 基本信息 -->
             <div v-show="step === 0">
+              <!-- R9 UA-52：分区标题「主体信息 / 联系人」；联系人区 3 列 → 2 列 -->
+              <div class="wizard__section">主体信息</div>
               <el-row :gutter="20">
                 <el-col :span="12"><el-form-item label="主体名称" prop="subjectName"><el-input v-model="form.subjectName" maxlength="100" placeholder="营业执照登记名称" /></el-form-item></el-col>
                 <el-col :span="12"><el-form-item label="统一社会信用代码" prop="creditCode"><el-input v-model="form.creditCode" maxlength="18" placeholder="18 位" @input="form.creditCode = form.creditCode.toUpperCase()" /></el-form-item></el-col>
@@ -52,13 +54,17 @@
                 <el-col :span="12"><el-form-item label="成立日期" prop="establishDate"><el-date-picker v-model="form.establishDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
                 <el-col :span="24"><el-form-item label="注册地址" prop="registerAddress"><el-input v-model="form.registerAddress" maxlength="200" /></el-form-item></el-col>
                 <el-col :span="24"><el-form-item label="经营范围" prop="businessScope"><el-input v-model="form.businessScope" type="textarea" :rows="3" maxlength="1000" show-word-limit /></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.contactName" maxlength="30" /></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.contactPhone" maxlength="11" /></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="form.contactEmail" maxlength="60" /></el-form-item></el-col>
+              </el-row>
+              <div class="wizard__section">联系人</div>
+              <el-row :gutter="20">
+                <el-col :span="12"><el-form-item label="联系人" prop="contactName"><el-input v-model="form.contactName" maxlength="30" /></el-form-item></el-col>
+                <el-col :span="12"><el-form-item label="联系电话" prop="contactPhone"><el-input v-model="form.contactPhone" maxlength="11" /></el-form-item></el-col>
+                <el-col :span="12"><el-form-item label="联系邮箱" prop="contactEmail"><el-input v-model="form.contactEmail" maxlength="60" /></el-form-item></el-col>
               </el-row>
             </div>
             <!-- 第 2 步 资质上传 -->
             <div v-show="step === 1">
+              <div class="wizard__section">资质材料</div>
               <el-form-item label="营业执照" prop="licenseOssIds" required>
                 <file-upload v-model="license" :limit="2" :file-size="20" :file-type="['pdf', 'png', 'jpg', 'jpeg']" />
                 <div class="form-hint">必传：营业执照扫描件（pdf / png / jpg，≤20MB）。上传成功后此处会显示文件名</div>
@@ -71,6 +77,7 @@
             </div>
             <!-- 第 3 步 身份选择 -->
             <div v-show="step === 2">
+              <div class="wizard__section">入驻身份</div>
               <el-form-item label="申请身份" prop="applyRole">
                 <div class="roles">
                   <div v-for="o in PARTNER_ROLE_OPTIONS" :key="o.value" class="role" :class="{ 'is-active': form.applyRole === o.value }" @click="form.applyRole = o.value">
@@ -305,14 +312,20 @@ watch(slug, () => { form.slug = slug.value; if (loggedIn.value) loadMine(); }, {
   .progress { padding: 12px; &__head { flex-wrap: wrap; gap: 6px 10px; } }
 }
 /* R6 换肤：步骤条激活色 / 上传区 / 我的申请表格 → --sp-brand*（版式不动） */
+.wizard__section { margin: 4px 0 14px; padding-left: 10px; font-size: 15px; font-weight: 600; color: var(--sp-text); border-left: 3px solid var(--sp-brand); line-height: 20px; &:not(:first-child) { margin-top: 20px; } }
 .wizard__steps, .progress__steps {
+  :deep(.el-step__title) { font-size: 13px; }
+  :deep(.el-step__description) { font-size: 12px; }
   :deep(.el-step__head.is-process), :deep(.el-step__head.is-success), :deep(.el-step__head.is-finish) { color: var(--sp-brand); border-color: var(--sp-brand); }
   :deep(.el-step__title.is-process), :deep(.el-step__title.is-success), :deep(.el-step__title.is-finish) { color: var(--sp-brand); }
   :deep(.el-step__head.is-process .el-step__icon) { background: var(--sp-brand); color: var(--sp-card-bg); border-color: var(--sp-brand); }
   :deep(.el-step__line) { background: var(--sp-border-light); }
   :deep(.el-step__title.is-wait), :deep(.el-step__head.is-wait) { color: var(--sp-text-secondary); border-color: var(--sp-border); }
 }
+// R9 UA-52：表单 label 13px / 步骤条标题 13px；分区标题 wizard__section
 .wizard__form {
+  :deep(.el-form-item__label) { font-size: 13px; color: var(--sp-text-regular); }
+  &.el-form .el-input, &.el-form .el-select, &.el-form .el-date-editor { font-size: 13px; }
   :deep(.upload-file .el-button) { background: var(--sp-brand-light); border-color: var(--sp-brand-lighter); color: var(--sp-brand); }
   :deep(.upload-file .el-button:hover) { background: var(--sp-brand); border-color: var(--sp-brand); color: var(--sp-card-bg); }
   :deep(.upload-file-list .el-upload-list__item), :deep(.upload-file-list li) { border-color: var(--sp-border-light); border-radius: 8px; }

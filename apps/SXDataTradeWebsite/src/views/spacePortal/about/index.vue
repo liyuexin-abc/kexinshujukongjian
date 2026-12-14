@@ -23,12 +23,12 @@
           <h2 class="blk__title">空间定位</h2>
           <p class="blk__text">{{ d.config.positioning || d.config.intro || '暂无介绍' }}</p>
           <p v-if="d.config.positioning && d.config.intro" class="blk__text blk__text--sub">{{ d.config.intro }}</p>
+          <!-- R9 UA-51：信息块 4+1 孤块 → 「生效时间 / 门户发布」合并为一块，4 列整行 -->
           <div class="blk__kv">
             <div><span>运营主体</span><b>{{ d.config.operatorSubject || '—' }}</b></div>
             <div><span>空间负责人</span><b data-testid="about-contact">{{ d.contactName || '—' }}<template v-if="d.contactPhone"> · {{ d.contactPhone }}</template></b></div>
             <div><span>空间编码</span><b>{{ d.config.spaceCode }}</b></div>
-            <div><span>生效时间</span><b>{{ fmtDate(d.config.effectiveTime) }}</b></div>
-            <div><span>门户发布</span><b>{{ fmtDate(d.config.publishTime) }}</b></div>
+            <div><span>生效 / 门户发布</span><b>{{ fmtDate(d.config.effectiveTime) }} <i class="blk__kv-sep">/</i> {{ fmtDate(d.config.publishTime) }}</b></div>
           </div>
         </section>
         <section v-if="d.config.stats" class="stats">
@@ -57,7 +57,7 @@
         </section>
         <section v-if="d.strategicPartners.length" class="blk">
           <h2 class="blk__title">战略与核心伙伴</h2>
-          <div class="pgrid"><partner-card v-for="p in d.strategicPartners" :key="p.partnerId" :item="p" @open="openPartner" /></div>
+          <div class="pgrid" :class="{ 'pgrid--2': d.strategicPartners.length % 3 === 1 && d.strategicPartners.length % 2 === 0 }"><partner-card v-for="p in d.strategicPartners" :key="p.partnerId" :item="p" @open="openPartner" /></div>
         </section>
         <section class="cta">
           <div><div class="cta__title">加入{{ d.config.spaceName }}</div><div class="cta__desc">成为数据商 / 服务商，发布产品、响应需求、共建行业数据生态</div></div>
@@ -157,12 +157,15 @@ watch(slug, fetch, { immediate: true });
 .blk { padding: 28px; background: #fff; border-radius: 12px; border: 1px solid var(--sp-border-light);
   &__title { position: relative; margin: 0 0 16px; padding-left: 14px; font-size: 20px; font-weight: 600; color: var(--sp-text); &::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--sp-brand-gradient); } }
   &__text { margin: 0; font-size: 15px; line-height: 1.9; color: var(--sp-text-regular); &--sub { margin-top: 10px; color: var(--sp-text-secondary); font-size: 14px; } }
-  &__kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; div { padding: 12px 14px; border-radius: 8px; background: var(--sp-brand-light); display: flex; flex-direction: column; gap: 4px; } span { font-size: 12px; color: var(--sp-text-secondary); } b { font-size: 14px; color: var(--sp-text); font-weight: 600; } } }
-.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; &__item { padding: 18px; border-radius: 12px; background: #fff; border: 1px solid var(--sp-border-light); text-align: center; b { display: block; font-size: 26px; color: var(--sp-brand); font-weight: 700; } span { font-size: 12px; color: var(--sp-text-secondary); } } }
+  &__kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; div { padding: 12px 14px; border-radius: 8px; background: var(--sp-brand-light); display: flex; flex-direction: column; gap: 4px; } span { font-size: 13px; color: var(--sp-text-secondary); } b { font-size: 14px; color: var(--sp-text); font-weight: 600; } }
+  &__kv-sep { font-style: normal; color: var(--sp-text-secondary); font-weight: 400; margin: 0 2px; } }
+// R9 UA-51：统计卡标签 11/12 → 13px，卡 padding 20，数字与标签间距 4
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; &__item { padding: 20px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--sp-border-light); text-align: center; b { display: block; font-size: 26px; line-height: 1.2; color: var(--sp-brand); font-weight: 700; margin-bottom: 4px; } span { font-size: 13px; color: var(--sp-text-secondary); } } }
 .sources { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; &__item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 8px; background: var(--sp-page-bg); border: 1px solid var(--sp-border-light); font-size: 14px; color: var(--sp-text); } &__idx { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--sp-brand); color: #fff; font-size: 12px; flex-shrink: 0; } }
 .adv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .adv { padding: 16px; border-radius: 8px; background: var(--sp-brand-light); &__title { font-weight: 600; color: var(--sp-brand-dark); margin-bottom: 6px; } &__desc { font-size: 13px; color: var(--sp-text-regular); line-height: 1.7; } }
-.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+// R9 UA-51：伙伴卡 3 列固定 → 伙伴数为 4 / 2 时用 2 列，其余 3 列（避免 3+1 孤卡）
+.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; &--2 { grid-template-columns: repeat(2, 1fr); } }
 .cta { display: flex; align-items: center; justify-content: space-between; padding: 28px 32px; border-radius: 12px; background: var(--sp-hero-gradient); color: #fff;
   &__title { font-size: 22px; font-weight: 600; margin-bottom: 6px; } &__desc { font-size: 14px; opacity: 0.9; }
   &__btn.el-button { background: #fff; border-color: #fff; color: var(--sp-brand-dark); padding: 0 32px; height: 44px; } }
