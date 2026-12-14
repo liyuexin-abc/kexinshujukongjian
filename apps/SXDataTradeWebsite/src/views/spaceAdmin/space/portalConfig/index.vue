@@ -10,9 +10,10 @@
               保留 e2e 选择器：.page-head button（保存配置 / 发布）、「门户标题」el-form-item、.banner-row + input[placeholder*=标题|链接] + .el-upload-list__item、「添加 Banner」、.col-row（第 2 个按钮 = 下移、.el-switch）、.el-transfer-panel、.empty-tip。
               R7 F-3：新增「空间资讯」页签（只读本空间最新 5 条 + 置顶标记 + 「管理新闻 →」→ /space-admin/space/space-news）。
               2026-12-14 E-10 / U-06：新增「推荐产品 / 推荐方案」页签（穿梭框 ≤6；后端 ts_space_portal_recommend_obj；门户首页区块按此展示）（架构师）
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：U-07 / D-5：「门户栏目」每行与「空间资讯」页签增加独立「预览」按钮（previewColumn → /space/{code}/{column}?preview=1），页头「预览门户效果」复用 home
     - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
     - 2026-12-14：R8-C3 UA-08/09 — Logo 独占行、简介字数提示移至编辑器底部、Banner 操作横排 + 序号并入手柄
@@ -122,6 +123,7 @@
                 <div class="ts-ops">
                   <el-button link type="primary" :disabled="i === 0" @click="moveColumn(i, -1)">上移</el-button>
                   <el-button link type="primary" :disabled="i === columns.length - 1" @click="moveColumn(i, 1)">下移</el-button>
+                  <el-button v-hasPermi="['ts:portalConfig:preview']" link type="primary" :disabled="!cfg" @click="previewColumn(c.code)">预览</el-button>
                 </div>
               </div>
             </el-tab-pane>
@@ -161,6 +163,7 @@
               <template #label>空间资讯<span class="ts-tabs__count ts-tabs__count--ratio">{{ newsTotal }}</span></template>
               <div class="pc-tab-head">
                 <span class="pc-tab-desc">门户「新闻中心」展示已发布新闻；此处只读预览本空间最新 5 条。</span>
+                <el-button v-hasPermi="['ts:portalConfig:preview']" link type="primary" :disabled="!cfg" class="pc-news-preview" @click="previewColumn('news')">预览新闻中心</el-button>
                 <el-link type="primary" :underline="false" class="pc-news-manage" @click="goNews">管理新闻 →</el-link>
               </div>
               <div v-if="newsRows.length" class="news-list">
@@ -388,10 +391,12 @@ const publish = async () => {
     publishing.value = false;
   }
 };
-const preview = () => {
+/** U-07 / D-5：按栏目独立预览（栏目 code 与门户子路由同名：home / trade / demand / merchant / news / about / join） */
+const previewColumn = (column: string) => {
   const code = (cfg.value?.spaceCode || spaceStore.currentSpace?.spaceCode || '').toLowerCase();
-  if (code) window.open(`/space/${code}/home?preview=1`, '_blank');
+  if (code) window.open(`/space/${code}/${column || 'home'}?preview=1`, '_blank');
 };
+const preview = () => previewColumn('home');
 const switchSpace = (id: string) => spaceStore.setCurrentSpace(id);
 
 watch(() => spaceStore.currentSpaceId, () => Promise.all([load(), loadNews()]));
