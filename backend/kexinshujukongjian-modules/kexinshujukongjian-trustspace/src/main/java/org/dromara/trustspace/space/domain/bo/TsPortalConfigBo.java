@@ -12,6 +12,7 @@ import java.util.List;
  * 门户配置保存 Bo（配置 + Banner + 推荐伙伴一体提交）
  * <p>
  * 版本：v2.0.0-m1  创建：AI研发（W1）  日期：2026-12-11
+ * 修改记录：2026-12-14 架构师 E-10 recommendProductIds / recommendSolutionIds
  *
  * @author 蚂蚁
  */
@@ -35,6 +36,12 @@ public class TsPortalConfigBo {
     private List<BannerItem> banners;
     @Size(max = 6, message = "推荐伙伴最多 6 个")
     private List<Long> recommendPartnerIds;
+
+    /** E-10：推荐产品（一期产品 ID，须本空间在架）≤6，null = 不改 */
+    private List<Long> recommendProductIds;
+
+    /** E-10：推荐方案（ts_solution.solution_id，须已发布）≤6，null = 不改 */
+    private List<Long> recommendSolutionIds;
 
     @Data
     public static class BannerItem {

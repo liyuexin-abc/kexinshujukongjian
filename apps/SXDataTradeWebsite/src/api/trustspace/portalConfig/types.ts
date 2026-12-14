@@ -53,6 +53,19 @@ export interface TsPortalConfigVo {
   editable?: boolean;
   banners: TsPortalBannerVo[];
   recommends: TsPortalRecommendVo[];
+  /** E-10：推荐产品 / 推荐方案 */
+  recommendProducts?: TsPortalRecommendObjVo[];
+  recommendSolutions?: TsPortalRecommendObjVo[];
+}
+
+/** E-10：推荐对象（PRODUCT 一期产品 / SOLUTION 场景方案） */
+export interface TsPortalRecommendObjVo {
+  objType: 'PRODUCT' | 'SOLUTION';
+  objId: number | string;
+  objName?: string;
+  subName?: string;
+  sortNo?: number;
+  valid?: boolean;
 }
 
 export interface TsPortalBannerItem {
@@ -70,4 +83,7 @@ export interface TsPortalConfigBo {
   columnsJson?: string;
   banners?: TsPortalBannerItem[];
   recommendPartnerIds?: (number | string)[];
+  /** E-10 */
+  recommendProductIds?: (number | string)[];
+  recommendSolutionIds?: (number | string)[];
 }

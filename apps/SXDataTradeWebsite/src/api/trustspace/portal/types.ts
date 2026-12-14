@@ -242,6 +242,10 @@ export interface PortalHomeVo {
   latestDemands: PortalDemandVo[];
   recommendPartners: PortalPartnerVo[];
   solutions: PortalSolutionVo[];
+  /** E-10：运营推荐产品（空 = 未配置，前端回落 hotProducts） */
+  recommendProducts?: PortalTradeItemVo[];
+  /** E-10：solutions 是否来自运营推荐 */
+  solutionsRecommended?: boolean;
   advantages: PortalAdvantageVo[];
 }
 

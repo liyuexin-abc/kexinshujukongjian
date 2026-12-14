@@ -24,6 +24,10 @@ public class TsPortalHomeVo implements Serializable {
     private List<TsPortalDemandVo> latestDemands;
     private List<TsPortalPartnerVo> recommendPartners;
     private List<TsSolutionVo> solutions;
+    /** E-10：运营推荐产品（按配置顺序，仅在架；空 = 未配置，前端回落热门产品） */
+    private List<TsPortalTradeItemVo> recommendProducts;
+    /** E-10：solutions 是否来自运营推荐配置（false = 本行业最新发布） */
+    private Boolean solutionsRecommended;
     private List<AdvantageVo> advantages;
 
     @Data

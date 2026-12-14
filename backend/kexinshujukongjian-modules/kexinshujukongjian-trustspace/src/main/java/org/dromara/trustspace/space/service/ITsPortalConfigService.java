@@ -20,4 +20,7 @@ public interface ITsPortalConfigService {
 
     /** 发布：刷新 publish_time（保存即生效，发布仅作为版本标记） */
     void publish(Long spaceId);
+
+    /** E-10：推荐对象列表（PRODUCT / SOLUTION，带名称与有效性，按 sortNo） */
+    java.util.List<org.dromara.trustspace.space.domain.vo.TsPortalConfigVo.RecommendObjVo> listRecommendObjs(Long spaceId, String objType);
 }

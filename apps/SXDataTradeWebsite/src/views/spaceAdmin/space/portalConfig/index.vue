@@ -6,10 +6,10 @@
   说明：      数据来源 GET/PUT /trustspace/space/portal/{spaceId}、PUT /publish；伙伴候选 GET /trustspace/partner/list（W3，只读）。
   说明（UI）：【阶段 2 UI】按墨刀 _materials/ui/modao/space/007_P04-门户配置.png：ts-page-head「子空间门户配置」+ 右侧「发布 / 保存配置 / 预览门户效果」→
               单张 ts-card「配置信息」（右上 选择子空间 + 生效状态 pill）→ 区块「基础与主题」（label-position=top 4 列：空间名称 / 标识 / 门户状态 / 门户标题 / 域名 / 标语 / Logo；主题色方案色块）
-              → 页签「轮播图管理 n/5 ｜ 门户栏目 ｜ 推荐数商 n/6」→ ts-tip-bar 设计说明。
+              → 页签「轮播图管理 n/5 ｜ 门户栏目 ｜ 推荐数商 n/6 ｜ 推荐产品 n/6 ｜ 推荐方案 n/6 ｜ 空间资讯」→ ts-tip-bar 设计说明。
               保留 e2e 选择器：.page-head button（保存配置 / 发布）、「门户标题」el-form-item、.banner-row + input[placeholder*=标题|链接] + .el-upload-list__item、「添加 Banner」、.col-row（第 2 个按钮 = 下移、.el-switch）、.el-transfer-panel、.empty-tip。
               R7 F-3：新增「空间资讯」页签（只读本空间最新 5 条 + 置顶标记 + 「管理新闻 →」→ /space-admin/space/space-news）。
-              TODO(UI)：稿中「推荐产品 / 推荐方案」页签无对应接口，本轮不做 → 回报【需架构师】。
+              2026-12-14 E-10 / U-06：新增「推荐产品 / 推荐方案」页签（穿梭框 ≤6；后端 ts_space_portal_recommend_obj；门户首页区块按此展示）（架构师）
   当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
@@ -136,6 +136,26 @@
               </el-transfer>
             </el-tab-pane>
 
+            <!-- E-10 / U-06（2026-12-14）：推荐产品 / 推荐方案 —— 候选 = 本空间在架产品 / 已发布场景方案，各 ≤6；门户首页区块按此顺序展示 -->
+            <el-tab-pane name="recProduct">
+              <template #label>推荐产品<span class="ts-tabs__count ts-tabs__count--ratio">{{ recProductIds.length }}/6</span></template>
+              <div class="pc-tab-head"><span class="pc-tab-desc">推荐产品 ≤6，候选 = 本空间<b>在架</b>数据产品；门户首页「推荐产品」区块按此顺序展示，未配置时回落为热门产品（按成交量）。</span></div>
+              <el-transfer v-model="recProductIds" :data="productOptions" :props="{ key: 'objId', label: 'label' }" :titles="['在架产品', '门户推荐']" filterable filter-placeholder="搜索产品" :button-texts="['移除', '推荐']" @change="(v) => onRecObjChange(v, (x) => (recProductIds = x), '推荐产品')">
+                <template #default="{ option }">
+                  <span class="flex items-center gap-1">{{ option.label }}<span v-if="option.sub" class="ts-cell-sub ml-1">{{ option.sub }}</span><span v-if="option.invalid" class="ts-tag ts-tag--grey ml-1">已下架</span></span>
+                </template>
+              </el-transfer>
+            </el-tab-pane>
+            <el-tab-pane name="recSolution">
+              <template #label>推荐方案<span class="ts-tabs__count ts-tabs__count--ratio">{{ recSolutionIds.length }}/6</span></template>
+              <div class="pc-tab-head"><span class="pc-tab-desc">推荐方案 ≤6，候选 = 已发布的场景解决方案（全平台）；门户首页「场景解决方案」区块按此顺序展示，未配置时回落为本行业最新发布 4 条。</span></div>
+              <el-transfer v-model="recSolutionIds" :data="solutionOptions" :props="{ key: 'objId', label: 'label' }" :titles="['已发布方案', '门户推荐']" filterable filter-placeholder="搜索方案" :button-texts="['移除', '推荐']" @change="(v) => onRecObjChange(v, (x) => (recSolutionIds = x), '推荐方案')">
+                <template #default="{ option }">
+                  <span class="flex items-center gap-1">{{ option.label }}<span v-if="option.sub" class="ts-cell-sub ml-1">{{ option.sub }}</span><span v-if="option.invalid" class="ts-tag ts-tag--grey ml-1">已下架</span></span>
+                </template>
+              </el-transfer>
+            </el-tab-pane>
+
             <!-- R7 W1 F-3：空间资讯（只读：本空间最新 5 条 + 置顶标记；管理在「子空间新闻」页） -->
             <el-tab-pane name="news">
               <template #label>空间资讯<span class="ts-tabs__count ts-tabs__count--ratio">{{ newsTotal }}</span></template>
@@ -167,6 +187,10 @@
 <script setup lang="ts" name="SpacePortalConfig">
 import { listPartner } from '@/api/trustspace/partner';
 import { getPortalConfig, publishPortalConfig, savePortalConfig } from '@/api/trustspace/portalConfig';
+import { listShelfItem } from '@/api/trustspace/shelf';
+import type { TsShelfItemVo } from '@/api/trustspace/shelf/types';
+import { listPublishedSolutions } from '@/api/trustspace/reslib';
+import type { TsSolutionVo } from '@/api/trustspace/reslib/types';
 import { listSpaceNews } from '@/api/trustspace/space/news';
 import type { TsSpaceNewsVo } from '@/api/trustspace/space/news';
 import type { PortalColumn, TsPortalConfigVo } from '@/api/trustspace/portalConfig/types';
@@ -223,6 +247,12 @@ const columns = ref<PortalColumn[]>([]);
 const banners = ref<BannerRow[]>([]);
 const recommendIds = ref<(number | string)[]>([]);
 const partnerOptions = ref<PartnerOption[]>([]);
+/** E-10：推荐产品 / 方案（穿梭框候选 + 已选） */
+interface RecObjOption { objId: number | string; label: string; sub?: string; invalid?: boolean; disabled?: boolean }
+const recProductIds = ref<(number | string)[]>([]);
+const recSolutionIds = ref<(number | string)[]>([]);
+const productOptions = ref<RecObjOption[]>([]);
+const solutionOptions = ref<RecObjOption[]>([]);
 let bannerKey = 0;
 
 const stripHtml = (s?: string) => (s || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
@@ -256,10 +286,23 @@ const load = async () => {
   if (!sid) return;
   loading.value = true;
   try {
-    const [c, p] = await Promise.all([
+    const [c, p, prod, sol] = await Promise.all([
       getPortalConfig(sid),
-      listPartner({ pageNum: 1, pageSize: 100, spaceId: sid, coopStatusList: ['ACTIVE'] }).catch(() => ({ rows: [] as any[] }))
+      listPartner({ pageNum: 1, pageSize: 100, spaceId: sid, coopStatusList: ['ACTIVE'] }).catch(() => ({ rows: [] as any[] })),
+      listShelfItem({ pageNum: 1, pageSize: 200, spaceId: sid, objType: 'PRODUCT', shelfStatusList: ['ON'] }).catch(() => ({ rows: [] as any[] })),
+      listPublishedSolutions({ limit: 200 }).catch(() => ({ data: [] as any[] }))
     ]);
+    // E-10：候选 + 已推荐（已失效的补入并标记）
+    productOptions.value = (((prod as any).rows || []) as TsShelfItemVo[]).map((r) => ({ objId: r.objId, label: r.objName, sub: r.subjectName }));
+    recProductIds.value = (c.data.recommendProducts || []).map((r) => r.objId);
+    (c.data.recommendProducts || []).forEach((r) => {
+      if (!productOptions.value.some((o) => String(o.objId) === String(r.objId))) productOptions.value.push({ objId: r.objId, label: r.objName || `产品 ${r.objId}`, sub: r.subName, invalid: r.valid === false });
+    });
+    solutionOptions.value = (((sol as any).data || []) as TsSolutionVo[]).map((r) => ({ objId: r.solutionId, label: r.solutionName, sub: r.spaceName || r.industryName }));
+    recSolutionIds.value = (c.data.recommendSolutions || []).map((r) => r.objId);
+    (c.data.recommendSolutions || []).forEach((r) => {
+      if (!solutionOptions.value.some((o) => String(o.objId) === String(r.objId))) solutionOptions.value.push({ objId: r.objId, label: r.objName || `方案 ${r.objId}`, sub: r.subName, invalid: r.valid === false });
+    });
     cfg.value = c.data;
     form.portalTitle = c.data.portalTitle || '';
     form.themeColor = (c.data.themeColor || '#177FFF').toUpperCase();
@@ -299,6 +342,10 @@ const onDrop = (to: number) => {
   if (from < 0 || from === to) return;
   const arr = banners.value; const [m] = arr.splice(from, 1); arr.splice(to, 0, m);
 };
+/** E-10：推荐对象 ≤6 */
+const onRecObjChange = (val: (number | string)[], set: (v: (number | string)[]) => void, label: string) => {
+  if (val.length > 6) { ElMessage.warning(`${label}最多 6 个`); set(val.slice(0, 6)); }
+};
 const onRecommendChange = (val: (number | string)[]) => {
   if (val.length > 6) { ElMessage.warning('推荐数仓最多 6 个'); recommendIds.value = val.slice(0, 6); }
 };
@@ -312,7 +359,9 @@ const buildBo = () => ({
   intro: form.intro || undefined,
   columnsJson: JSON.stringify(columns.value.map((c, i) => ({ code: c.code, name: c.name, sort: i + 1, enabled: c.enabled !== false }))),
   banners: banners.value.map((b) => ({ ossId: firstOssId(b.ossIds), title: b.title?.trim() || undefined, linkUrl: b.linkUrl?.trim() || undefined })),
-  recommendPartnerIds: recommendIds.value
+  recommendPartnerIds: recommendIds.value,
+  recommendProductIds: recProductIds.value,
+  recommendSolutionIds: recSolutionIds.value
 });
 const save = async () => {
   await formRef.value?.validate();

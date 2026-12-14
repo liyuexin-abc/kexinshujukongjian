@@ -38,6 +38,10 @@ public class TsPortalConfigVo implements Serializable {
     private Boolean editable;
     private List<BannerVo> banners;
     private List<RecommendVo> recommends;
+    /** E-10：推荐产品（按 sortNo） */
+    private List<RecommendObjVo> recommendProducts;
+    /** E-10：推荐方案（按 sortNo） */
+    private List<RecommendObjVo> recommendSolutions;
 
     @Data
     public static class BannerVo implements Serializable {
@@ -49,6 +53,21 @@ public class TsPortalConfigVo implements Serializable {
         private String title;
         private String linkUrl;
         private Integer sortNo;
+    }
+
+    @Data
+    public static class RecommendObjVo implements Serializable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        /** PRODUCT / SOLUTION */
+        private String objType;
+        private Long objId;
+        private String objName;
+        /** 产品：供方名；方案：所属空间名 */
+        private String subName;
+        private Integer sortNo;
+        /** 候选仍有效（产品在架 / 方案已发布） */
+        private Boolean valid;
     }
 
     @Data

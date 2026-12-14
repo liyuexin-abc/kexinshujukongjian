@@ -5,7 +5,8 @@
               空间停用 / 不存在时渲染 PortalError。
   当前版本：   2.1
   创建信息：   AI研发（W2） 2026-12-11
-  修改记录：   2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
+  修改记录：   2026-12-14 架构师 E-10：推荐产品区块（配置时替代热门产品）+ 方案区块副标题随推荐来源
+              2026-12-13 AI研发（W2）阶段 2 UI 改版 R6：无稿页只换肤（--sp-brand* / --sp-text* / 12px 圆角，版式不动）
               2026-12-13 AI研发（W2）R7 F-3：新增「空间资讯」区块（GET /news/top?limit=3 三卡横排，无数据隐藏）
               2026-12-14 架构师 R9 UA-42/43：统计卡标签 13px；最新需求按 3 倍数截取防孤卡；资讯无封面占位改主题渐变 + 标题；方案首字方块 → 72px 图标；优势卡横排自适应高度
 -->
@@ -41,7 +42,13 @@
         </div>
       </section>
 
-      <portal-section title="热门数据产品" subtitle="按成交量排序的本空间在架产品" :more="to('trade')" :empty="!data.hotProducts.length" empty-text="暂无在架产品">
+      <!-- E-10：运营配置了推荐产品 → 「推荐产品」区块按配置顺序；否则回落「热门数据产品」 -->
+      <portal-section v-if="data.recommendProducts?.length" title="推荐产品" subtitle="空间运营方精选的数据产品" :more="to('trade')">
+        <div class="grid grid--4">
+          <trade-card v-for="p in data.recommendProducts" :key="p.itemId" :item="p" :slug="slug" />
+        </div>
+      </portal-section>
+      <portal-section v-else title="热门数据产品" subtitle="按成交量排序的本空间在架产品" :more="to('trade')" :empty="!data.hotProducts.length" empty-text="暂无在架产品">
         <div class="grid grid--4">
           <trade-card v-for="p in data.hotProducts" :key="p.itemId" :item="p" :slug="slug" />
         </div>
@@ -78,7 +85,7 @@
         </div>
       </portal-section>
 
-      <portal-section v-if="data.solutions.length" title="场景解决方案" subtitle="面向行业典型场景的数据产品组合方案">
+      <portal-section v-if="data.solutions.length" title="场景解决方案" :subtitle="data.solutionsRecommended ? '空间运营方推荐的场景解决方案' : '面向行业典型场景的数据产品组合方案'">
         <div class="grid grid--2">
           <div v-for="s in data.solutions" :key="s.solutionId" class="sol">
             <img v-if="s.archUrl" :src="s.archUrl" class="sol__img" alt="" />

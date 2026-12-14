@@ -33,6 +33,7 @@ import org.dromara.trustspace.portal.mapper.*;
 import org.dromara.trustspace.portal.service.ITsPortalPublicService;
 import org.dromara.trustspace.portal.service.support.PortalSupport;
 import org.dromara.trustspace.reslib.domain.TsPrdSpaceRel;
+import org.dromara.trustspace.reslib.domain.vo.TsSolutionVo;
 import org.dromara.trustspace.reslib.service.ITsSolutionService;
 import org.dromara.trustspace.reslib.service.support.ReslibEnricher;
 import org.dromara.trustspace.shelf.domain.TsDemandShelf;
@@ -47,6 +48,8 @@ import org.dromara.trustspace.space.domain.TsSpaceTemplate;
 import org.dromara.trustspace.space.mapper.TsSpacePortalBannerMapper;
 import org.dromara.trustspace.space.mapper.TsSpacePortalConfigMapper;
 import org.dromara.trustspace.space.mapper.TsSpacePortalRecommendMapper;
+import org.dromara.trustspace.space.service.ITsPortalConfigService;
+import org.dromara.trustspace.space.domain.vo.TsPortalConfigVo;
 import org.dromara.trustspace.space.mapper.TsSpaceTemplateMapper;
 import org.springframework.stereotype.Service;
 
@@ -85,6 +88,7 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
     private final TsSpaceTemplateMapper templateMapper;
     private final TsSpacePortalBannerMapper bannerMapper;
     private final TsSpacePortalRecommendMapper recommendMapper;
+    private final ITsPortalConfigService portalConfigService;
     private final TsPartnerMapper partnerMapper;
     private final TsDemandMapper demandMapper;
     private final TsDemandShelfMapper demandShelfMapper;
@@ -115,9 +119,28 @@ public class TsPortalPublicServiceImpl implements ITsPortalPublicService {
         List<TsPortalTradeItemVo> cards = toCards(space.getSpaceId(), items);
         cards.sort(Comparator.comparing((TsPortalTradeItemVo c) -> c.getTradeCount() == null ? 0L : c.getTradeCount()).reversed());
         vo.setHotProducts(cards.stream().limit(8).collect(Collectors.toList()));
+        // E-10：运营配置了推荐产品时，首页「推荐产品」区块按配置顺序展示（仅取仍在架的）；未配置则为空，前端回落热门产品
+        List<Long> recPids = portalConfigService.listRecommendObjs(space.getSpaceId(), "PRODUCT").stream()
+            .filter(r -> Boolean.TRUE.equals(r.getValid())).map(TsPortalConfigVo.RecommendObjVo::getObjId).collect(Collectors.toList());
+        if (!recPids.isEmpty()) {
+            Map<Long, TsPortalTradeItemVo> byObj = cards.stream().collect(Collectors.toMap(TsPortalTradeItemVo::getObjId, c -> c, (a, b) -> a));
+            vo.setRecommendProducts(recPids.stream().map(byObj::get).filter(Objects::nonNull).collect(Collectors.toList()));
+        } else {
+            vo.setRecommendProducts(Collections.emptyList());
+        }
         vo.setLatestDemands(demandCards(space.getSpaceId(), null, 1, 6).getRows());
         vo.setRecommendPartners(recommendPartners(space.getSpaceId(), 6));
-        vo.setSolutions(solutionService.listPublished(space.getIndustryCode(), 4));
+        // E-10：配置了推荐方案则按配置顺序（仅已发布），否则沿用本行业最新发布 4 条
+        List<Long> recSids = portalConfigService.listRecommendObjs(space.getSpaceId(), "SOLUTION").stream()
+            .filter(r -> Boolean.TRUE.equals(r.getValid())).map(TsPortalConfigVo.RecommendObjVo::getObjId).collect(Collectors.toList());
+        if (!recSids.isEmpty()) {
+            Map<Long, TsSolutionVo> sm = solutionService.listPublished(null, 200).stream().collect(Collectors.toMap(TsSolutionVo::getSolutionId, x -> x, (a, b) -> a));
+            vo.setSolutions(recSids.stream().map(sm::get).filter(Objects::nonNull).collect(Collectors.toList()));
+            vo.setSolutionsRecommended(true);
+        } else {
+            vo.setSolutions(solutionService.listPublished(space.getIndustryCode(), 4));
+            vo.setSolutionsRecommended(false);
+        }
         vo.setAdvantages(advantages(space));
         return vo;
     }

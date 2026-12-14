@@ -13,6 +13,7 @@
 --   * 不使用 PG 专有扩展（jsonb 仅作可选扩展字段，金仓 V8R6 支持）
 --   * 金额 numeric(18,2)；比率 numeric(5,2)
 -- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+-- 修改记录：2026-12-14 架构师 §1.7b 新增 ts_space_portal_recommend_obj（E-10 推荐产品 / 推荐方案）
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -330,6 +331,23 @@ create table ts_space_portal_recommend (
 );
 create unique index uk_ts_recommend on ts_space_portal_recommend (space_id, partner_id);
 comment on table ts_space_portal_recommend is '子空间门户推荐数仓（伙伴）';
+
+-- 1.7b 门户推荐对象（E-10 / U-06，2026-12-14）：推荐产品（候选 = 本空间在架产品）/ 推荐方案（候选 = 已发布场景方案），各 ≤6
+drop table if exists ts_space_portal_recommend_obj;
+create table ts_space_portal_recommend_obj (
+    rec_id        int8          not null,
+    space_id      int8          not null,
+    obj_type      varchar(10)   not null,
+    obj_id        int8          not null,
+    sort_no       int4          not null default 0,
+    create_by     int8,
+    create_time   timestamp,
+    primary key (rec_id)
+);
+create unique index uk_ts_recommend_obj on ts_space_portal_recommend_obj (space_id, obj_type, obj_id);
+comment on table  ts_space_portal_recommend_obj          is '子空间门户推荐对象（PRODUCT 一期产品 / SOLUTION 场景方案）';
+comment on column ts_space_portal_recommend_obj.obj_type is 'PRODUCT / SOLUTION';
+comment on column ts_space_portal_recommend_obj.obj_id   is 'PRODUCT=一期产品 ID（须在本空间在架）/ SOLUTION=ts_solution.solution_id（须已发布）';
 
 -- 1.8 空间成员（运营中心「空间成员管理」）
 drop table if exists ts_space_member;
