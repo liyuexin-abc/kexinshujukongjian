@@ -421,12 +421,17 @@ public class TsPerfService {
         if (rows.isEmpty()) {
             return;
         }
+        // U-10/E-11：姓名与所属团队分列（原「姓名（部门）」拼接改为 dimName + deptName）
         Map<String, String> names = new HashMap<>();
+        Map<String, String> depts = new HashMap<>();
         jdbc.query("select u.user_id, u.nick_name, d.dept_name from sys_user u left join sys_dept d on d.dept_id = u.dept_id where u.del_flag = '0'", rs -> {
-            String dept = rs.getString("dept_name");
-            names.put(rs.getString("user_id"), rs.getString("nick_name") + (dept == null ? "" : "（" + dept + "）"));
+            names.put(rs.getString("user_id"), rs.getString("nick_name"));
+            depts.put(rs.getString("user_id"), rs.getString("dept_name"));
         });
-        rows.values().forEach(r -> r.setDimName(names.getOrDefault(r.getDimValue(), r.getDimValue())));
+        rows.values().forEach(r -> {
+            r.setDimName(names.getOrDefault(r.getDimValue(), r.getDimValue()));
+            r.setDeptName(depts.get(r.getDimValue()));
+        });
     }
 
     private interface RowFn {

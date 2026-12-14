@@ -100,6 +100,8 @@ export interface TsPerfRowVo {
   rank?: number;
   dimValue?: string;
   dimName?: string;
+  /** U-10/E-11：OWNER 维度所属团队（sys_dept.dept_name） */
+  deptName?: string;
   color?: string | null;
   memberCount: number;
   clueCount: number;

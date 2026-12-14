@@ -28,6 +28,9 @@ public class TsPerfRowVo implements Serializable {
     private String dimValue;
     @ExcelProperty(value = "团队 / 渠道")
     private String dimName;
+    /** U-10/E-11：OWNER 维度附带所属团队（sys_dept.dept_name），其他维度为空 */
+    @ExcelProperty(value = "所属团队")
+    private String deptName;
     /** 行业维度附带主题色 */
     private String color;
     /** 团队维度：成员数（期内有线索 / 商机 / 项目的负责人去重） */

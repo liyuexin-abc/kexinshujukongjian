@@ -110,6 +110,9 @@
             </span>
           </template>
         </el-table-column>
+        <el-table-column v-if="tab === 'person'" prop="deptName" label="所属团队" min-width="120" show-overflow-tooltip>
+          <template #default="{ row }"><span v-if="row.deptName" class="ts-tag ts-tag--grey">{{ row.deptName }}</span><span v-else class="text-gray-400">—</span></template>
+        </el-table-column>
         <el-table-column v-if="tab === 'team'" prop="memberCount" label="团队人数" width="90" align="right" sortable />
         <el-table-column prop="clueCount" label="线索数" width="80" align="right" sortable />
         <el-table-column prop="oppCount" label="商机数" width="80" align="right" sortable />
