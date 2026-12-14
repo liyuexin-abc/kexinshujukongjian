@@ -13,6 +13,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
     - 2026-12-14：R8-C3 UA-08/09 — Logo 独占行、简介字数提示移至编辑器底部、Banner 操作横排 + 序号并入手柄
 -->
@@ -24,6 +25,7 @@
         <div class="ts-page-head__desc page-head__desc">每个子空间独立维护门户主题与展示内容，配置<b>保存即时生效</b>于门户端。门户栏目自由展示内容自动驱动渲染：有轮播图即展示 Banner，有推荐数商即展示数商专区。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:portalConfig:edit']" :disabled="!editable || !cfg?.configId" :loading="publishing" @click="publish">发布</el-button>
         <el-button v-hasPermi="['ts:portalConfig:edit']" :disabled="!editable" :loading="saving" @click="save">保存配置</el-button>
         <el-button v-hasPermi="['ts:portalConfig:preview']" type="primary" :disabled="!cfg" @click="preview">预览门户效果</el-button>
@@ -173,6 +175,7 @@ import { useSpaceStore } from '@/store/modules/space';
 import { fmtTime } from '@/utils/trustspace/format';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 /** ImageUpload v-model：已有图片传 [{ossId,url}]（组件直接回显，不再调 /resource/oss/listByIds，该接口需 system:oss:query）；新上传后组件回写逗号分隔 ossId 字符串 */
 type UploadModel = string | { ossId: string; url: string }[];

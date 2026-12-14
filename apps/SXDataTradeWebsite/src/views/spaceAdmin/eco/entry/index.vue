@@ -11,6 +11,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-11
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版（R6）：列表页骨架 + 审核弹窗按 025/024 改版（W3）
     - 2026-12-14：R9 UA-59：编辑弹窗联系人区 3 列 → 2 列（审核弹窗「建档设置」三项保持等宽 3 列）
     - 2026-12-13：R7 F-11：移除「+ 代录入驻」按钮与 ?action=create 新建入口，表单弹窗仅保留编辑用途（后端端点 / 权限码 ts:partnerApply:add 保留）（W3）
@@ -22,6 +23,7 @@
         <div class="ts-page-head__title page-head__title">入驻与资质审核</div>
         <div class="ts-page-head__desc page-head__desc">为数据提供方、需求方、服务商提供统一上入驻入口：在线填写信息、提交资质证明；审核通过后建立电子档案、开通账号与权限（HB-{行业}-xxxxx 编号 / 资质归档 / 授予卖方或服务商角色）。</div>
       </div>
+      <div class="ts-page-head__extra"><space-badge /></div>
     </div>
 
     <div class="ts-stat-grid" style="--ts-stat-cols: 3">
@@ -322,6 +324,7 @@
 
 <script setup lang="ts" name="EcoEntry">
 import { fmtUser } from '@/utils/trustspace/format';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 import {
   listPartnerApply,
   getPartnerApply,

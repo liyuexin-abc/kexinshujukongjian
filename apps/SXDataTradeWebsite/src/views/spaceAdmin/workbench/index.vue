@@ -9,6 +9,7 @@
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 001 重做版式（积木化，跨端入口上移页头，新增系统入口与核心指标进度）
                2026-12-14 v3.1 架构师 R8-C3 UA-04：待办列表限高内滚、入口奇数末块通栏
+               2026-12-14 v3.2 架构师 R9 UA-05：核心指标 label 单位去重；左栏补小标题与右图对齐
 -->
 <template>
   <div class="ts-page list-page">
@@ -116,8 +117,10 @@
       </div>
       <el-row :gutter="24">
         <el-col :xs="24" :lg="10">
+          <!-- R9 UA-05：左侧补同高小标题，与右侧图表标题顶对齐 -->
+          <div class="ts-block-title">指标完成度<small>相对本期目标 / 上期</small></div>
           <div v-for="(m, i) in barMetrics" :key="m.key" class="wb-bar">
-            <div class="wb-bar__head"><span>{{ m.label }}{{ unitSuffix(m) ? `（${unitSuffix(m)}）` : '' }}</span><b>{{ fmtValue(m) }}</b></div>
+            <div class="wb-bar__head"><span>{{ /[（(]/.test(m.label) || !unitSuffix(m) ? m.label : `${m.label}（${unitSuffix(m)}）` }}</span><b>{{ fmtValue(m) }}</b></div>
             <el-progress :percentage="barPercent(m)" :show-text="false" :stroke-width="8" :color="BAR_COLORS[i % BAR_COLORS.length]" />
           </div>
         </el-col>

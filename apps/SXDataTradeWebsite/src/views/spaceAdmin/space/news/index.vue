@@ -7,6 +7,7 @@
               保留 .query-card / .table-card / .table-toolbar / .page-head 类名（AppMain 内滚 + e2e_w1_shelf.py 第 15 步）。
   当前版本：   1.0
   创建信息：   AI研发（W1） 2026-12-13
+  修改记录：   2026-12-14 R9 UA-07：页头空间徽标改共享 SpaceBadge 组件；R9 UA-65：正文编辑器去固定高（240px 起自增）
 -->
 <template>
   <div class="ts-page list-page">
@@ -16,7 +17,7 @@
         <div class="ts-page-head__desc page-head__desc">维护本空间门户「新闻中心」内容：草稿 → 发布即在门户可见；可置顶（同空间 ≤3）、下线、删除（已发布需先下线）。</div>
       </div>
       <div class="ts-page-head__extra">
-        <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+        <space-badge />
         <el-button v-if="portalNewsHref" @click="openPortal">访问门户新闻</el-button>
         <el-button v-hasPermi="['ts:spaceNews:add']" type="primary" @click="openForm()">+ 新增新闻</el-button>
       </div>
@@ -129,6 +130,7 @@
 </template>
 
 <script setup lang="ts" name="SpaceNews">
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 import {
   addSpaceNews, getSpaceNews, listSpaceNews, offlineSpaceNews, publishSpaceNews, removeSpaceNews, topSpaceNews, updateSpaceNews
 } from '@/api/trustspace/space/news';

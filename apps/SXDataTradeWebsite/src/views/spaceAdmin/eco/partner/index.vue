@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-14：R9 UA-59：编辑伙伴档案联系人区 3 列 → 2 列
     - 2026-12-14：R9 UA-66（部分）：档案抽屉「资质材料 / 合作记录」为空时隐藏页签（能力档案页签保留，含跳转入口）
     - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 档案抽屉 4 页签按 035/031–034 改版（W3）
@@ -22,6 +23,7 @@
         <div class="ts-page-head__desc page-head__desc">通过审核的入驻伙伴建立完整电子档案（资质材料、账号权限、能力、交易贡献），档案信息与生态能力目录、伙伴管理同源。联系方式默认脱敏，「查看完整」将留痕。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:partner:export']" @click="handleExport">导出档案清单</el-button>
       </div>
     </div>
@@ -307,6 +309,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import type { FormInstance, FormRules } from 'element-plus';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const router = useRouter();

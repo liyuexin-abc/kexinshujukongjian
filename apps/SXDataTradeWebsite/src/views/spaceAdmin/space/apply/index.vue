@@ -12,6 +12,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版 R6（W1，仅版式）
 -->
 <template>
@@ -22,6 +23,7 @@
         <div class="ts-page-head__desc page-head__desc">审核通过后自动完成：①子空间档案创建 ②门户站点开通（动态渲染）③运营中心开通并授予空间管理员角色。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:spaceApply:add']" type="primary" @click="openForm()">+ 发起申请</el-button>
       </div>
     </div>
@@ -186,6 +188,7 @@
 </template>
 
 <script setup lang="ts" name="SpaceApply">
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 import {
   listSpaceApply,
   getSpaceApply,

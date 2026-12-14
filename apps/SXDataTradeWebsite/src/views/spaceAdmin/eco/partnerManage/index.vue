@@ -7,6 +7,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版（R6）：按 040 改为「身份页签 + 列表骨架」；贡献明细抽屉改 ts-dialog--lg.contrib-dialog（039：ts-desc + ts-table + el-timeline）（W3）
 -->
 <template>
@@ -16,6 +17,7 @@
         <div class="ts-page-head__title page-head__title">伙伴管理</div>
         <div class="ts-page-head__desc page-head__desc">分角色维度管理生态伙伴：数据提供方看数据贡献值，需求方看成单金额 / 数量，服务商看服务能力 / 次数 / 质量与稳定性。「暂停」「终止」的伙伴不可被分派任务。</div>
       </div>
+      <div class="ts-page-head__extra"><space-badge /></div>
     </div>
 
     <div class="ts-card ts-card--tabs table-card">
@@ -237,6 +239,7 @@ import { pillClass } from '@/enums/trustspace';
 import { usePageList } from '@/hooks/trustspace';
 import { parseTime } from '@/utils/ruoyi';
 import type { FormInstance, FormRules } from 'element-plus';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_partner_level, ts_coop_status, ts_partner_role } = toRefs<any>(proxy?.useDict('ts_partner_level', 'ts_coop_status', 'ts_partner_role'));

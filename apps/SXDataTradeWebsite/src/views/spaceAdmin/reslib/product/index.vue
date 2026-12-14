@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：目录只展示本空间在架对象；移除「仅看已预置」开关、已预置标签与预置入口
+               - 2026-12-14：R9 UA-07：页头空间徽标改共享 SpaceBadge 组件
                2026-12-14 v2.2 架构师 R8-C3 UA-13/14：热度并入交易列、ts-table--compact、快捷 Tab 改 ts-seg 分段切换
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/019 改版（卡片 → ts-filter + ts-table；详情抽屉 → 同页二级页）
 -->
@@ -24,7 +25,7 @@
           <div class="ts-page-head__desc page-head__desc">本空间已上架数据产品的统一分类目录与检索；详情页含核心价值、典型场景、客户评价与 API 文档，降低业务人员的沟通与培训成本。</div>
         </div>
         <div class="ts-page-head__extra">
-          <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+          <space-badge />
         </div>
       </div>
 
@@ -145,6 +146,7 @@ import { usePageList } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { ellipsis, fmtAmount, fmtCount, fmtDate, fmtPrice } from '@/utils/trustspace/format';
 import ProductDetail from './detail.vue';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_delivery_mode, ts_heat_tag } = toRefs<any>(proxy?.useDict('ts_delivery_mode', 'ts_heat_tag'));

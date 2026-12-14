@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：R7 UI 收尾：列表骨架 + 页签 + 详情 / 发布弹窗按 044/041/042/043 改版；本地 .dot-unread 保留（无对应积木）（W3）
 -->
 <template>
@@ -20,6 +21,7 @@
         <div class="ts-page-head__desc page-head__desc">平台与生态伙伴的统一沟通入口：审核结果、任务提醒、需求匹配与平台公告一站触达；点开即标记已读，顶栏角标同步更新。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:message:publish']" type="primary" @click="openPublish">+ 发布通知</el-button>
       </div>
     </div>
@@ -205,6 +207,7 @@ import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import { useTsMessageStore } from '@/store/modules/tsMessage';
 import type { FormInstance, FormRules } from 'element-plus';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const router = useRouter();

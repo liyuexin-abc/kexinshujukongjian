@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：目录只展示本空间在架对象；移除「仅看本空间已上架」开关与预置 / 便捷申请入口
+               - 2026-12-14：R9 UA-07：页头空间徽标改共享 SpaceBadge 组件
                2026-12-14 v2.2 架构师 R8-C3 UA-13/14：更新频率并入量级列、ts-table--compact、快捷 Tab 改 ts-seg 分段切换
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/017 改版（左树 + 卡片 → ts-filter + 快捷页签 + ts-table；详情抽屉 → 同页二级页）
 -->
@@ -24,7 +25,7 @@
           <div class="ts-page-head__desc page-head__desc">面向内部业务人员：本空间已上架的数据资源（数据集 / API / 文件）统一分类目录，支持关键字搜索与条件筛选，附热度辅助选型。</div>
         </div>
         <div class="ts-page-head__extra">
-          <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+          <space-badge />
         </div>
       </div>
 
@@ -150,6 +151,7 @@ import { usePageList } from '@/hooks/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { ellipsis, fmtCount, fmtDate } from '@/utils/trustspace/format';
 import ResourceDetail from './detail.vue';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_resource_type, ts_security_level, ts_update_freq, ts_data_scale } = toRefs<any>(

@@ -12,6 +12,7 @@
   当前版本：   4.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头空间徽标改共享 SpaceBadge 组件
     - 2026-12-14：R9 UA-61：驳回 / 重新上架 prompt 加 ts-msgbox--reason（480 宽 + 4 行 textarea）
     - 2026-12-14：R9 UA-12：状态速览 4+1 卡改 stat-card--compact 横排（全部置首，选中态底色）
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
@@ -25,7 +26,7 @@
         <div class="ts-page-head__desc page-head__desc">本空间全部数据资源、数据产品与数据需求的上架 / 审批 / 下架一站式管理；待审批对象置顶，管理员可在行内直接审核。</div>
       </div>
       <div class="ts-page-head__extra">
-       <span v-if="space" class="ts-tag"><span class="dotc mr-1" :style="{ background: space.themeColor }" />{{ space.spaceName }}</span>
+       <space-badge />
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelfAudit:export']" @click="handleExportAudit">导出审批清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:export']" @click="handleExport">导出上架清单</el-button>
         <el-button v-if="tab !== 'DEMAND'" v-hasPermi="['ts:shelf:add', 'ts:shelf:batchAdd']" type="primary" @click="picker.visible = true">+ 发起上架</el-button>
@@ -226,6 +227,7 @@
 </template>
 
 <script setup lang="ts" name="ShelfManage">
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 import {
   approveDemandShelf, batchApproveShelfApply, listDemandShelf, listShelfApply, listShelfItem, normalizeShelfQuery, offlineDemandShelf, offShelfItem,
   rejectDemandShelf, rejectShelfApply, SHELF_APPLY_EXPORT_URL, SHELF_ITEM_EXPORT_URL, submitShelfApply

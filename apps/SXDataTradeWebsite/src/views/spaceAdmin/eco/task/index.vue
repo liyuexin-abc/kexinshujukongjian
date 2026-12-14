@@ -10,6 +10,8 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-20：逾期行仅红「截止 + 状态」；统计卡数字统一默认色（仅逾期红）
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：R7 UI 收尾：列表骨架 + 页签 + 分派两步弹窗 + 详情弹窗组件化（本地 .stat-card / .link 等换积木）（W3）
 -->
 <template>
@@ -20,6 +22,7 @@
         <div class="ts-page-head__desc page-head__desc">支持向指定生态伙伴（或内部同事）分派任务：资料补充、方案撰写、客户对接等，跟踪受理、交付物版本与验收，实现跨组织在线协作；截止已过且未完成的任务标红为「逾期」。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:task:scan']" :loading="scanning" class="btn-overdue-scan" @click="runOverdueScan">逾期扫描</el-button>
         <el-button v-hasPermi="['ts:task:assign']" type="primary" @click="openCreate">+ 分派任务</el-button>
       </div>
@@ -28,7 +31,8 @@
     <div class="ts-stat-grid" style="--ts-stat-cols: 4">
       <div v-for="s in statCards" :key="s.key" class="stat-card stat-card--clickable" :class="{ 'is-active': tab === s.key }" @click="tab = s.key; onTabChange()">
         <div class="stat-card__label">{{ s.label }}</div>
-        <div class="stat-card__value" :class="s.cls">{{ s.value }}<span class="stat-card__unit">个</span></div>
+        <!-- R9 UA-20：统计卡数字统一默认色，仅「已逾期」保留红色强调 -->
+        <div class="stat-card__value" :class="s.key === 'OVERDUE' && s.value ? 'text-danger' : ''">{{ s.value }}<span class="stat-card__unit">个</span></div>
         <div class="stat-card__foot">{{ s.foot }}</div>
       </div>
     </div>
@@ -77,7 +81,8 @@
         <el-table-column prop="taskNo" label="任务编号" width="150" />
         <el-table-column prop="title" label="任务名称" min-width="240" sortable="custom">
           <template #default="{ row }">
-            <span class="ts-cell-title link" :class="{ 'text-danger': row.overdue }" @click="openDetail(row)">{{ row.title }}</span>
+            <!-- R9 UA-20：逾期只红「截止」与状态标签，标题不再整体变红 -->
+            <span class="ts-cell-title link" @click="openDetail(row)">{{ row.title }}</span>
             <span class="ts-cell-sub">{{ row.refType ? `${row.refType} · ${row.refName || row.refId}` : row.description || '' }}</span>
           </template>
         </el-table-column>
@@ -229,6 +234,7 @@ import ReceiverPicker from './components/ReceiverPicker.vue';
 import FilePreviewDrawer from './components/FilePreviewDrawer.vue';
 import TaskDetailDialog from './components/TaskDetailDialog.vue';
 import type { PreviewFile } from './components/FilePreviewDrawer.vue';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_task_type, ts_task_status, ts_priority } = toRefs<any>(proxy?.useDict('ts_task_type', 'ts_task_status', 'ts_priority'));
@@ -443,5 +449,7 @@ onMounted(() => {
 .mt-1 { margin-top: 4px; }
 .ml-2 { margin-left: 8px; }
 // 逾期行：红字（墨刀 047 / docs/11 规则），不整行底色
-:deep(.row-overdue) td { color: var(--el-color-danger); }
+// R9 UA-20：逾期行不再整行红字 → 行首 3px 危险色条（与线索页逾期行一致），红色只留截止 + 状态标签
+:deep(.row-overdue) td:first-child { position: relative; }
+:deep(.row-overdue) td:first-child::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--el-color-danger); }
 </style>

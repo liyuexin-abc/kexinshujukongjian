@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版（R6）：列表骨架 + 类型快捷标签行按 038 改版；能力档案 ts-dialog--lg（036）、登记能力 ts-dialog--md（037）（W3）
     - 2026-12-14：R8-C3 UA-18：类型快捷标签并入工具栏左侧（ts-tag-cloud），删除独立标签行
 -->
@@ -17,6 +18,7 @@
         <div class="ts-page-head__desc page-head__desc">对内部团队与生态伙伴的核心能力、服务内容、适用场景进行标签化管理，形成可检索、可筛选的生态能力目录，供需求匹配与方案引用。</div>
       </div>
       <div class="ts-page-head__extra">
+        <space-badge />
         <el-button v-hasPermi="['ts:ecoCapability:add']" type="primary" @click="openForm()">+ 登记能力</el-button>
       </div>
     </div>
@@ -227,6 +229,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { searchUserOptions } from '@/api/trustspace/common';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
 import type { FormInstance, FormRules } from 'element-plus';
+import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { ts_capability_type } = toRefs<any>(proxy?.useDict('ts_capability_type'));

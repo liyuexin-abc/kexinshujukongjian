@@ -7,6 +7,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 053 重做版式（积木化，跨端入口上移页头，新增系统入口与核心指标进度）
+               - 2026-12-14：R9 UA-05：核心指标 label 单位去重（unitLabel）；左栏补 ts-block-title 与右图标题对齐
 -->
 <template>
   <div class="ts-page list-page">
@@ -101,8 +102,10 @@
       </div>
       <el-row :gutter="24">
         <el-col :xs="24" :lg="10">
+          <!-- R9 UA-05：左侧补同高小标题，与右侧图表标题顶对齐 -->
+          <div class="ts-block-title">指标完成度<small>相对本期目标 / 上期</small></div>
           <div v-for="(m, i) in barMetrics" :key="m.key" class="wb-bar">
-            <div class="wb-bar__head"><span>{{ m.label }}{{ m.unit === 'PERCENT' ? '（%）' : m.unit === 'AMOUNT' ? '（元）' : '' }}</span><b>{{ fmtValue(m) }}</b></div>
+            <div class="wb-bar__head"><span>{{ unitLabel(m) }}</span><b>{{ fmtValue(m) }}</b></div>
             <el-progress :percentage="barPercent(m)" :show-text="false" :stroke-width="8" :color="BAR_COLORS[i % BAR_COLORS.length]" />
           </div>
         </el-col>
@@ -147,6 +150,11 @@ const SCOPE_LABEL: Record<string, string> = { ALL: '全量数据', DEPT: '本部
 const scopeLabel = computed(() => SCOPE_LABEL[data.value?.scope || ''] || '—');
 const BAR_COLORS = ['var(--el-color-primary)', 'var(--el-color-success)', 'var(--el-color-warning)', 'var(--el-color-danger)'];
 const barMetrics = computed(() => (data.value?.metrics || []).filter((m) => m.unit !== 'AMOUNT').slice(0, 4));
+/** R9 UA-05：后端 label 已含单位（如「线索转化率（%）」）时不再二次拼接，避免「(%)(%)」 */
+const unitLabel = (m: { label: string; unit?: string }) => {
+  if (/[（(]/.test(m.label)) return m.label;
+  return m.label + (m.unit === 'PERCENT' ? '（%）' : m.unit === 'AMOUNT' ? '（元）' : '');
+};
 const barPercent = (m: MetricVo) => {
   if (m.unit === 'PERCENT') return Math.min(100, Math.max(0, Number(m.value) || 0));
   const max = Math.max(1, ...barMetrics.value.filter((x) => x.unit === m.unit).map((x) => Number(x.value) || 0));
