@@ -20,7 +20,7 @@
           <div class="sp-detail__tags">
             <span class="tag tag--type">{{ subTypeLabel('RESOURCE', d.objSubType) }}</span>
            <span v-if="d.categoryL1" class="tag">{{ d.categoryL1 }}<span v-if="d.categoryL2"> / {{ d.categoryL2 }}</span></span>
-           <span v-if="d.securityLevel" class="tag">{{ d.securityLevel }}</span>
+           <span v-if="d.securityLevel" class="tag">{{ label(SECURITY_LEVEL_LABEL, d.securityLevel) }}</span>
           </div>
           <h1 class="sp-detail__title">{{ d.objName }}</h1>
           <p class="sp-detail__summary">{{ d.businessDesc || d.summary }}</p>
@@ -48,7 +48,7 @@
               <el-descriptions-item label="资源类型">{{ subTypeLabel('RESOURCE', d.objSubType) }}</el-descriptions-item>
               <el-descriptions-item label="一级分类">{{ d.categoryL1 || '—' }}</el-descriptions-item>
               <el-descriptions-item label="二级分类">{{ d.categoryL2 || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="密级">{{ d.securityLevel || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="密级">{{ label(SECURITY_LEVEL_LABEL, d.securityLevel) }}</el-descriptions-item>
               <el-descriptions-item label="更新频率">{{ d.updateFreq || '—' }}</el-descriptions-item>
               <el-descriptions-item label="业务含义" :span="2">{{ d.businessDesc || '—' }}</el-descriptions-item>
               <el-descriptions-item v-if="d.shelfDesc" label="上架说明" :span="2">{{ d.shelfDesc }}</el-descriptions-item>
@@ -89,7 +89,7 @@ import PortalError from '../components/PortalError.vue';
 import PortalSection from '../components/PortalSection.vue';
 import TradeCard from '../components/TradeCard.vue';
 import ConsultDialog from '../components/ConsultDialog.vue';
-import { subTypeLabel } from '../components/portalLabels';
+import { subTypeLabel, label, SECURITY_LEVEL_LABEL } from '../components/portalLabels';
 
 const { slug, to, route, router, loading, error, load, setTitle, visit } = usePortal();
 const d = ref<PortalResourceDetailVo>();

@@ -43,7 +43,7 @@
 
     <div v-loading="loading" class="opc-body">
       <!-- 指标卡（保留 .stat-grid .stat-card 供 e2e；7 张） -->
-      <div v-if="ov" class="ts-stat-grid stat-grid" style="--ts-stat-cols: 7">
+      <div v-if="ov" class="ts-stat-grid ts-stat-grid--auto stat-grid" style="--ts-stat-min: 150px">
         <div v-for="c in cards" :key="c.key" class="stat-card" :class="{ 'stat-card--clickable': !!c.to }" @click="c.to && router.push(c.to)">
           <div class="stat-card__label">{{ c.label }}</div>
           <div class="stat-card__value">{{ c.value }}<span class="stat-card__unit">{{ c.unit }}</span></div>

@@ -392,6 +392,15 @@
   }
 }
 
+// R8-B（UA-40）：分页器放在 .ts-card / .table-card 内、紧贴表格（覆盖 ruoyi.scss 的 margin-top:20px + padding 10px 20px）
+.ts-card .pagination-container,
+.table-card .pagination-container {
+  margin-top: 8px;
+  padding: 8px 0 0 !important;
+  justify-content: flex-end;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
 // 区块小标题（弹窗 / 详情内「审批意见」「附件」等）
 .ts-section-title {
   font-size: 14px;
@@ -656,6 +665,20 @@
   }
   &--plain::before {
     display: none;
+  }
+}
+// 弹窗 / 抽屉 / 侧栏小卡内的空态自动用小号（UA-64：避免 48px 图标撑爆 50px 虚线框）
+.el-dialog .ts-empty,
+.el-dialog .empty-tip,
+.el-drawer .ts-empty,
+.el-drawer .empty-tip,
+.ts-two-col > aside .ts-empty,
+.ts-two-col > aside .empty-tip {
+  padding: 16px 0;
+  &::before {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 4px;
   }
 }
 

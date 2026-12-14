@@ -252,10 +252,17 @@ const handleCommand = (command: string) => {
     }
 
     .message-badge {
-      margin-right: 16px;
+      margin-right: 12px;
+      display: inline-flex;
+      align-items: center;
+      // R8-B（UA-39）：徽标锚定图标右上角且与 28px 按钮基线一致
       :deep(.el-badge__content.is-fixed) {
-        top: 6px;
-        right: 12px;
+        top: 4px;
+        right: 14px;
+        transform: translateY(-50%) translateX(100%);
+        line-height: 16px;
+        height: 16px;
+        padding: 0 5px;
       }
     }
 

@@ -45,7 +45,7 @@
       </div>
     </div>
 
-    <div v-loading="loading && !data" class="ts-stat-grid mb-4" style="--ts-stat-cols: 5">
+    <div v-loading="loading && !data" class="ts-stat-grid ts-stat-grid--auto mb-4" style="--ts-stat-min: 200px">
       <div v-for="m in data?.metrics || []" :key="m.key" class="stat-card ts-stat-card" :class="{ 'stat-card--clickable': canJump(m) }" @click="jump(m)">
         <div class="stat-card__label">{{ m.label }}</div>
         <div class="stat-card__value" :style="{ fontSize: m.unit === 'AMOUNT' ? '22px' : undefined }">{{ fmtValue(m) }}</div>

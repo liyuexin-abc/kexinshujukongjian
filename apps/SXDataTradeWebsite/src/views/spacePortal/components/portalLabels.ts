@@ -2,8 +2,10 @@
  * 标题：      spacePortal/components/portalLabels.ts
  * 功能：      门户端展示用字典兜底（免登录页面不能调 /system/dict，取值与 05_dict.sql 一致）
  * 说明：      仅做 code → label；状态值仍使用后端枚举字符串，不在页面自造。
- * 当前版本：   2.0
+ * 当前版本：   2.1
  * 创建信息：   AI研发（W2） 2026-12-11
+ * 修改记录：
+ *   - 2026-12-14 v2.1 R8-B：SECURITY_LEVEL_LABEL（门户详情「PUBLIC」裸枚举，UA-78）
  */
 export const OBJ_TYPE_LABEL: Record<string, string> = { PRODUCT: '数据产品', RESOURCE: '数据资源' };
 export const PRODUCT_TYPE_LABEL: Record<string, string> = { API: 'API 接口', DATASET: '数据集', REPORT: '分析报告', MODEL: '模型' };
@@ -17,6 +19,7 @@ export const PARTNER_LEVEL_LABEL: Record<string, string> = { STRATEGIC: '战略�
 export const PARTNER_ROLE_LABEL: Record<string, string> = { SELLER: '卖方', SERVICE_PROVIDER: '服务商', BUYER: '买方' };
 export const SUBJECT_TYPE_LABEL: Record<string, string> = { DATA_SERVICE: '数据服务商', DATA_TRADER: '数据商', THIRD_PARTY: '第三方机构', EXPERT: '专家' };
 export const ORDER_STATUS_LABEL: Record<string, string> = { PAID: '已支付', FINISHED: '已完成', DELIVERED: '已交付', PENDING: '待支付', CLOSED: '已关闭' };
+export const SECURITY_LEVEL_LABEL: Record<string, string> = { PUBLIC: '公开', INTERNAL: '内部', SENSITIVE: '敏感', CONFIDENTIAL: '机密' };
 export const AUDIT_STATUS_LABEL: Record<string, string> = { UNSUBMITTED: '待提交', PENDING: '审核中', APPROVED: '已通过', REJECTED: '已驳回' };
 
 export const UPDATE_FREQ_OPTIONS = ['实时', '每日', '每周', '每月', '每季度'];

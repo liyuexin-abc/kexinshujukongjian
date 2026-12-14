@@ -118,7 +118,7 @@
         <el-timeline v-if="d.logs?.length" class="ts-timeline">
           <el-timeline-item v-for="l in d.logs" :key="l.logId" :timestamp="fmtTime(l.operateTime)" placement="top">
             <b>{{ l.nodeName }}</b> · {{ l.operatorName || '—' }}
-            <span class="text-gray-400">{{ l.fromStatus || '' }}{{ l.fromStatus ? ' → ' : '' }}{{ l.toStatus || '' }}</span>
+            <span class="text-gray-400">{{ l.fromStatus ? dictLabel(ts_audit_status, l.fromStatus) : '' }}{{ l.fromStatus ? ' → ' : '' }}{{ l.toStatus ? dictLabel(ts_audit_status, l.toStatus) : '' }}</span>
             <div v-if="l.opinion" class="text-gray-500">{{ l.opinion }}</div>
           </el-timeline-item>
         </el-timeline>

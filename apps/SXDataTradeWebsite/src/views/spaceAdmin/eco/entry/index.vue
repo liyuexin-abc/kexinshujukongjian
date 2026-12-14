@@ -279,7 +279,7 @@
         <div class="ts-section-title">流转记录</div>
         <el-timeline v-if="detail.data.logs?.length" class="ts-timeline">
           <el-timeline-item v-for="l in detail.data.logs" :key="l.logId" :timestamp="parseTime(l.operateTime) || ''" placement="top">
-            <b>{{ l.nodeName }}</b> · {{ l.operatorName }} <span class="text-gray-400">{{ l.fromStatus || '' }}{{ l.fromStatus ? ' → ' : '' }}{{ l.toStatus || '' }}</span>
+            <b>{{ l.nodeName }}</b> · {{ l.operatorName }} <span class="text-gray-400">{{ l.fromStatus ? dictLabel(ts_partner_audit_status, l.fromStatus) : '' }}{{ l.fromStatus ? ' → ' : '' }}{{ l.toStatus ? dictLabel(ts_partner_audit_status, l.toStatus) : '' }}</span>
             <div v-if="l.opinion" class="text-gray-500">{{ l.opinion }}</div>
           </el-timeline-item>
         </el-timeline>
