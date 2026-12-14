@@ -7,11 +7,12 @@
               第二步 ts-section-title + 表单 label-position=top + 浅蓝说明条；底部「取消 ｜ 上一步 ｜ 下一步 / 提交上架申请」。
               保留 e2e 选择器：.el-dialog .el-table__row / .el-checkbox / textarea / 「下一步」/「提交上架申请」/ 「证明材料」el-form-item。
               TODO(UI)：稿为单对象下拉选择；本实现保留批量候选检索（功能不变）。
-  当前版本：   4.0
+  当前版本：   4.1
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
     - 2026-12-13：阶段 2 UI 改版 R6（版式与积木类名，功能不变）
     - 2026-12-13：R7 F-4 「所属行业」→「所属空间」下拉（effective 空间列表 / 角色锁定 / spaceId 入参 / 候选表「所属空间」列）
+    - 2026-12-14：U-08 / D-6 甲方口径「空间 / 行业分开筛」：恢复独立「所属行业」下拉（字典 ts_industry，默认「按空间行业」= 不传）；显式选择时后端以 industryCode 优先
 -->
 <template>
   <el-dialog
@@ -33,7 +34,7 @@
     </el-steps>
 
     <template v-if="step === 0">
-      <div class="ts-filter" style="--ts-filter-cols: 4">
+      <div class="ts-filter" style="--ts-filter-cols: 5">
         <div class="ts-filter__grid">
           <div class="ts-filter__row">
             <label class="ts-filter__label">关键字</label>
@@ -45,6 +46,12 @@
               <el-option v-for="sp in spaces" :key="sp.spaceId" :label="sp.spaceName" :value="sp.spaceId">
                 <span class="dotc mr-1" :style="{ background: sp.themeColor }" />{{ sp.spaceName }}
               </el-option>
+            </el-select>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">所属行业</label>
+            <el-select v-model="query.industryCode" clearable placeholder="按空间行业" class="picker-industry-select" @change="search">
+              <el-option v-for="o in ts_industry" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
           </div>
           <div class="ts-filter__row">
@@ -126,7 +133,7 @@ const props = defineProps<{ modelValue: boolean; objType: ShelfObjType }>();
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'submitted', ids: (number | string)[]): void }>();
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { ts_shelf_status } = toRefs<any>(proxy?.useDict('ts_shelf_status'));
+const { ts_shelf_status, ts_industry } = toRefs<any>(proxy?.useDict('ts_shelf_status', 'ts_industry'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 
 // ---------------------------------------------------------------- F-4：所属空间（替代所属行业）
@@ -159,8 +166,8 @@ const rules: FormRules = { shelfDesc: [{ max: 300, message: '上架说明 ≤300
 const saving = ref(false);
 
 const { loading, rows, total, pageNum, pageSize, query, load, search } = usePageList<TsShelfCandidateQuery, TsShelfCandidateVo>({
-  fetcher: (q) => listShelfCandidates(props.objType, { ...q, industryCode: undefined }),   // F-4：按空间过滤，不再传 industryCode
-  initialQuery: () => ({ keyword: '', spaceId: undefined, selectableOnly: true }),
+  fetcher: (q) => listShelfCandidates(props.objType, { ...q, industryCode: q.industryCode || undefined }),   // U-08/D-6：行业显式选择时传 industryCode，否则后端回退空间行业
+  initialQuery: () => ({ keyword: '', spaceId: undefined, industryCode: undefined, selectableOnly: true }),
   pageSize: 10,
   immediate: false
 });

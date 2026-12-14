@@ -182,8 +182,8 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
             q.setIndustryCode(StringUtils.trimToNull(bo.getIndustryCode()));
             q.setSubjectId(bo.getSubjectId());
         }
-        // 一期对象无空间属性：所属空间 = 行业编码与空间行业一致（ts_space.industry_code 与一期 industry_code 同字典）
-        if (targetSpace != null) {
+        // U-08 / D-6（甲方口径：空间 / 行业分开筛）：显式 industryCode 优先；未传时回退目标空间行业（ts_space.industry_code 与一期 industry_code 同字典）
+        if (targetSpace != null && StringUtils.isBlank(q.getIndustryCode())) {
             q.setIndustryCode(targetSpace.getIndustryCode());
         }
         // 卖方 / 服务商只检索本主体对象

@@ -9,6 +9,7 @@ import lombok.Data;
  * 候选集 = 一期对象中 industry_code 与目标空间行业一致者，并叠加该空间在架状态。
  * 版本：v2.1.0  创建：AI研发（W1）  日期：2026-12-11
  * 修改记录：2026-12-13 v2.1.0 架构师 F-4：spaceId 语义升级为目标空间；industryCode 保留为兼容参数（有空间时忽略）
+ * 修改记录：2026-12-14 v2.2.0 架构师 U-08/D-6：industryCode 与 spaceId 分开筛 —— 显式传入优先，未传回退空间行业
  *
  * @author 蚂蚁
  */
@@ -18,7 +19,7 @@ public class TsShelfCandidateQueryBo {
     private Long spaceId;
     /** 名称 / 编码 右模糊 */
     private String keyword;
-    /** 兼容参数：未解析到空间时才生效（有空间时按空间行业过滤） */
+    /** 所属行业（字典 ts_industry）：显式传入优先；未传时回退目标空间行业（U-08/D-6） */
     private String industryCode;
     private Long subjectId;
     /** 仅返回可勾选（未上架 / 已下架）的对象 */

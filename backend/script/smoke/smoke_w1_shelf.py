@@ -140,7 +140,7 @@ def main():
     ok('切换空间后在架状态按目标空间叠加（CUL 空间 ON 数一致）', sum(1 for x in cul_rows if x.get('spaceShelfStatus') == 'ON')
        == int(sql("select count(*) from ts_shelf_item where space_id=1002 and obj_type='RESOURCE' and shelf_status='ON'")))
     r = admin.get('/trustspace/shelf/candidate/products', pageNum=1, pageSize=100, spaceId=1002, industryCode='FIN')
-    ok('传入 industryCode 与目标空间不一致时以空间为准', r.get('code') == 200 and all(x.get('industryCode') == 'CUL' for x in r.get('rows') or []), str(r)[:200])
+    ok('U-08/D-6 显式 industryCode=FIN 优先于空间行业（空间 / 行业分开筛），spaceId 仍回填 1002', r.get('code') == 200 and all(x.get('industryCode') == 'FIN' and str(x.get('spaceId')) == '1002' for x in r.get('rows') or []), str(r)[:200])
     r = admin.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=10, spaceId=999999)
     ok('不存在空间被拒', r.get('code') != 200, str(r)[:200])
     r = mgr.get('/trustspace/shelf/candidate/resources', pageNum=1, pageSize=10, spaceId=1002)
