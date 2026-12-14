@@ -8,11 +8,12 @@
               → ts-two-col（左 ts-card--tabs：咨询/订购意向 + 行业预置模板；右 快捷入口 + 空间信息）→ ts-tip-bar。成员管理移入 .space-member-dialog（ts-dialog--lg + ts-table，
               保留「负责人」文案与「新增成员」按钮），回复弹窗 ts-dialog--sm。e2e_w1_shelf.py 第 3 / 10 步同步为先打开成员弹窗。
               TODO(UI)：稿中「待我审批 / 空间运营动态 / 近 6 个月概览」需待办与统计接口（W6），本轮未做 → 回报【需架构师】。
-  当前版本：   3.0
+  当前版本：   3.1
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
     - 2026-12-13：R7 右栏接入「待我审批」(/trustspace/todo/list?endType=SPACE&limit=5) 与「运营动态」(/trustspace/space/news/list PUBLISHED 5 条)；积木回收 ts-quick-card / ts-avatar / ts-timeline；近 6 月图表保留占位
     - 2026-12-13：阶段 2 UI 改版 R6（仅版式；接口 / 权限 / 校验不变）
+    - 2026-12-14：U-05 / E-9 「近 6 月运营概览」接入 GET /trustspace/stat/trend?period=CUSTOM&granularity=MONTH（起 = 5 个月前月初，止 = 今日）→ StatChart 柱状图（订单量 / 新增需求 / 新增伙伴 + 成交额折线），替换占位
 -->
 <template>
   <div class="ts-page list-page">
@@ -179,10 +180,12 @@
             </ul>
             <div v-else class="ts-empty empty-tip">暂无已发布新闻</div>
           </div>
-          <!-- TODO(UI)：近 6 月运营概览柱状图（墨刀 010 底部）需 W6 统计接口，本轮保留占位 → 回报【需架构师】 -->
-          <div class="ts-card opc-chart-placeholder">
-            <div class="ts-card__title">近 6 月运营概览<span class="ts-card__sub">待接入统计接口</span></div>
-            <div class="ts-empty empty-tip">图表数据接口待 W6 提供</div>
+          <!-- U-05 / E-9：近 6 月运营概览（ts_stat_daily 按月聚合；本空间） -->
+          <div class="ts-card opc-chart-card">
+            <div class="ts-card__title">近 6 月运营概览<span class="ts-card__sub">{{ trendRange }}</span>
+              <el-button link type="primary" class="ml-auto" :loading="trendLoading" @click="loadTrend">刷新</el-button>
+            </div>
+            <stat-chart :option="trendOption" :empty="!trend.length || trend.every((t) => !t.orderCount && !t.newDemands && !t.newPartners && !Number(t.orderAmount))" empty-text="近 6 月暂无统计数据" height="240px" />
           </div>
           <div v-if="ov" class="ts-card">
             <div class="ts-card__title">空间信息</div>
@@ -312,6 +315,11 @@ import { listSpaceTemplates } from '@/api/trustspace/space';
 import { listSpaceNews } from '@/api/trustspace/space/news';
 import type { TsSpaceNewsVo } from '@/api/trustspace/space/news';
 import { listMyTodos } from '@/api/trustspace/workbench';
+import { getStatTrend } from '@/api/trustspace/stat';
+import type { TsStatTrendPointVo } from '@/api/trustspace/stat/types';
+import StatChart from '@/views/spaceAdmin/analysis/cockpit/components/StatChart.vue';
+import { axisStyle, chartColors, wanFormatter } from '@/views/spaceAdmin/analysis/cockpit/components/chartTheme';
+import type { EChartsOption } from 'echarts';
 import type { TsTodoVo } from '@/api/trustspace/workbench/types';
 import type { TsSpaceTemplateVo } from '@/api/trustspace/space/types';
 import type { TsUserOptionVo } from '@/api/trustspace/types';
@@ -366,6 +374,45 @@ const loadAside = async () => {
     todoLoading.value = false;
   }
 };
+// ---------------------------------------------------------------- U-05 / E-9：近 6 月运营概览（月粒度）
+const trend = ref<TsStatTrendPointVo[]>([]);
+const trendLoading = ref(false);
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const trendStart = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-01`; };
+const trendEnd = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const trendRange = computed(() => `${trendStart().slice(0, 7)} ~ ${trendEnd().slice(0, 7)}`);
+const loadTrend = async () => {
+  trendLoading.value = true;
+  try {
+    trend.value = (await getStatTrend({ spaceId: spaceStore.currentSpaceId || undefined, period: 'CUSTOM', start: trendStart(), end: trendEnd(), granularity: 'MONTH' })).data || [];
+  } catch {
+    trend.value = [];
+  } finally {
+    trendLoading.value = false;
+  }
+};
+const trendOption = computed<EChartsOption>(() => {
+  const c = chartColors();
+  const ax = axisStyle();
+  const labels = trend.value.map((t) => (t.label || String(t.date || '')).slice(0, 7));
+  return {
+    color: [c.primary, c.success, c.warning, c.danger],
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 12 } },
+    grid: { left: 8, right: 8, top: 32, bottom: 0, containLabel: true },
+    xAxis: { type: 'category', data: labels, ...ax },
+    yAxis: [
+      { type: 'value', name: '数量', minInterval: 1, ...ax },
+      { type: 'value', name: '成交额(元)', ...ax, axisLabel: { ...ax.axisLabel, formatter: (v: number) => wanFormatter(v) }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: '订单量', type: 'bar', barMaxWidth: 22, data: trend.value.map((t) => t.orderCount || 0) },
+      { name: '新增需求', type: 'bar', barMaxWidth: 22, data: trend.value.map((t) => t.newDemands || 0) },
+      { name: '新增伙伴', type: 'bar', barMaxWidth: 22, data: trend.value.map((t) => t.newPartners || 0) },
+      { name: '成交额', type: 'line', yAxisIndex: 1, smooth: true, symbolSize: 6, data: trend.value.map((t) => Number(t.orderAmount || 0)) }
+    ]
+  } as EChartsOption;
+});
 const editable = computed(() => ov.value?.space?.status === SpaceStatus.EFFECTIVE);
 
 const cards = computed(() => {
@@ -506,11 +553,11 @@ const parseColumns = (json?: string): string[] => {
 const onSwitch = (id: string) => { spaceStore.setCurrentSpace(id); };
 const openPortal = () => { if (ov.value?.space?.portalUrl) window.open(ov.value.space.portalUrl, '_blank'); };
 
-watch(() => spaceStore.currentSpaceId, () => Promise.all([refreshAll(), loadAside()]));
+watch(() => spaceStore.currentSpaceId, () => Promise.all([refreshAll(), loadAside(), loadTrend()]));
 
 onMounted(async () => {
   templates.value = (await listSpaceTemplates()).data || [];
-  await Promise.all([refreshAll(), loadAside()]);
+  await Promise.all([refreshAll(), loadAside(), loadTrend()]);
 });
 </script>
 
