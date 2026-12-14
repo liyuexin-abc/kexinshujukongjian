@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
   修改记录：
+    - 2026-12-14：U-04 对比期无历史数据显示「上期无数据 · 不参与环比」（架构师）
     - 2026-12-14：R10 UA-66：抽屉加 ts-drawer--fit（body 随内容，不再上半满下半空）
     - 2026-12-14：R8-C3 UA-23：页头说明收成一行 + tooltip；对比 / 维度切换改 ts-seg；③④ 卡标题等高同基线
     - 2026-12-13：阶段 2 UI 改版（UI-W6-3）：按墨刀 space/050 改为 ts-page / ts-page-head（右侧 周期 / 对比 / 指标 / 空间 / 查询）/ 一张 ts-card 承载 4 张 stat-card / 2×2 图表·表格 ts-card / ts-tip-bar；
@@ -80,8 +81,15 @@
         </div>
         <div class="stat-card">
           <div class="stat-card__label">对比期</div>
-          <div class="stat-card__value">{{ fmtVal(g?.compareValue) }}<span v-if="metricMeta.unit === 'AMOUNT'" class="stat-card__unit">元</span></div>
-          <div class="stat-card__hint">{{ g?.compareStart }} ~ {{ g?.compareEnd }}</div>
+          <!-- U-04：对比期无数据（值为 0 / 空且环比为空）→ 文案说明，不显示 0.00 / — -->
+          <template v-if="noCompare">
+            <div class="stat-card__value stat-card__value--muted">上期无数据</div>
+            <div class="stat-card__hint">{{ g?.compareStart }} ~ {{ g?.compareEnd }} · 不参与{{ compare === 'YOY' ? '同比' : '环比' }}</div>
+          </template>
+          <template v-else>
+            <div class="stat-card__value">{{ fmtVal(g?.compareValue) }}<span v-if="metricMeta.unit === 'AMOUNT'" class="stat-card__unit">元</span></div>
+            <div class="stat-card__hint">{{ g?.compareStart }} ~ {{ g?.compareEnd }}</div>
+          </template>
         </div>
         <div class="stat-card">
           <div class="stat-card__label">目标（{{ g?.targetPeriodType === 'YEAR' ? '年度' : '月度折算' }} {{ g?.targetPeriodValue || '' }}）</div>
@@ -237,6 +245,8 @@ const curveLabel = computed(() => (g.value?.curve?.[0]?.label?.length === 7 ? '�
 const achieveStatus = computed(() => (num(g.value?.achieveRate) >= 100 ? 'success' : num(g.value?.achieveRate) >= 60 ? undefined : 'exception'));
 
 const num = (v?: number | string | null) => Number(v ?? 0);
+/** U-04：对比期无历史数据 = 对比值为空 / 0 且增长率为空 */
+const noCompare = computed(() => !!g.value && num(g.value.compareValue) === 0 && (g.value.growthRate === null || g.value.growthRate === undefined));
 const fmtVal = (v?: number | string | null) => (metricMeta.value.unit === 'AMOUNT' ? fmtAmount(v) : num(v).toLocaleString('zh-CN'));
 const fmtContrib = (v?: number | string | null) => (g.value?.contributionMetric === 'orderAmount' ? fmtAmount(v) : num(v).toLocaleString('zh-CN'));
 const pctText = (v?: number | string | null) => (v === null || v === undefined ? '—' : `${num(v).toFixed(1)}%`);
@@ -397,6 +407,7 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+.stat-card__value--muted { color: var(--el-text-color-placeholder); font-size: 16px; font-weight: 500; }
 /* 阶段 2 UI：墨刀 050 — 页头右侧两行筛选；1 张规模卡 + 2×2 图表 / 表格卡 */
 .scale-head__filters { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .scale-head__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
