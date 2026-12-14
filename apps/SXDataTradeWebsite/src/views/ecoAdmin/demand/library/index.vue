@@ -9,6 +9,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-11
   修改记录：
+    - 2026-12-14：R10 UA-77：快捷筛选改 ts-seg（含计数徽标）；操作列固定 3 槽位（不可用置灰）
     - 2026-12-13：UI 改版 R6（统计卡并入工具行计数；操作列文字链 ≤3；dict-tag → ts-tag）
     - 2026-12-13：R7 F-17 单卡改 ts-card--tabs：「需求列表」默认排除已转线索需求，「已转化」页签（converted=true）只看已转化；
                   F-12 认领 / 跟进按钮完全以后端 canClaim / canFollow 为准；积木回收 ts-filter__switch（删本地样式）
@@ -85,8 +86,12 @@
             <el-checkbox v-model="query.mineOnly" class="ml-2" @change="search">仅看我的（本人录入 / 认领）</el-checkbox>
             <template v-if="tab === 'ACTIVE'">
               <el-divider direction="vertical" />
-              <el-button @click="quickFilter('UNCLAIMED')">待认领 {{ stats.UNCLAIMED ?? 0 }}</el-button>
-              <el-button @click="quickFilter('FOLLOWING')">跟进中 {{ stats.FOLLOWING ?? 0 }}</el-button>
+              <!-- R10 UA-77：快捷筛选 plain 按钮 → ts-seg 分段切换（与查询 / 重置操作组区分） -->
+              <el-radio-group :model-value="quickKey" class="ts-seg" @change="(v: string | number | boolean | undefined) => quickFilter(String(v) as keyof DemandStats)">
+                <el-radio-button value="">全部</el-radio-button>
+                <el-radio-button value="UNCLAIMED">待认领<span class="ts-tabs__count">{{ stats.UNCLAIMED ?? 0 }}</span></el-radio-button>
+                <el-radio-button value="FOLLOWING">跟进中<span class="ts-tabs__count">{{ stats.FOLLOWING ?? 0 }}</span></el-radio-button>
+              </el-radio-group>
             </template>
           </div>
           <div class="ts-table-toolbar__right">共 {{ total }} 条<template v-if="tab === 'ACTIVE'"> · 已转线索 {{ stats.toClue ?? 0 }}（见「已转化」页签）</template></div>
@@ -135,12 +140,15 @@
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <div class="ts-ops">
+            <!-- R10 UA-77：操作列固定 3 槽位（详情 ｜ 认领/跟进 ｜ 编辑/删除），不可用置灰占位，行间不再错位 -->
+            <div class="ts-ops ts-ops--slots">
               <el-button link type="primary" @click="openDetail(row)">详情</el-button>
               <el-button v-if="row.canClaim" v-hasPermi="['ts:demandMarket:claim']" link type="primary" @click="doClaim(row)">认领</el-button>
               <el-button v-else-if="row.canFollow" v-hasPermi="['ts:demand:follow']" link type="primary" @click="openDetail(row, 'follow')">跟进</el-button>
+              <el-button v-else link disabled>跟进</el-button>
               <el-button v-if="row.demandStatus === 'DRAFT' && row.canEdit" v-hasPermi="['ts:demand:remove']" link type="danger" @click="doRemove(row)">删除</el-button>
               <el-button v-else-if="row.canEdit" v-hasPermi="['ts:demand:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
+              <el-button v-else link disabled>编辑</el-button>
             </div>
           </template>
         </el-table-column>
@@ -209,6 +217,8 @@ const quickFilter = (key: keyof DemandStats) => {
   query.demandStatusList = key === 'UNCLAIMED' || key === 'FOLLOWING' ? [key] : [];
   search();
 };
+/** R10 UA-77：快捷分段的当前值 —— 仅当状态筛选恰为单个 UNCLAIMED / FOLLOWING 时高亮 */
+const quickKey = computed(() => (query.demandStatusList?.length === 1 && ['UNCLAIMED', 'FOLLOWING'].includes(query.demandStatusList[0]) ? query.demandStatusList[0] : ''));
 const afterChange = () => { load(); loadStats(); };
 
 // ---------------------------------------------------------------- 弹窗

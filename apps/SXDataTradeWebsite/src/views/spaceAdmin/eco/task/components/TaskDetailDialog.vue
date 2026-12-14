@@ -7,6 +7,7 @@
               只做展示与事件转发（emit action），业务弹窗与接口调用仍在父页面；文件预览复用 FilePreviewDrawer（保留抽屉 + .file-preview__iframe）。
   当前版本：   1.0
   创建信息：   AI研发(W3) 2026-12-13
+  修改记录：   - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
 -->
 <template>
   <el-dialog v-model="visible" class="ts-dialog ts-dialog--xl eco-task-dialog" align-center destroy-on-close append-to-body>
@@ -111,7 +112,7 @@
         <el-button @click="visible = false">关 闭</el-button>
         <el-button v-if="has('assign')" v-hasPermi="['ts:task:assign']" @click="emit('action', 'assign', data!)">追加分派</el-button>
         <el-button v-if="has('transfer')" v-hasPermi="['ts:task:transfer']" @click="emit('action', 'transfer', data!)">转交</el-button>
-        <el-button v-if="has('reject')" v-hasPermi="['ts:task:reject']" type="danger" @click="emit('action', 'reject', data!)">验收不通过</el-button>
+        <el-button v-if="has('reject')" v-hasPermi="['ts:task:reject']" type="danger" @click="emit('action', 'reject', data!)" plain>验收不通过</el-button>
         <el-button v-if="has('acceptance')" v-hasPermi="['ts:task:pass']" type="primary" @click="emit('action', 'acceptance', data!)">验收通过</el-button>
       </template>
       <template v-else>

@@ -12,6 +12,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P11 版式；详情抽屉 → 居中弹窗；看板列 / 卡片改 ts-card 视觉；去写死颜色
     - 2026-12-14：R8 收尾 UA-33：页头「列表 / 看板」切换改 ts-seg 分段切换
     - 2026-12-14：R9 UA-59：协同人数量限制从 label 移至 ts-form-tip
@@ -377,7 +378,7 @@
       <div class="ts-tip-bar ts-tip-bar--warning">输单后商机进入终态（赢率 0、加权 0），不可再编辑或关联订单。</div>
       <template #footer>
         <el-button @click="lose.visible = false">取消</el-button>
-        <el-button type="danger" :loading="lose.saving" @click="doLose">确认输单</el-button>
+        <el-button type="danger" :loading="lose.saving" @click="doLose" plain>确认输单</el-button>
       </template>
     </el-dialog>
 

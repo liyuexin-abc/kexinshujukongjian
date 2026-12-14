@@ -7,6 +7,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 053 重做版式（积木化，跨端入口上移页头，新增系统入口与核心指标进度）
+               - 2026-12-14：R10 UA-66：抽屉加 ts-drawer--fit（body 随内容，不再上半满下半空）
                - 2026-12-14：R9 UA-05：核心指标 label 单位去重（unitLabel）；左栏补 ts-block-title 与右图标题对齐
 -->
 <template>
@@ -116,7 +117,7 @@
       </el-row>
     </div>
 
-    <el-drawer v-model="moreTodo" title="全部待办" size="520px">
+    <el-drawer v-model="moreTodo" title="全部待办" size="520px" class="ts-drawer ts-drawer--fit">
       <todo-list end-type="ECO" />
     </el-drawer>
   </div>

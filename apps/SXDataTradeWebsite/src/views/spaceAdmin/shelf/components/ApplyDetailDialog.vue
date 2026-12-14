@@ -8,6 +8,7 @@
               P07 上架管理仍使用 ApplyDetailDrawer.vue（抽屉），本组件仅 P06 使用。
   当前版本：   1.0
   创建信息：   架构师 2026-12-13（阶段 2 UI 改版）
+  修改记录：   - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
 -->
 <template>
   <el-dialog
@@ -134,7 +135,7 @@
     <template #footer>
       <el-button @click="emit('update:modelValue', false)">关闭</el-button>
       <template v-if="d?.canAudit">
-        <el-button v-hasPermi="['ts:shelfAudit:reject']" type="danger" :loading="audit.saving" @click="doReject">驳回</el-button>
+        <el-button v-hasPermi="['ts:shelfAudit:reject']" type="danger" :loading="audit.saving" @click="doReject" plain>驳回</el-button>
         <el-button v-hasPermi="['ts:shelfAudit:approve']" type="primary" :loading="audit.saving" @click="doApprove">审核通过</el-button>
       </template>
       <el-button v-else-if="d?.canWithdraw" type="warning" :loading="audit.saving" @click="doWithdraw">撤回申请</el-button>

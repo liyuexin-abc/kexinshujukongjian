@@ -11,6 +11,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-31：搜索行改左对齐 ts-filter 单行
     - 2026-12-13：UI 改版 R6（el-row 5/19 → ts-two-col 左窄右宽；双卡 → 单卡；el-tag → ts-tag / status-pill；操作列 ≤3）
     - 2026-12-13：R7 积木回收：.knowledge-cols 本地网格列 → ts-two-col--aside-left
     - 2026-12-14：R8 收尾 UA-31（部分）：LIKE 实现说明标签标记 ts-tip-bar--dev（交付版隐藏）
@@ -190,7 +191,8 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 // 检索行：输入 + 按钮 + 状态筛选横排；右侧灰提示
-.search-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+// R10 UA-31：搜索行左对齐（原 space-between 把 LIKE 说明顶到右端、整行像居中）；控件统一 32 高
+.search-row { display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .search-row__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search-row__input { width: 300px; }
 .search-row__sel { width: 150px; }

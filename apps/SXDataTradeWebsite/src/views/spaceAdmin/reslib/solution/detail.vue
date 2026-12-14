@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 F-8 附件项改为「点击下载」（走 /resource/oss/download/{ossId}，带鉴权，不依赖桶公网可读），有 url 时额外提供「预览」
+               - 2026-12-14：R10 UA-76：架构图 el-image 内层 img 限高 360 + contain，不再被拉成全宽
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/023 由 860px 抽屉改为同页二级页（ts-two-col + ts-card 分区 + ts-file-card）
 -->
 <template>
@@ -177,7 +178,7 @@ const doRemove = () => d.value && run(
 .solution-detail { display: flex; flex-direction: column; gap: 16px; }
 .sd-text { font-size: 13px; line-height: 1.8; color: var(--el-text-color-regular); white-space: pre-wrap; word-break: break-word; }
 .rich { line-height: 1.8; color: var(--el-text-color-regular); font-size: 13px; :deep(img) { max-width: 100%; } }
-.sd-arch { width: 100%; max-height: 420px; border: 1px solid var(--el-border-color-lighter); border-radius: 4px; background: var(--el-fill-color-lighter);
+.sd-arch { width: 100%; max-height: 360px; display: block; :deep(img) { max-height: 360px; object-fit: contain; } border: 1px solid var(--el-border-color-lighter); border-radius: 4px; background: var(--el-fill-color-lighter);
   &--empty { min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-style: dashed; }
 }
 .sd-rel { border: 1px solid var(--el-border-color-lighter); border-radius: 4px; padding: 10px 12px; background: var(--el-fill-color-lighter);

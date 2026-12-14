@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-14：R9 UA-20：逾期行仅红「截止 + 状态」；统计卡数字统一默认色（仅逾期红）
     - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：R7 UI 收尾：列表骨架 + 页签 + 分派两步弹窗 + 详情弹窗组件化（本地 .stat-card / .link 等换积木）（W3）
@@ -217,7 +218,7 @@
       </el-form>
       <template #footer>
         <el-button @click="rej.visible = false">取消</el-button>
-        <el-button type="danger" :loading="rej.saving" @click="saveReject">驳回</el-button>
+        <el-button type="danger" :loading="rej.saving" @click="saveReject" plain>驳回</el-button>
       </template>
     </el-dialog>
   </div>

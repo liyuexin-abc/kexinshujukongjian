@@ -12,6 +12,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P10 版式；详情抽屉 → 居中弹窗；跟进 → 独立弹窗；el-tag → ts-tag；去写死颜色
 -->
 <template>
@@ -247,7 +248,7 @@
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="detail.data?.canEdit">
           <el-button v-hasPermi="['ts:clue:edit']" @click="openForm(detail.data!)">编辑</el-button>
-          <el-button v-hasPermi="['ts:clue:invalid']" type="danger" @click="openInvalid(detail.data!)">标记失效</el-button>
+          <el-button v-hasPermi="['ts:clue:invalid']" type="danger" @click="openInvalid(detail.data!)" plain>标记失效</el-button>
           <el-button v-hasPermi="['ts:clue:toOpportunity']" type="primary" @click="openConvert(detail.data!)">转为商机</el-button>
         </template>
       </template>
@@ -317,7 +318,7 @@
       </el-form>
       <template #footer>
         <el-button @click="invalid.visible = false">取消</el-button>
-        <el-button type="danger" :loading="invalid.saving" @click="doInvalid">确认失效</el-button>
+        <el-button type="danger" :loading="invalid.saving" @click="doInvalid" plain>确认失效</el-button>
       </template>
     </el-dialog>
 

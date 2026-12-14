@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-66：抽屉加 ts-drawer--fit（body 随内容，不再上半满下半空）
     - 2026-12-14：R8-C3 UA-23：页头说明收成一行 + tooltip；对比 / 维度切换改 ts-seg；③④ 卡标题等高同基线
     - 2026-12-13：阶段 2 UI 改版（UI-W6-3）：按墨刀 space/050 改为 ts-page / ts-page-head（右侧 周期 / 对比 / 指标 / 空间 / 查询）/ 一张 ts-card 承载 4 张 stat-card / 2×2 图表·表格 ts-card / ts-tip-bar；
       目标抽屉保留 el-drawer.ts-drawer（多字段表单 + 列表），内部改 ts-section-title + ts-filter 栅格，footer「取消 ｜ 清空 ｜ 保存目标」；图表配色取 CSS 变量；
@@ -142,7 +143,7 @@
     <div class="ts-tip-bar">口径说明：同比 = 去年同期，环比 = 上一等长周期；<b>目标达成率 = 当期实际 / 目标</b>（本年命中年度目标，其他周期按覆盖月份目标按天折算）；贡献度与结构变化一次返回全部维度，上限 30 个，超出归入「其他」。</div>
 
     <!-- 维护经营目标：多字段表单 + 列表（档案类），按 docs/11 保留 el-drawer.ts-drawer -->
-    <el-drawer v-model="target.visible" title="维护经营目标" size="640px" class="ts-drawer target-drawer" destroy-on-close>
+    <el-drawer v-model="target.visible" title="维护经营目标" size="640px" class="ts-drawer ts-drawer--fit target-drawer" destroy-on-close>
       <div class="ts-section-title">新增 / 修改目标</div>
       <el-form :model="target.form" :rules="targetRules" ref="targetFormRef" label-position="top" class="ts-filter target-form" style="--ts-filter-cols: 3">
         <div class="ts-filter__grid">

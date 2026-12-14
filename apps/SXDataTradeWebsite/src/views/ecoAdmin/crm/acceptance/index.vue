@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-12
   修改记录：   2026-12-13 v3.0 架构师 阶段 E：W5 R7 顺延项收口（列表骨架 + 确认 / 详情改 ts-dialog）
+               - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
 -->
 <template>
   <div class="ts-page list-page acceptance-page">
@@ -119,7 +120,7 @@
       <template #footer>
         <el-button @click="confirm.visible = false">关闭</el-button>
         <template v-if="confirm.data?.canConfirm">
-          <el-button type="danger" :loading="confirm.saving" @click="doConfirm(false)">不通过</el-button>
+          <el-button type="danger" :loading="confirm.saving" @click="doConfirm(false)" plain>不通过</el-button>
           <el-button type="success" :loading="confirm.saving" @click="doConfirm(true)">通过</el-button>
         </template>
       </template>

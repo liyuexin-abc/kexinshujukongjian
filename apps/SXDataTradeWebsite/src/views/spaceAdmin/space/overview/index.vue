@@ -11,6 +11,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：阶段 2 UI 改版 R6（W1，仅版式）
 -->
 <template>
@@ -156,7 +157,7 @@
       </template>
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
-        <el-button v-if="detail.data?.status === SpaceStatus.EFFECTIVE" v-hasPermi="['ts:space:toggle']" type="danger" @click="handleToggle(detail.data!, false)">停用</el-button>
+        <el-button v-if="detail.data?.status === SpaceStatus.EFFECTIVE" v-hasPermi="['ts:space:toggle']" type="danger" @click="handleToggle(detail.data!, false)" plain>停用</el-button>
         <el-button v-else-if="detail.data?.status === SpaceStatus.DISABLED" v-hasPermi="['ts:space:toggle']" @click="handleToggle(detail.data!, true)">启用</el-button>
         <el-button v-if="detail.data" type="primary" @click="goOpCenter(detail.data)">进入运营中心</el-button>
       </template>

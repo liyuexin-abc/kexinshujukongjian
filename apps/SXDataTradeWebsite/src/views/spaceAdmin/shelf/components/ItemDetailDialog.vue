@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W1） 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：阶段 2 UI 改版 R6：抽屉 → 居中弹窗（ItemDetailDrawer.vue → ItemDetailDialog.vue），下架原因改 ShelfOffDialog
 -->
 <template>
@@ -112,7 +113,7 @@
 
     <template #footer>
       <el-button @click="emit('update:modelValue', false)">关闭</el-button>
-      <el-button v-if="d?.canOff" v-hasPermi="['ts:shelf:offline']" type="danger" :loading="saving" @click="off.visible = true">发起下架</el-button>
+      <el-button v-if="d?.canOff" v-hasPermi="['ts:shelf:offline']" type="danger" :loading="saving" @click="off.visible = true" plain>发起下架</el-button>
       <el-button v-if="d && portalHref" type="primary" @click="openPortal">门户查看</el-button>
     </template>
 

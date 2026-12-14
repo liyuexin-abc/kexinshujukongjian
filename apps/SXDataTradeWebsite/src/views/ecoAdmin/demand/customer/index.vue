@@ -10,6 +10,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-29：累计需求 / 成交筛选 input-number → 普通数字 input（与 select 同高）
     - 2026-12-13：R5 UI 改版：ts-page 骨架、详情抽屉改 ts-dialog--lg 两栏、去写死颜色（W7）
 -->
 <template>
@@ -61,11 +62,12 @@
           </div>
           <div class="ts-filter__row">
             <label class="ts-filter__label">累计需求 ≥</label>
-            <el-input-number v-model="query.minDemandCount" :min="0" :max="999" controls-position="right" style="width: 100%" />
+            <!-- R10 UA-29：input-number 带箭头与 select 高度不齐 → 普通数字 input -->
+            <el-input v-model.number="query.minDemandCount" type="number" min="0" max="999" placeholder="不限" clearable />
           </div>
           <div class="ts-filter__row">
             <label class="ts-filter__label">累计成交 ≥</label>
-            <el-input-number v-model="query.minDealCount" :min="0" :max="999" controls-position="right" style="width: 100%" />
+            <el-input v-model.number="query.minDealCount" type="number" min="0" max="999" placeholder="不限" clearable />
           </div>
         </div>
         <div class="ts-table-toolbar table-toolbar">

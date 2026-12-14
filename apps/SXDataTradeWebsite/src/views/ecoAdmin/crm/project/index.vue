@@ -13,6 +13,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：阶段 2 UI 改版（W5 R7）：墨刀 P14 版式；详情抽屉 → 居中弹窗；el-tag → ts-tag；去写死颜色；来源商机只读弹窗
 -->
 <template>
@@ -500,7 +501,7 @@
       <div class="ts-tip-bar ts-tip-bar--warning">终止后项目转为只读归档，不可恢复；关联订单可被其它项目重新关联。</div>
       <template #footer>
         <el-button @click="terminate.visible = false">取消</el-button>
-        <el-button type="danger" :loading="terminate.saving" :disabled="!terminate.reason.trim()" @click="doTerminate">确认终止</el-button>
+        <el-button type="danger" :loading="terminate.saving" :disabled="!terminate.reason.trim()" @click="doTerminate" plain>确认终止</el-button>
       </template>
     </el-dialog>
   </div>

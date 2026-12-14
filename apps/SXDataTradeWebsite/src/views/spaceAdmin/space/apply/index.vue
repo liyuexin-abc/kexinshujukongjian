@@ -12,6 +12,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版 R6（W1，仅版式）
 -->
@@ -178,7 +179,7 @@
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="canAudit">
-          <el-button type="danger" :loading="audit.saving" @click="doAudit(false)">驳回</el-button>
+          <el-button type="danger" :loading="audit.saving" @click="doAudit(false)" plain>驳回</el-button>
           <el-button type="primary" :loading="audit.saving" @click="doAudit(true)">审核通过</el-button>
         </template>
         <el-button v-else-if="detail.data?.canWithdraw" type="danger" @click="handleWithdraw(detail.data!)">撤回</el-button>

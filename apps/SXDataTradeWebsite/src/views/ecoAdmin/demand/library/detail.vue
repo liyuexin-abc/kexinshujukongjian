@@ -10,6 +10,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-11
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-14：R9 UA-61：释放 / 关闭原因 prompt 加 ts-msgbox--reason
     - 2026-12-13：UI 改版 R6：抽屉 → 居中弹窗；匹配页签改两栏卡片；跟进 / 咨询 / 转线索 / 发布改 ts-dialog 范式；el-descriptions → ts-desc；el-tag → ts-tag
     - 2026-12-13：R7：F-13「发布到需求超市」只凭后端 canPublish；F-12 认领 / 跟进按钮只凭后端 canClaim / canFollow（未发布提示条）；F-17 已转化提示条；
@@ -219,7 +220,7 @@
         <el-button v-if="d.canEdit" v-hasPermi="['ts:demand:edit']" @click="emit('edit', d.demandId)">编辑</el-button>
         <el-button v-if="d.canRelease" v-hasPermi="['ts:demandMarket:release']" @click="doRelease">释放认领</el-button>
         <el-button v-if="d.canWithdrawPublish" v-hasPermi="['ts:demand:publish']" @click="doWithdrawPublish">撤回发布</el-button>
-        <el-button v-if="d.canClose" v-hasPermi="['ts:demand:close']" type="danger" @click="doClose">关闭需求</el-button>
+        <el-button v-if="d.canClose" v-hasPermi="['ts:demand:close']" type="danger" @click="doClose" plain>关闭需求</el-button>
         <el-button v-if="d.canClaim" v-hasPermi="['ts:demandMarket:claim']" type="primary" @click="doClaim">认领</el-button>
         <!-- F-13：仅凭后端 canPublish（shelf ON / AUDITING 时后端恒为 false） -->
         <el-button v-if="d.canPublish" v-hasPermi="['ts:demand:publish']" type="primary" @click="publish.visible = true">发布到需求超市</el-button>

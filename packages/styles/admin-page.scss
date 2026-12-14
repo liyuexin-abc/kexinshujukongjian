@@ -14,6 +14,7 @@
  *   - 2026-12-13 v3.1：阶段 C 按 7 个 Worker 回报补积木：ts-avatar / ts-file-card / ts-quick-card / ts-block-title / ts-timeline /
  *                      ts-dialog__head-actions / ts-dialog__head-tags / ts-two-col--aside-left / ts-obj-card__name / ts-filter__switch /
  *                      ts-match-card / card-grid--wide / ts-tag-cloud（架构师）
+ *   - 2026-12-14 v3.5 R10：ts-drawer--fit 抽屉随高（UA-66）；ts-ops--slots 操作列固定槽位（UA-77）
  *   - 2026-12-14 v3.4 R9：ts-form-tip 表单项限制说明（UA-59）；stat-card--compact 紧凑速览（UA-12）；ts-msgbox--reason（UA-61）；ts-steps 紧凑（UA-63）
  *   - 2026-12-14 v3.3 R8-C3：ts-seg 分段切换（UA-14）；ts-table--compact 副标单行（UA-13）；toolbar 左区可换行承载标签云（UA-18/30）
  *   - 2026-12-14 v3.2 R8-B：ts-tabs__count（Tab 计数统一徽标，UA-68）；ts-desc 标签列最小 96px（UA-56）；ts-dialog 四档宽度 + body 内滚上限（UA-55/72）；ts-empty（UA-25/64）
@@ -351,6 +352,16 @@
     font-size: 14px;
     margin-left: 0 !important;
   }
+  // R10 UA-77：固定槽位变体 —— 每个按钮等宽（2 字 = 28px，可由 --ts-ops-slot 调），不可用置灰占位，行间按钮不错位
+  &--slots {
+    .el-button.is-link {
+      min-width: var(--ts-ops-slot, 28px);
+      justify-content: flex-start;
+      &.is-disabled {
+        color: var(--el-text-color-placeholder);
+      }
+    }
+  }
 }
 .ts-link {
   color: var(--el-color-primary);
@@ -582,6 +593,17 @@
   .el-drawer__footer {
     padding: 12px 20px;
     border-top: 1px solid var(--el-border-color-lighter);
+  }
+  // R10 UA-66：内容随高 —— body 不再撑满 100vh 留下半空白；内容超出时 body 内滚、footer 固定
+  &.ts-drawer--fit {
+    .el-drawer__body {
+      flex: 0 1 auto;
+      overflow: auto;
+      min-height: 0;
+    }
+    .el-drawer__footer {
+      margin-top: auto;
+    }
   }
 }
 

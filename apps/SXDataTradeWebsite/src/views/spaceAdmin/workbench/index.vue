@@ -8,6 +8,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v3.0 架构师 阶段 C：按墨刀 001 重做版式（积木化，跨端入口上移页头，新增系统入口与核心指标进度）
+               - 2026-12-14：R10 UA-66：抽屉加 ts-drawer--fit（body 随内容，不再上半满下半空）
                2026-12-14 v3.1 架构师 R8-C3 UA-04：待办列表限高内滚、入口奇数末块通栏
                2026-12-14 v3.2 架构师 R9 UA-05：核心指标 label 单位去重；左栏补小标题与右图对齐
 -->
@@ -132,7 +133,7 @@
     </div>
 
     <!-- 更多待办 -->
-    <el-drawer v-model="moreTodo" title="全部待办" size="520px">
+    <el-drawer v-model="moreTodo" title="全部待办" size="520px" class="ts-drawer ts-drawer--fit">
       <todo-list end-type="SPACE" :space-id="spaceStore.currentSpaceId" />
     </el-drawer>
   </div>

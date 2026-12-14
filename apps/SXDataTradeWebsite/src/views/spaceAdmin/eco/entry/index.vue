@@ -11,6 +11,8 @@
   当前版本：   3.0
   创建信息：   AI研发(W3) 2026-12-11
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
+    - 2026-12-14：R10 UA-16：3 张统计卡改 stat-card--compact 横排
     - 2026-12-14：R9 UA-07：页头补统一空间徽标 SpaceBadge
     - 2026-12-13：阶段 2 UI 改版（R6）：列表页骨架 + 审核弹窗按 025/024 改版（W3）
     - 2026-12-14：R9 UA-59：编辑弹窗联系人区 3 列 → 2 列（审核弹窗「建档设置」三项保持等宽 3 列）
@@ -26,21 +28,22 @@
       <div class="ts-page-head__extra"><space-badge /></div>
     </div>
 
+    <!-- R10 UA-16：3 张统计卡改 stat-card--compact 横排（数字 + 标签 + 右侧说明），不再留白 -->
     <div class="ts-stat-grid" style="--ts-stat-cols: 3">
-      <div class="stat-card">
-        <div class="stat-card__label">累计入驻主体</div>
+      <div class="stat-card stat-card--compact">
         <div class="stat-card__value">{{ stats.total }}<span class="stat-card__unit">家</span></div>
-        <div class="stat-card__foot">本空间全部入驻申请（含审核中 / 已驳回）</div>
+        <div class="stat-card__label">累计入驻主体</div>
+        <div class="stat-card__hint">含审核中 / 已驳回</div>
       </div>
-      <div class="stat-card stat-card--clickable" @click="quickPending">
+      <div class="stat-card stat-card--compact stat-card--clickable" @click="quickPending">
+        <div class="stat-card__value" :class="{ 'text-warning': stats.pending }">{{ stats.pending }}<span class="stat-card__unit">单</span></div>
         <div class="stat-card__label">待审核入驻</div>
-        <div class="stat-card__value">{{ stats.pending }}<span class="stat-card__unit">单</span></div>
-        <div class="stat-card__foot">点击筛选待审核</div>
+        <div class="stat-card__hint">点击筛选</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-card__label">本月新入驻</div>
+      <div class="stat-card stat-card--compact">
         <div class="stat-card__value">{{ stats.month }}<span class="stat-card__unit">家</span></div>
-        <div class="stat-card__foot">本月提交的入驻申请</div>
+        <div class="stat-card__label">本月新入驻</div>
+        <div class="stat-card__hint">本月提交</div>
       </div>
     </div>
 
@@ -313,7 +316,7 @@
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="canAudit">
-          <el-button v-hasPermi="['ts:partnerApply:reject']" type="danger" :loading="audit.saving" @click="doAudit(false)">驳回</el-button>
+          <el-button v-hasPermi="['ts:partnerApply:reject']" type="danger" :loading="audit.saving" @click="doAudit(false)" plain>驳回</el-button>
           <el-button v-hasPermi="['ts:partnerApply:approve']" type="primary" :loading="audit.saving" @click="doAudit(true)">审核通过</el-button>
         </template>
         <el-button v-else-if="detail.data?.canEdit" type="primary" @click="openForm(detail.data!)">编辑并重新提交</el-button>

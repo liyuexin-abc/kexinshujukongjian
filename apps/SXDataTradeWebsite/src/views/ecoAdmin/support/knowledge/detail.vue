@@ -9,6 +9,7 @@
   当前版本：   3.1
   创建信息：   AI研发（W4） 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
     - 2026-12-13：UI 改版 R6
     - 2026-12-13：R7 积木回收：ts-dialog__head / ts-quick-card / ts-timeline
 -->
@@ -104,7 +105,7 @@
       <el-button @click="emit('update:modelValue', false)">关闭</el-button>
       <el-button v-if="d" @click="openPage">独立页面</el-button>
       <el-button v-if="d?.canEdit" v-hasPermi="['ts:knowledge:edit']" @click="emit('edit', d!.knowledgeId)">编辑</el-button>
-      <el-button v-if="d?.canEdit" v-hasPermi="['ts:knowledge:remove']" type="danger" @click="doRemove">删除</el-button>
+      <el-button v-if="d?.canEdit" v-hasPermi="['ts:knowledge:remove']" type="danger" @click="doRemove" plain>删除</el-button>
       <template v-if="d?.publishStatus === 'PUBLISHED'">
         <el-button v-if="d.topFlag !== '1'" v-hasPermi="['ts:knowledge:top']" type="primary" @click="doTop(true)">置顶</el-button>
         <el-button v-else v-hasPermi="['ts:knowledge:top']" type="primary" plain @click="doTop(false)">取消置顶</el-button>

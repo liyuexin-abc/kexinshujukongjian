@@ -7,6 +7,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：移除申请记录 / 便捷申请表单 / 预置到本空间（上架申请统一走 P07 候选）
+               - 2026-12-14：R10 UA-76：删底部重复「返回目录」；关联卡 auto-fill 300（两栏下 2 列不孤行）
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/018 由 860px 抽屉改为同页二级页（ts-two-col + ts-desc）
 -->
 <template>
@@ -68,7 +69,7 @@
         <div class="ts-card">
           <div class="ts-card__title">关联信息<span class="ts-card__sub">基于本资源加工、且已在本空间上架的数据产品</span></div>
           <div v-if="!d.relatedProducts.length" class="empty-tip">暂无关联产品</div>
-          <div v-else class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))">
+          <div v-else class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
             <div v-for="p in d.relatedProducts" :key="p.productId" class="obj-card" @click="goProduct(p.productId)">
               <div class="obj-card__title"><span class="truncate">{{ p.productName }}</span></div>
               <div class="obj-card__meta"><span>{{ p.subjectName || '—' }}</span><span>{{ dictLabel(ts_delivery_mode, p.deliveryMode) }}</span><span>{{ fmtPrice(p.priceType, p.price, p.priceUnit) }}</span></div>
@@ -97,8 +98,8 @@
           <div class="ts-card__title">上架与申请</div>
           <div class="ts-tip-bar ts-tip-bar--plain">本资源已在本空间在架；业务人员如需代客户发起订购 / 咨询，请走一期交易流程。需新增上架对象请到「上架管理 · 上架申请」挑选候选。</div>
           <div class="mt-3 flex gap-2">
+            <!-- R10 UA-76：底部「返回目录」与页头重复，去掉 -->
             <el-button type="primary" plain @click="router.push('/space-admin/shelf/manage')">前往上架管理</el-button>
-            <el-button @click="emit('back')">返回目录</el-button>
           </div>
         </div>
       </div>

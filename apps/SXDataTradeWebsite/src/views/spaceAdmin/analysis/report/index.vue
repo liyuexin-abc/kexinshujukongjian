@@ -13,6 +13,8 @@
   当前版本：   3.0
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
+    - 2026-12-14：R10 UA-60：footer 危险 / 警告按钮改 plain（与主按钮分权重）
+    - 2026-12-14：R10 UA-66：抽屉加 ts-drawer--fit（body 随内容，不再上半满下半空）
     - 2026-12-13：R5 UI 改版：列表骨架按 052；详情 / 预览抽屉改居中 ts-dialog；去写死颜色（W7）
     - 2026-12-14：R8-C3 UA-24：报告模板 5 行表 → 紧凑卡片栅格（ts-card-grid + ts-obj-card），高度减半
     - 2026-12-14：R9 UA-63：任务步骤条失败态只红当前步
@@ -148,7 +150,7 @@
     </div>
 
     <!-- 创建抽屉（长表单 ≥8 字段，保留抽屉） -->
-    <el-drawer v-model="form.visible" title="生成报告" size="640px" destroy-on-close class="ts-drawer report-create-drawer">
+    <el-drawer v-model="form.visible" title="生成报告" size="640px" destroy-on-close class="ts-drawer ts-drawer--fit report-create-drawer">
       <el-form ref="formRef" :model="form.data" :rules="rules" label-width="96px">
         <el-form-item label="报告模板" prop="templateCode">
           <el-radio-group v-model="form.data.templateCode" @change="onTemplateChange">
@@ -250,8 +252,8 @@
       <template #footer>
         <el-button @click="detail.visible = false">关闭</el-button>
         <template v-if="detail.data">
-          <el-button v-if="detail.data.canCancel" v-hasPermi="['ts:report:retry']" type="danger" @click="handleCancel(detail.data)">取消任务</el-button>
-          <el-button v-if="detail.data.canRetry" v-hasPermi="['ts:report:retry']" type="warning" @click="handleRetry(detail.data)">重试</el-button>
+          <el-button v-if="detail.data.canCancel" v-hasPermi="['ts:report:retry']" type="danger" @click="handleCancel(detail.data)" plain>取消任务</el-button>
+          <el-button v-if="detail.data.canRetry" v-hasPermi="['ts:report:retry']" type="warning" @click="handleRetry(detail.data)" plain>重试</el-button>
           <el-button v-if="detail.data.taskStatus === 'SUCCESS' && detail.data.reportId" v-hasPermi="['ts:report:download']" @click="handleDownload(detail.data.reportId!)">下载</el-button>
           <el-button v-if="detail.data.taskStatus === 'SUCCESS' && detail.data.reportId" v-hasPermi="['ts:report:preview']" type="primary" @click="openPreview(detail.data)">在线预览</el-button>
         </template>

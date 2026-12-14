@@ -9,6 +9,7 @@
   当前版本：   3.0
   创建信息：   AI研发 2026-12-11
   修改记录：   2026-12-13 v2.1 架构师 F-7：移除预置到本空间（上架申请统一走 P07 候选）；热度标签权限改 ts:product:heatTag
+               - 2026-12-14：R10 UA-76：版本号已带 v 前缀时不再重复（去 vv）；关联推荐卡 auto-fill 300
               2026-12-13 v3.0 架构师 阶段 C：按墨刀 space/020 由 860px 抽屉改为同页二级页（顶部页签 + ts-two-col + ts-desc）；热度标签维护移至页头
 -->
 <template>
@@ -55,7 +56,7 @@
               <div class="ts-desc__item"><div class="ts-desc__label">提供方</div><div class="ts-desc__value">{{ d.subjectName || '—' }}</div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">计费方式</div><div class="ts-desc__value"><b class="text-primary">{{ fmtPrice(d.priceType, d.price, d.priceUnit) }}</b></div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">数据范围</div><div class="ts-desc__value">{{ d.dataScope || '—' }}</div></div>
-              <div class="ts-desc__item"><div class="ts-desc__label">版本</div><div class="ts-desc__value">{{ d.version ? 'v' + d.version : '—' }}</div></div>
+              <div class="ts-desc__item"><div class="ts-desc__label">版本</div><div class="ts-desc__value">{{ d.version ? (String(d.version).toLowerCase().startsWith('v') ? d.version : 'v' + d.version) : '—' }}</div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">服务形式</div><div class="ts-desc__value">{{ dictLabel(ts_delivery_mode, d.deliveryMode) }}</div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">所属行业</div><div class="ts-desc__value">{{ industryOf(d.industryCode)?.name || d.industryCode || '—' }}</div></div>
               <div class="ts-desc__item"><div class="ts-desc__label">归属空间</div><div class="ts-desc__value">{{ space?.spaceName || '—' }}</div></div>
@@ -145,7 +146,7 @@
       <div v-else class="ts-card">
         <div class="ts-card__title">关联推荐<span class="ts-card__sub">同提供方 · 本空间在架 ≤6</span></div>
         <div v-if="!d.relatedProducts.length" class="empty-tip">暂无</div>
-        <div v-else class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))">
+        <div v-else class="card-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
           <div v-for="p in d.relatedProducts" :key="p.productId" class="obj-card" @click="emit('switch', p.productId)">
             <div class="obj-card__title"><span class="truncate">{{ p.productName }}</span></div>
             <div class="obj-card__meta"><span>{{ dictLabel(ts_delivery_mode, p.deliveryMode) }}</span><span>{{ fmtPrice(p.priceType, p.price, p.priceUnit) }}</span></div>
