@@ -13,6 +13,7 @@
   修改记录：
     - 2026-12-13：UI 改版 R6（el-row 5/19 → ts-two-col 左窄右宽；双卡 → 单卡；el-tag → ts-tag / status-pill；操作列 ≤3）
     - 2026-12-13：R7 积木回收：.knowledge-cols 本地网格列 → ts-two-col--aside-left
+    - 2026-12-14：R8 收尾 UA-31（部分）：LIKE 实现说明标签标记 ts-tip-bar--dev（交付版隐藏）
 -->
 <template>
   <div class="ts-page list-page">
@@ -40,7 +41,8 @@
           <el-checkbox v-model="onlyTop" @change="search">仅置顶</el-checkbox>
           <el-checkbox v-model="query.mineOnly" @change="search">仅我的</el-checkbox>
         </div>
-        <span class="ts-tag ts-tag--grey">全文检索基于数据库 LIKE 实现（一期）</span>
+        <!-- R8 收尾 UA-31（部分）：实现细节说明属开发向，随 VITE_SHOW_DESIGN_NOTE 默认隐藏 -->
+        <span class="ts-tag ts-tag--grey ts-tip-bar--dev">全文检索基于数据库 LIKE 实现（一期）</span>
       </div>
 
       <!-- 积木 v3.1：ts-two-col--aside-left（左 200 右自适应）；保留 .knowledge-cols 语义类 -->

@@ -8,7 +8,7 @@
 说明：      用法 `python3 ui_audit.py [--base http://localhost:5177]`；只读，不改数据。供架构师人工逐页审图 + 指标筛查。
 当前版本：   1.0
 创建信息：   AI研发（架构师） 2026-12-14
-修改记录：   -
+修改记录：   2026-12-14 架构师 R8 收尾：cut 检测排除 -webkit-line-clamp 设计性省略（E-P03 / S-P12 obj-card__desc 误报）
 """
 import argparse, json, os, sys, time
 from playwright.sync_api import sync_playwright
@@ -89,7 +89,9 @@ METRIC_JS = r"""
   const cut = [];
   for (const el of document.querySelectorAll('.app-main *')) {
     const cs = getComputedStyle(el);
-    if ((cs.overflowY === 'hidden') && el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 40 && vis(el) && !el.closest('.el-table, .el-scrollbar, .el-carousel, canvas, .el-tabs__nav-wrap, .el-select, .el-input')) {
+    // 收尾：-webkit-line-clamp 为设计性多行省略（obj-card__desc 等），不计入“被裁容器”
+    const clamped = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+    if (!clamped && (cs.overflowY === 'hidden') && el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 40 && vis(el) && !el.closest('.el-table, .el-scrollbar, .el-carousel, canvas, .el-tabs__nav-wrap, .el-select, .el-input')) {
       cut.push({ cls: (el.className || '').toString().slice(0, 80), sh: el.scrollHeight, ch: el.clientHeight });
       if (cut.length >= 6) break;
     }

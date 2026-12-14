@@ -13,6 +13,7 @@
   创建信息：   AI研发 2026-12-12
   修改记录：
     - 2026-12-13：阶段 2 UI 改版（W5 R6）：墨刀 P11 版式；详情抽屉 → 居中弹窗；看板列 / 卡片改 ts-card 视觉；去写死颜色
+    - 2026-12-14：R8 收尾 UA-33：页头「列表 / 看板」切换改 ts-seg 分段切换
 -->
 <template>
   <div class="ts-page list-page">
@@ -22,7 +23,8 @@
         <div class="ts-page-head__desc page-head__desc">线索负责人跟进中将有价值的线索转化为商机；按金额 / 赢单概率 / 行业推进「初步接触 → 需求确认 → 方案报价 → 商务谈判 → 赢单 / 输单」；赢单须关联一期订单并自动生成交付项目。</div>
       </div>
       <div class="ts-page-head__extra">
-        <el-radio-group v-model="view">
+        <!-- R8 收尾 UA-33：视图切换改 ts-seg，与导出 / 新建按钮视觉分层 -->
+        <el-radio-group v-model="view" class="ts-seg">
           <el-radio-button value="list">列表</el-radio-button>
           <el-radio-button v-if="hasPermi('ts:opportunity:board')" value="board">看板</el-radio-button>
         </el-radio-group>
