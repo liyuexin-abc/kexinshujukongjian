@@ -139,7 +139,7 @@ public class TsDemandShelfServiceImpl implements ITsDemandShelfService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void offline(Long shelfId, String reason) {
+    public void offline(Long shelfId, String reasonCode, String reason) {
         TsDemandShelf s = shelfMapper.selectById(shelfId);
         if (s == null) {
             throw new ServiceException("需求上架记录不存在");
@@ -149,8 +149,11 @@ public class TsDemandShelfServiceImpl implements ITsDemandShelfService {
         }
         s.setShelfStatus(OFF);
         s.setOffTime(new Date());
+        s.setOffReasonCode(StringUtils.trimToNull(reasonCode));
+        s.setOffRemark(StringUtils.substring(StringUtils.trimToNull(reason), 0, 300));
         shelfMapper.updateById(s);
-        approveLogService.record(BIZ, shelfId, "需求下架", ApproveActionEnum.OFFLINE, ON, OFF, StringUtils.substring(reason, 0, 500));
+        String logRemark = StringUtils.isBlank(reasonCode) ? reason : ("[" + reasonCode + "] " + StringUtils.defaultString(reason));
+        approveLogService.record(BIZ, shelfId, "需求下架", ApproveActionEnum.OFFLINE, ON, OFF, StringUtils.substring(logRemark, 0, 500));
     }
 
     // ------------------------------------------------------------------ private

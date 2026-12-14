@@ -13,6 +13,16 @@ export type ShelfAuditStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type ShelfStatus = 'ON' | 'OFF' | 'AUDITING' | 'EXPIRED';
 
 // ---------------------------------------------------------------- 上下架申请
+/** U-03/E-14 下架弹窗提交载荷（资源 / 产品 / 需求共用） */
+export interface TsShelfOffPayload {
+  /** 字典 ts_off_reason */
+  reasonCode?: string;
+  /** yyyy-MM-dd HH:mm:ss，仅资源 / 产品下架申请使用 */
+  planOffTime?: string;
+  /** 补充说明 ≤300 字 */
+  reason?: string;
+}
+
 export interface TsShelfApplyVo {
   applyId: number | string;
   applyNo: string;
@@ -28,6 +38,10 @@ export interface TsShelfApplyVo {
   productVersion?: string;
   applyType: ShelfApplyType;
   shelfDesc?: string;
+  /** U-03/E-14 下架原因（字典 ts_off_reason） */
+  reasonCode?: string;
+  /** U-03/E-14 计划下架时间 */
+  planOffTime?: string;
   applicantId?: number | string;
   applicantName?: string;
   /** 已掩码 */
@@ -172,6 +186,10 @@ export interface TsDemandShelfVo {
   shelfStatus: ShelfStatus;
   publishTime?: string;
   offTime?: string;
+  /** U-03/E-14 下架原因（字典 ts_off_reason） */
+  offReasonCode?: string;
+  /** U-03/E-14 下架补充说明 */
+  offRemark?: string;
   createBy?: number | string;
   createTime?: string;
 }

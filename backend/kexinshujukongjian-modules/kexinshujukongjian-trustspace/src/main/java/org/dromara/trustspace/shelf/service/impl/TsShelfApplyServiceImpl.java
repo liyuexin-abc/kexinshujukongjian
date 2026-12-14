@@ -142,7 +142,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
         List<Long> ossIds = checkAttachments(bo.getOssIds());
         List<Long> result = new ArrayList<>(objIds.size());
         for (Long objId : objIds) {
-            Long applyId = submitOne(space, type, objId, on, bo.getShelfDesc());
+            Long applyId = submitOne(space, type, objId, on, bo);
             // 证明材料：批量提交时每张申请单各自绑定一份（ts_attachment biz=SHELF_APPLY/PROOF）
             if (!ossIds.isEmpty()) {
                 attachmentService.replace(TsConstants.AttachBiz.SHELF_APPLY, applyId, ATTACH_FIELD, ossIds);
@@ -175,7 +175,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
         return ids;
     }
 
-    private Long submitOne(TsSpace space, ShelfObjTypeEnum type, Long objId, boolean on, String shelfDesc) {
+    private Long submitOne(TsSpace space, ShelfObjTypeEnum type, Long objId, boolean on, TsShelfSubmitBo bo) {
         Long spaceId = space.getSpaceId();
         // 1) 一期对象快照
         TsShelfApply apply = new TsShelfApply();
@@ -205,7 +205,12 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
         String prefix = type == ShelfObjTypeEnum.PRODUCT ? TsConstants.SeqKey.SHELF_PRODUCT : TsConstants.SeqKey.SHELF_RESOURCE;
         apply.setApplyNo(bizNoService.nextDaily(prefix));
         apply.setApplyType(on ? ON : OFF);
-        apply.setShelfDesc(StringUtils.substring(StringUtils.trimToNull(shelfDesc), 0, 300));
+        apply.setShelfDesc(StringUtils.substring(StringUtils.trimToNull(bo.getShelfDesc()), 0, 300));
+        if (!on) {
+            // U-03/E-14：下架原因（字典 ts_off_reason）+ 计划下架时间，仅 OFF 申请落库
+            apply.setReasonCode(StringUtils.trimToNull(bo.getReasonCode()));
+            apply.setPlanOffTime(bo.getPlanOffTime());
+        }
         apply.setApplicantId(LoginHelper.getUserId());
         apply.setApplicantName(LoginHelper.getLoginUser().getNickname());
         apply.setApplicantPhone(userService.selectPhonenumberById(LoginHelper.getUserId()));

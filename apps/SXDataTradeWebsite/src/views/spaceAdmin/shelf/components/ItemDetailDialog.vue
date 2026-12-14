@@ -123,7 +123,7 @@
 
 <script setup lang="ts" name="ShelfItemDetailDialog">
 import { getShelfItem, offShelfItem } from '@/api/trustspace/shelf';
-import type { TsShelfItemDetailVo } from '@/api/trustspace/shelf/types';
+import type { TsShelfItemDetailVo, TsShelfOffPayload } from '@/api/trustspace/shelf/types';
 import { industryOf, pillClass } from '@/enums/trustspace';
 import { useSpaceStore } from '@/store/modules/space';
 import { fmtAmount, fmtPrice, fmtTime } from '@/utils/trustspace/format';
@@ -165,11 +165,11 @@ const load = async () => {
 watch(() => [props.modelValue, props.itemId], ([v]) => { if (v) load(); }, { immediate: true });
 
 const off = reactive({ visible: false });
-const doOff = async (reason: string) => {
+const doOff = async (payload: TsShelfOffPayload) => {
   if (!d.value) return;
   saving.value = true;
   try {
-    await offShelfItem(d.value.itemId, reason || undefined);
+    await offShelfItem(d.value.itemId, payload);
     ElMessage.success('下架申请已提交，待审批通过后生效');
     off.visible = false;
     emit('changed');

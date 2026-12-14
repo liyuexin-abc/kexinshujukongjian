@@ -69,8 +69,10 @@ public class TsDemandShelfController extends BaseController {
     @Log(title = "需求上架审核", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping("/{shelfId}/offline")
-    public R<Void> offline(@PathVariable Long shelfId, @RequestParam(required = false) String reason) {
-        demandShelfService.offline(shelfId, reason);
+    public R<Void> offline(@PathVariable Long shelfId,
+                           @RequestParam(required = false) String reasonCode,
+                           @RequestParam(required = false) String reason) {
+        demandShelfService.offline(shelfId, reasonCode, reason);
         return R.ok();
     }
 }

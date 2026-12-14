@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -29,6 +30,11 @@ public class TsShelfSubmitBo {
     private String applyType;
     @Size(max = 300, message = "上架说明 ≤300 字")
     private String shelfDesc;
+    /** U-03/E-14 下架原因（字典 ts_off_reason，仅 OFF 有效） */
+    @Size(max = 20, message = "下架原因取值非法")
+    private String reasonCode;
+    /** U-03/E-14 计划下架时间（可选，仅 OFF 有效） */
+    private Date planOffTime;
     /** 证明材料 sys_oss.oss_id（≤5，pdf/jpg/png；批量提交时按申请逐条绑定同一组附件）— R5 台账 W1-R4-3 */
     @Size(max = 5, message = "证明材料最多 5 个")
     private List<Long> ossIds;

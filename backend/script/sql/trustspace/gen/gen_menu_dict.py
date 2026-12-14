@@ -501,6 +501,10 @@ DICTS = [
     ('ts_consult_status', '咨询状态', [('PENDING', '待回复', 'warning'), ('REPLIED', '已回复', 'success'), ('CLOSED', '已关闭', 'info')]),
     ('ts_order_status', '订单状态', [('CREATED', '已创建', 'info'), ('PAID', '已支付', 'primary'), ('DELIVERING', '交付中', 'warning'),
                                     ('FINISHED', '已完成', 'success'), ('CLOSED', '已关闭', 'info')]),
+    # U-03 / E-14（2026-12-14）：下架原因下拉，资源 / 产品 / 需求三类下架共用
+    ('ts_off_reason', '下架原因', [('EXPIRED', '合约到期', 'info'), ('QUALITY', '质量 / 合规问题', 'danger'),
+                                  ('UPGRADE', '升级替换', 'primary'), ('BIZ_ADJUST', '业务调整', 'warning'),
+                                  ('OTHER', '其他', 'default')]),
 ]
 
 

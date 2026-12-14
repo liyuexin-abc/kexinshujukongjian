@@ -269,7 +269,7 @@ def main():
     ok('本人撤回成功', r.get('code') == 200, str(r)[:200])
     ok('撤回后待办 CANCELED', sql(f"select status from ts_todo where biz_type='SHELF_APPLY' and biz_id={self_ids[1]}") == 'CANCELED')
     # 下架
-    r = seller.put(f'/trustspace/shelf/item/{item_id}/off', reason='产品停售')
+    r = seller.put(f'/trustspace/shelf/item/{item_id}/off', reasonCode='BIZ_ADJUST', planOffTime='2027-01-01 00:00:00', reason='产品停售')
     ok('卖方发起下架申请', r.get('code') == 200 and r.get('data'), str(r)[:200])
     off_apply = r.get('data')
     ok('下架期间在架记录仍为 ON', sql(f"select shelf_status from ts_shelf_item where item_id={item_id}") == 'ON')

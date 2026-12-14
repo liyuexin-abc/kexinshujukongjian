@@ -140,7 +140,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long off(Long itemId, String reason) {
+    public Long off(Long itemId, String reasonCode, Date planOffTime, String reason) {
         TsShelfItem item = itemMapper.selectById(itemId);
         if (item == null) {
             throw new ServiceException("在架记录不存在");
@@ -155,6 +155,8 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
         bo.setObjIds(List.of(item.getObjId()));
         bo.setApplyType("OFF");
         bo.setShelfDesc(StringUtils.isBlank(reason) ? "发起下架" : reason);
+        bo.setReasonCode(reasonCode);
+        bo.setPlanOffTime(planOffTime);
         return applyService.submit(bo).get(0);
     }
 

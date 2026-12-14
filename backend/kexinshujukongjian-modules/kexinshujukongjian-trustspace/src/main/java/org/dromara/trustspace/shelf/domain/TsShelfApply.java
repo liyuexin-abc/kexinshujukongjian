@@ -42,6 +42,10 @@ public class TsShelfApply extends BaseEntity {
     /** ON 上架 / OFF 下架 */
     private String applyType;
     private String shelfDesc;
+    /** U-03/E-14 下架原因（字典 ts_off_reason），仅 OFF 申请 */
+    private String reasonCode;
+    /** U-03/E-14 计划下架时间（可选） */
+    private Date planOffTime;
     private Long applicantId;
     private String applicantName;
     private String applicantPhone;

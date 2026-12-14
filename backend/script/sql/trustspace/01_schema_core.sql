@@ -433,6 +433,8 @@ create table ts_shelf_apply (
     product_version  varchar(20),
     apply_type       varchar(10)   not null,
     shelf_desc       varchar(300),
+    reason_code      varchar(20),
+    plan_off_time    timestamp,
     applicant_id     int8,
     applicant_name   varchar(60),
     applicant_phone  varchar(20),
@@ -458,6 +460,8 @@ comment on column ts_shelf_apply.obj_type      is 'RESOURCE 数据资源 / PRODU
 comment on column ts_shelf_apply.obj_id        is '一期对象 ID（经适配层）';
 comment on column ts_shelf_apply.subject_id    is '对象所属主体（卖方 / 服务商按主体过滤）';
 comment on column ts_shelf_apply.apply_type    is 'ON 上架 / OFF 下架';
+comment on column ts_shelf_apply.reason_code   is 'U-03/E-14 下架原因（字典 ts_off_reason），仅 OFF 申请';
+comment on column ts_shelf_apply.plan_off_time is 'U-03/E-14 计划下架时间（可选，审批通过后按此时间展示给门户）';
 comment on column ts_shelf_apply.audit_status  is 'PENDING 待审批 / APPROVED 通过 / REJECTED 驳回';
 
 -- 2.2 在架对象（空间 × 一期对象 的关联，幂等）
@@ -507,6 +511,8 @@ create table ts_demand_shelf (
     shelf_status    varchar(10)   not null default 'AUDITING',
     publish_time    timestamp,
     off_time        timestamp,
+    off_reason_code varchar(20),
+    off_remark      varchar(300),
     create_dept     int8,
     create_by       int8,
     create_time     timestamp,

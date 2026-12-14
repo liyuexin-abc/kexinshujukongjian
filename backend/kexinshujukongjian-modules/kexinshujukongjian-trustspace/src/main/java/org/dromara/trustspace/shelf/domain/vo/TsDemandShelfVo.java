@@ -40,6 +40,10 @@ public class TsDemandShelfVo implements Serializable {
     private String shelfStatus;
     private Date publishTime;
     private Date offTime;
+    /** U-03/E-14 下架原因（字典 ts_off_reason） */
+    private String offReasonCode;
+    /** U-03/E-14 下架补充说明 */
+    private String offRemark;
     private Long createBy;
     private Date createTime;
 }

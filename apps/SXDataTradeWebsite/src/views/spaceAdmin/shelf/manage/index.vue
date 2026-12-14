@@ -227,6 +227,7 @@
         <div class="ts-desc__item"><div class="ts-desc__label">上架时间</div><div class="ts-desc__value">{{ fmtTime(dDetail.row.publishTime) || '—' }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">有效期至</div><div class="ts-desc__value">{{ dDetail.row.validUntil || '—' }}</div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">下架时间</div><div class="ts-desc__value">{{ fmtTime(dDetail.row.offTime) || '—' }}</div></div>
+        <div v-if="dDetail.row.shelfStatus === 'OFF'" class="ts-desc__item"><div class="ts-desc__label">下架原因</div><div class="ts-desc__value">{{ dictLabel(ts_off_reason, dDetail.row.offReasonCode) }}<span v-if="dDetail.row.offRemark" class="text-gray-400 ml-1">· {{ dDetail.row.offRemark }}</span></div></div>
         <div class="ts-desc__item"><div class="ts-desc__label">审核时间</div><div class="ts-desc__value">{{ fmtTime(dDetail.row.auditTime) || '—' }}</div></div>
         <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">上架说明</div><div class="ts-desc__value">{{ dDetail.row.shelfDesc || '—' }}</div></div>
         <div class="ts-desc__item ts-desc__item--full"><div class="ts-desc__label">审核意见</div><div class="ts-desc__value">{{ dDetail.row.auditRemark || '—' }}</div></div>
@@ -253,6 +254,7 @@
     <item-detail-dialog v-model="detail.visible" :item-id="detail.id" @changed="afterChange" />
     <apply-detail-dialog v-model="applyDetail.visible" :apply-id="applyDetail.id" @changed="afterChange" />
     <shelf-off-dialog v-model="off.visible" :items="off.items" :saving="batching" @submit="doOff" />
+    <shelf-off-dialog v-model="demandOff.visible" mode="DEMAND" :items="demandOffItems" :saving="batching" @submit="doDemandOff" />
   </div>
 </template>
 
@@ -261,7 +263,7 @@ import SpaceBadge from '@/components/trustspace/SpaceBadge.vue';
 import {
   approveDemandShelf, batchApproveShelfApply, listDemandShelf, listShelfApply, listShelfItem, normalizeShelfQuery, offlineDemandShelf, offShelfItem,
   rejectDemandShelf, rejectShelfApply, SHELF_APPLY_EXPORT_URL, SHELF_ITEM_EXPORT_URL, submitShelfApply, getDemandShelf } from '@/api/trustspace/shelf';
-import type { TsDemandShelfQuery, TsDemandShelfVo, TsShelfApplyVo, TsShelfItemQuery, TsShelfItemVo } from '@/api/trustspace/shelf/types';
+import type { TsDemandShelfQuery, TsDemandShelfVo, TsShelfApplyVo, TsShelfItemQuery, TsShelfItemVo, TsShelfOffPayload } from '@/api/trustspace/shelf/types';
 import { pillClass } from '@/enums/trustspace';
 import { checkPermi } from '@/utils/permission';
 import { usePageList } from '@/hooks/trustspace';
@@ -275,7 +277,7 @@ import ItemDetailDialog from '../components/ItemDetailDialog.vue';
 import ShelfOffDialog from '../components/ShelfOffDialog.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { ts_shelf_status, ts_apply_type, ts_audit_status, ts_urgency } = toRefs<any>(proxy?.useDict('ts_shelf_status', 'ts_apply_type', 'ts_audit_status', 'ts_urgency'));
+const { ts_shelf_status, ts_apply_type, ts_audit_status, ts_urgency, ts_off_reason } = toRefs<any>(proxy?.useDict('ts_shelf_status', 'ts_apply_type', 'ts_audit_status', 'ts_urgency', 'ts_off_reason'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 const urgencyClass = (u?: string) => (({ URGENT: 'ts-tag--danger', HIGH: 'ts-tag--warning', MEDIUM: '', LOW: 'ts-tag--grey' }) as Record<string, string>)[u || ''] ?? 'ts-tag--grey';
 const route = useRoute();
@@ -390,25 +392,34 @@ const handleDemandReject = async (row: TsDemandShelfVo) => {
   ElMessage.success('已驳回');
   await afterChange();
 };
-const handleDemandOffline = async (row: TsDemandShelfVo) => {
-  const reason = await promptReason('下架需求', `将需求「${row.demandName}」从需求超市下架，请填写原因：`);
-  if (reason === null) return;
-  await offlineDemandShelf(row.shelfId, reason);
-  ElMessage.success('已下架');
-  await afterChange();
+// U-03 / E-14：需求下架与资源 / 产品下架共用 ShelfOffDialog（mode=DEMAND：原因下拉必选 + 补充说明，无计划时间，立即生效）
+const demandOff = reactive<{ visible: boolean; row: TsDemandShelfVo | null }>({ visible: false, row: null });
+const demandOffItems = computed(() => (demandOff.row ? [{ itemId: demandOff.row.shelfId, objName: demandOff.row.demandName || '需求', objCode: demandOff.row.demandNo }] : []));
+const handleDemandOffline = (row: TsDemandShelfVo) => { demandOff.row = row; demandOff.visible = true; };
+const doDemandOff = async (payload: TsShelfOffPayload) => {
+  if (!demandOff.row) return;
+  batching.value = true;
+  try {
+    await offlineDemandShelf(demandOff.row.shelfId, payload);
+    ElMessage.success('已下架');
+    demandOff.visible = false;
+    await afterChange();
+  } finally {
+    batching.value = false;
+  }
 };
 
-// 发起下架：单条 / 批量共用 ShelfOffDialog（原因可选 ≤300 字，校验不变）；逐条提交 PUT /shelf/item/{id}/off（后端无批量端点）
+// 发起下架：单条 / 批量共用 ShelfOffDialog（U-03/E-14：原因下拉必选 + 计划下架时间 + 补充说明）；逐条提交 PUT /shelf/item/{id}/off（后端无批量端点）
 const off = reactive<{ visible: boolean; items: TsShelfItemVo[] }>({ visible: false, items: [] });
 const handleOff = (row: TsShelfItemVo) => { off.items = [row]; off.visible = true; };
 const handleBatchOff = () => { if (!selectedOn.value.length) return; off.items = [...selectedOn.value]; off.visible = true; };
-const doOff = async (reason: string) => {
+const doOff = async (payload: TsShelfOffPayload) => {
   const list = off.items;
   if (!list.length) return;
   batching.value = true;
   try {
     if (list.length === 1) {
-      await offShelfItem(list[0].itemId, reason || undefined);
+      await offShelfItem(list[0].itemId, payload);
       ElMessage.success('下架申请已提交，待审批通过后生效');
     } else {
       // 单条失败不中断；结束后汇总成功 / 失败及原因
@@ -416,7 +427,7 @@ const doOff = async (reason: string) => {
       let okCnt = 0;
       for (const row of list) {
         try {
-          await offShelfItem(row.itemId, reason || '批量下架');
+          await offShelfItem(row.itemId, { ...payload, reason: payload.reason || '批量下架' });
           okCnt++;
         } catch (e: any) {
           failed.push({ name: row.objName, msg: (e && e.message) || (typeof e === 'string' ? e : '提交失败') });

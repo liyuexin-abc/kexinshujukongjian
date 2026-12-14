@@ -53,6 +53,13 @@ public class TsShelfApplyVo implements Serializable {
     private String applyType;
     @ExcelProperty(value = "上架说明")
     private String shelfDesc;
+    /** U-03/E-14 下架原因（字典 ts_off_reason） */
+    @ExcelProperty(value = "下架原因", converter = ExcelDictConvert.class)
+    @ExcelDictFormat(dictType = "ts_off_reason")
+    private String reasonCode;
+    /** U-03/E-14 计划下架时间 */
+    @ExcelProperty(value = "计划下架时间")
+    private Date planOffTime;
     private Long applicantId;
     @ExcelProperty(value = "申请人")
     private String applicantName;

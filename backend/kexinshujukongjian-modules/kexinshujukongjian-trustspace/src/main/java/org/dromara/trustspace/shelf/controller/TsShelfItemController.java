@@ -19,8 +19,10 @@ import org.dromara.trustspace.shelf.domain.vo.TsShelfItemDetailVo;
 import org.dromara.trustspace.shelf.domain.vo.TsShelfItemVo;
 import org.dromara.trustspace.shelf.service.ITsShelfItemService;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -61,13 +63,16 @@ public class TsShelfItemController extends BaseController {
         return R.ok(itemService.getById(itemId));
     }
 
-    /** 发起下架申请（生成 OFF 申请，审批通过后生效），返回申请 ID */
+    /** 发起下架申请（生成 OFF 申请，审批通过后生效），返回申请 ID。U-03/E-14：reasonCode（字典 ts_off_reason）+ planOffTime（yyyy-MM-dd HH:mm:ss，可空）+ reason 补充说明 */
     @SaCheckPermission("ts:shelf:offline")
     @Log(title = "在架对象", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping("/item/{itemId}/off")
-    public R<Long> off(@PathVariable Long itemId, @RequestParam(required = false) String reason) {
-        return R.ok(itemService.off(itemId, reason));
+    public R<Long> off(@PathVariable Long itemId,
+                       @RequestParam(required = false) String reasonCode,
+                       @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date planOffTime,
+                       @RequestParam(required = false) String reason) {
+        return R.ok(itemService.off(itemId, reasonCode, planOffTime, reason));
     }
 
     /** 候选资源（F-4：按目标空间 spaceId 展示 —— 行业与空间一致的一期对象 + 该空间在架状态；管理员 / 运营可切换空间；selectableOnly=true 仅未上架 / 已下架） */

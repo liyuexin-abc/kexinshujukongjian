@@ -27,5 +27,6 @@ public interface ITsDemandShelfService {
     void reject(TsDemandShelfAuditBo bo);
 
     /** 下架在架需求：shelf=OFF，off_time=now */
-    void offline(Long shelfId, String reason);
+    /** 需求下架；U-03/E-14 reasonCode 取字典 ts_off_reason，reason 为补充说明 */
+    void offline(Long shelfId, String reasonCode, String reason);
 }

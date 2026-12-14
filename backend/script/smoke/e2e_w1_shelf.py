@@ -440,7 +440,7 @@ def main():
         shot(page, 'portal_demand_anonymous')
         assert dname in page.locator('.sp-demand').inner_text(), '匿名需求大厅应出现刚通过的需求'
         print('   需求已通过并出现在门户需求大厅')
-        sup.put(f'/trustspace/shelf/demand/{sid}/offline', reason='E2E 清理')
+        sup.put(f'/trustspace/shelf/demand/{sid}/offline', reasonCode='OTHER', reason='E2E 清理')
         for q in (f"delete from ts_todo where biz_type='DEMAND_SHELF' and biz_id={sid}", f"delete from ts_approve_log where biz_type='DEMAND_SHELF' and biz_id={sid}",
                   f"delete from ts_demand_shelf where shelf_id={sid}", f"delete from ts_demand_follow where demand_id={did}", f"delete from ts_demand where demand_id={did}"):
             sql(q)
@@ -517,6 +517,9 @@ def main():
         page.wait_for_timeout(600)
         page.locator('.shelf-item-dialog .el-dialog__footer button', has_text='发起下架').click()
         page.wait_for_selector('.shelf-off-dialog', timeout=5000)   # R6 UI：ElMessageBox.prompt → ShelfOffDialog（ts-dialog--sm）
+        # U-03/E-14：原因下拉必选（字典 ts_off_reason）→ 选「业务调整」；计划下架时间留空
+        page.locator('.shelf-off-dialog .shelf-off-dialog__reason').click()
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', has_text='业务调整').click()
         page.locator('.shelf-off-dialog textarea').fill('E2E 下架')
         shot(page, 'p07_off_dialog')
         page.locator('.shelf-off-dialog .el-dialog__footer button', has_text='提交下架申请').click()

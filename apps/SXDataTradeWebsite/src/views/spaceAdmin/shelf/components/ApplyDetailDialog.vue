@@ -69,9 +69,19 @@
             <div class="ts-desc__value">{{ fmtTime(d.applyTime) }}</div>
           </div>
           <div class="ts-desc__item ts-desc__item--full">
-            <div class="ts-desc__label">上架说明</div>
+            <div class="ts-desc__label">{{ d.applyType === 'OFF' ? '下架说明' : '上架说明' }}</div>
             <div class="ts-desc__value">{{ d.shelfDesc || '—' }}</div>
           </div>
+          <template v-if="d.applyType === 'OFF'">
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">下架原因</div>
+              <div class="ts-desc__value">{{ dictLabel(ts_off_reason, d.reasonCode) }}</div>
+            </div>
+            <div class="ts-desc__item">
+              <div class="ts-desc__label">计划下架时间</div>
+              <div class="ts-desc__value">{{ d.planOffTime ? fmtTime(d.planOffTime) : '审批通过后立即下架' }}</div>
+            </div>
+          </template>
           <div class="ts-desc__item ts-desc__item--full">
             <div class="ts-desc__label">证明材料</div>
             <div class="ts-desc__value">
@@ -154,7 +164,7 @@ const props = defineProps<{ modelValue: boolean; applyId?: number | string }>();
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'changed'): void }>();
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { ts_shelf_obj_type, ts_apply_type, ts_audit_status } = toRefs<any>(proxy?.useDict('ts_shelf_obj_type', 'ts_apply_type', 'ts_audit_status'));
+const { ts_shelf_obj_type, ts_apply_type, ts_audit_status, ts_off_reason } = toRefs<any>(proxy?.useDict('ts_shelf_obj_type', 'ts_apply_type', 'ts_audit_status', 'ts_off_reason'));
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 const auditLabel = (s?: string) => (s === 'WITHDRAWN' ? '已撤回' : dictLabel(ts_audit_status.value, s));
 

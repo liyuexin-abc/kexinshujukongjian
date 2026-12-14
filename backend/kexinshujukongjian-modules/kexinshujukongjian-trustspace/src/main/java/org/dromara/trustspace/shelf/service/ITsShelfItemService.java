@@ -9,6 +9,7 @@ import org.dromara.trustspace.shelf.domain.vo.TsShelfCandidateVo;
 import org.dromara.trustspace.shelf.domain.vo.TsShelfItemDetailVo;
 import org.dromara.trustspace.shelf.domain.vo.TsShelfItemVo;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -30,7 +31,8 @@ public interface ITsShelfItemService {
     TsShelfItemDetailVo getById(Long itemId);
 
     /** 发起下架申请（管理员直接生效：PRD 下架需审批，此处统一走申请流），返回申请 ID */
-    Long off(Long itemId, String reason);
+    /** 发起下架申请；U-03/E-14 reasonCode 取字典 ts_off_reason，planOffTime 可空 */
+    Long off(Long itemId, String reasonCode, Date planOffTime, String reason);
 
     /** 候选对象检索（经一期 Gateway，叠加本空间在架状态） */
     TableDataInfo<TsShelfCandidateVo> candidates(ShelfObjTypeEnum type, TsShelfCandidateQueryBo bo, PageQuery pageQuery);

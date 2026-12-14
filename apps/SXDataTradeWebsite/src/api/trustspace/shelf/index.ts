@@ -9,7 +9,7 @@ import request from '@/utils/request';
 import type { AxiosPromise } from 'axios';
 import type {
   TsDemandShelfAuditBo, TsDemandShelfQuery, TsDemandShelfVo, TsShelfApplyDetailVo, TsShelfApplyQuery, TsShelfApplyVo, TsShelfAuditBo,
-  TsShelfCandidateQuery, TsShelfCandidateVo, TsShelfItemDetailVo, TsShelfItemQuery, TsShelfItemVo, TsShelfSubmitBo
+  TsShelfCandidateQuery, TsShelfCandidateVo, TsShelfItemDetailVo, TsShelfItemQuery, TsShelfItemVo, TsShelfSubmitBo, TsShelfOffPayload
 } from './types';
 
 const BASE = '/trustspace/shelf';
@@ -39,8 +39,9 @@ export const SHELF_APPLY_EXPORT_URL = `${BASE}/apply/export`;
 export const listShelfItem = (query: TsShelfItemQuery): AxiosPromise<TsShelfItemVo[]> =>
   request({ url: `${BASE}/item/list`, method: 'get', params: normalizeShelfQuery(query) });
 export const getShelfItem = (itemId: number | string): AxiosPromise<TsShelfItemDetailVo> => request({ url: `${BASE}/item/${itemId}`, method: 'get' });
-export const offShelfItem = (itemId: number | string, reason?: string): AxiosPromise<number | string> =>
-  request({ url: `${BASE}/item/${itemId}/off`, method: 'put', params: { reason } });
+/** 发起下架申请；U-03/E-14：reasonCode（字典 ts_off_reason）+ planOffTime（yyyy-MM-dd HH:mm:ss）+ reason 补充说明，均可空 */
+export const offShelfItem = (itemId: number | string, payload?: TsShelfOffPayload): AxiosPromise<number | string> =>
+  request({ url: `${BASE}/item/${itemId}/off`, method: 'put', params: { reasonCode: payload?.reasonCode, planOffTime: payload?.planOffTime, reason: payload?.reason } });
 export const SHELF_ITEM_EXPORT_URL = `${BASE}/item/export`;
 
 // ---------------------------------------------------------------- 候选检索（经一期 Gateway）
@@ -53,5 +54,6 @@ export const listDemandShelf = (query: TsDemandShelfQuery): AxiosPromise<TsDeman
 export const getDemandShelf = (shelfId: number | string): AxiosPromise<TsDemandShelfVo> => request({ url: `${BASE}/demand/${shelfId}`, method: 'get' });
 export const approveDemandShelf = (data: TsDemandShelfAuditBo): AxiosPromise<void> => request({ url: `${BASE}/demand/approve`, method: 'post', data });
 export const rejectDemandShelf = (data: TsDemandShelfAuditBo): AxiosPromise<void> => request({ url: `${BASE}/demand/reject`, method: 'post', data });
-export const offlineDemandShelf = (shelfId: number | string, reason?: string): AxiosPromise<void> =>
-  request({ url: `${BASE}/demand/${shelfId}/offline`, method: 'put', params: { reason } });
+/** 需求下架（立即生效）；U-03/E-14：与资源 / 产品下架弹窗共用 reasonCode + reason */
+export const offlineDemandShelf = (shelfId: number | string, payload?: TsShelfOffPayload): AxiosPromise<void> =>
+  request({ url: `${BASE}/demand/${shelfId}/offline`, method: 'put', params: { reasonCode: payload?.reasonCode, reason: payload?.reason } });
