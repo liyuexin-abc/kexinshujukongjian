@@ -11,6 +11,7 @@
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
     - 2026-12-13：R7 UI 改版：ts-page 骨架、健康度看板四卡、维度表 ts-table、配色全部读 CSS 变量（W7）
+    - 2026-12-14：R8-C3 UA-37：环形图改 donutOption 模板；按期率趋势全 0 时 emptyGraphic 提示
 -->
 <template>
   <div class="ts-page list-page pstat-page ts-page--free">
@@ -149,6 +150,7 @@
 
 <script setup lang="ts" name="CrmProjectStat">
 import * as echarts from 'echarts';
+import { donutOption, emptyGraphic } from '@/views/spaceAdmin/analysis/cockpit/components/chartTheme';
 import { getProjectStatDrill, getProjectStatOverview, getProjectStatRisk, PROJECT_STAT_EXPORT_URL } from '@/api/trustspace/insight';
 import type { ProjectStatDim, TsProjectStatDrillVo, TsProjectStatOverviewVo, TsProjectStatQuery, TsProjectStatRowVo } from '@/api/trustspace/insight/types';
 import { pillClass } from '@/enums/trustspace';
@@ -218,11 +220,10 @@ const riskRef = ref<HTMLDivElement>();
 const trendRef = ref<HTMLDivElement>();
 const dimRef = ref<HTMLDivElement>();
 const chartOf = (el?: HTMLDivElement) => (el ? echarts.getInstanceByDom(el) || echarts.init(el) : null);
+// R8-C3 UA-37：三个环形图统一走 donutOption 模板（radius 45/70、legend 置底）
 const donut = (data: { name: string; value: number; itemStyle?: any }[], fmt: (p: any) => string) => ({
-  color: palette(),
-  tooltip: { trigger: 'item', formatter: fmt },
-  legend: { orient: 'vertical', right: 0, top: 'middle', type: 'scroll', textStyle: { color: cssVar('--el-text-color-regular') } },
-  series: [{ type: 'pie', radius: ['52%', '78%'], center: ['35%', '50%'], data: data.filter((d) => d.value > 0), label: { show: false } }]
+  ...donutOption(data, { color: palette(), tooltipFormatter: fmt }),
+  textStyle: { color: cssVar('--el-text-color-regular') }
 });
 const renderOverview = () => {
   const sc = STATUS_COLOR();
@@ -243,8 +244,11 @@ const renderOverview = () => {
     true
   );
   const tr = ov.value?.onTimeTrend || [];
+  // R8-C3 UA-37：四季度全 0 时坐标系中央显示提示，不再是空坐标系
+  const trendEmpty = !tr.length || tr.every((t) => !t.total && !t.onTime);
   chartOf(trendRef.value)?.setOption({
     color: [cssVar('--el-color-primary-light-5'), successColor, warningColor],
+    graphic: trendEmpty ? [emptyGraphic('期内暂无已交付项目')] : [],
     grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
     legend: { top: 0 },
     tooltip: { trigger: 'axis' },

@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
   修改记录：
+    - 2026-12-14：R8-C3 UA-23：页头说明收成一行 + tooltip；对比 / 维度切换改 ts-seg；③④ 卡标题等高同基线
     - 2026-12-13：阶段 2 UI 改版（UI-W6-3）：按墨刀 space/050 改为 ts-page / ts-page-head（右侧 周期 / 对比 / 指标 / 空间 / 查询）/ 一张 ts-card 承载 4 张 stat-card / 2×2 图表·表格 ts-card / ts-tip-bar；
       目标抽屉保留 el-drawer.ts-drawer（多字段表单 + 列表），内部改 ts-section-title + ts-filter 栅格，footer「取消 ｜ 清空 ｜ 保存目标」；图表配色取 CSS 变量；
       保留 .scale-page .stat-card .stat-card__value .achieve-card .period-group .el-drawer（e2e 按 filter(has_text=维护经营目标) 定位）
@@ -16,9 +17,12 @@
     <div class="ts-page-head page-head scale-head">
       <div class="ts-page-head__main">
         <div class="ts-page-head__title page-head__title">生态业务规模与增长</div>
+        <!-- R8-C3 UA-23：说明收成一行（范围 + 周期），长文说明进 tooltip -->
         <div class="ts-page-head__desc page-head__desc">
-          规模与增长指标：交易规模 / 用户规模 / 生态规模的同比、环比与目标达成；{{ spaceLabel }} · 当期 {{ g?.periodStart || '—' }} ~ {{ g?.periodEnd || '—' }}
-          vs {{ compare === 'YOY' ? '去年同期' : '上一周期' }} {{ g?.compareStart || '—' }} ~ {{ g?.compareEnd || '—' }}；分母仅含当前可见范围。
+          {{ spaceLabel }} · 当期 {{ g?.periodStart || '—' }} ~ {{ g?.periodEnd || '—' }} vs {{ compare === 'YOY' ? '去年同期' : '上一周期' }} {{ g?.compareStart || '—' }} ~ {{ g?.compareEnd || '—' }}
+          <el-tooltip content="规模与增长指标：交易规模 / 用户规模 / 生态规模的同比、环比与目标达成；分母仅含当前可见范围。" placement="bottom">
+            <el-icon class="scale-head__help"><QuestionFilled /></el-icon>
+          </el-tooltip>
         </div>
       </div>
       <div class="ts-page-head__extra scale-head__filters">
@@ -39,7 +43,7 @@
             @change="load"
           />
           <label class="ts-filter__label ml-3">对比</label>
-          <el-radio-group v-model="compare" @change="load">
+          <el-radio-group v-model="compare" class="ts-seg" @change="load">
             <el-radio-button value="MOM">环比</el-radio-button>
             <el-radio-button value="YOY">同比</el-radio-button>
           </el-radio-group>
@@ -101,7 +105,7 @@
       <div class="ts-card table-card">
         <div class="ts-card__title">
           <span>④ 贡献度（帕累托）</span>
-          <el-radio-group v-model="dim" size="small" class="ml-3" @change="load">
+          <el-radio-group v-model="dim" class="ts-seg ts-seg--sm ml-3" @change="load">
             <el-radio-button value="INDUSTRY">行业</el-radio-button>
             <el-radio-button value="REGION">区域</el-radio-button>
             <el-radio-button value="PARTNER">伙伴</el-radio-button>
@@ -396,6 +400,9 @@ onMounted(async () => {
 .scale-head__filters { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .scale-head__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .scale-head__row .ts-filter__label { margin: 0; }
+/* R8-C3 UA-23：说明行 tooltip 图标；③ / ④ 卡标题统一 36px 高、Tab 垂直居中与左卡同基线 */
+.scale-head__help { vertical-align: -2px; margin-left: 4px; color: var(--el-text-color-placeholder); cursor: help; }
+.scale-grid > .ts-card > .ts-card__title { min-height: 36px; align-items: center; }
 .scale-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .scale-grid--table { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .achieve-card :deep(.el-progress) { margin: 4px 0; }

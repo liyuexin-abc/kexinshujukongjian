@@ -14,6 +14,7 @@
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
     - 2026-12-13：R5 UI 改版：列表骨架按 052；详情 / 预览抽屉改居中 ts-dialog；去写死颜色（W7）
+    - 2026-12-14：R8-C3 UA-24：报告模板 5 行表 → 紧凑卡片栅格（ts-card-grid + ts-obj-card），高度减半
 -->
 <template>
   <div class="ts-page list-page report-page">
@@ -123,26 +124,22 @@
       <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
     </div>
 
-    <!-- 报告模板（设计稿 052 下左卡：模板 / 数据源 / 状态） -->
+    <!-- 报告模板（设计稿 052 下左卡）：R8-C3 UA-24 由 5 行表改为紧凑卡片栅格，直达生成 -->
     <div class="ts-card template-card">
       <div class="ts-card__title">报告模板<span class="ts-card__sub">模板固定章节顺序，生成时按需勾选章节</span></div>
-      <el-table :data="templates" class="ts-table" row-key="templateCode">
-        <el-table-column prop="templateName" label="模板" width="160">
-          <template #default="{ row }"><span class="ts-cell-title">{{ row.templateName }}</span></template>
-        </el-table-column>
-        <el-table-column label="章节构成" min-width="360" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.sections.map((s: ReportSectionMeta) => s.title).join(' + ') }}</template>
-        </el-table-column>
-        <el-table-column label="周期格式" width="220">
-          <template #default="{ row }">{{ row.periodFormat }}<span class="ts-cell-sub">示例 {{ row.periodExample }}</span></template>
-        </el-table-column>
-        <el-table-column label="状态" width="90"><template #default><span class="ts-tag ts-tag--success">启用</span></template></el-table-column>
-        <el-table-column label="操作" width="90">
-          <template #default="{ row }">
-            <div class="ts-ops"><el-button v-hasPermi="['ts:report:generate']" type="primary" link @click="openCreate(row.templateCode)">生成</el-button></div>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="ts-card-grid tpl-grid">
+        <div v-for="row in templates" :key="row.templateCode" class="ts-obj-card tpl-card">
+          <div class="tpl-card__head">
+            <span class="ts-obj-card__name">{{ row.templateName }}</span>
+            <span class="ts-tag ts-tag--success">启用</span>
+          </div>
+          <div class="tpl-card__sections" :title="row.sections.map((s: ReportSectionMeta) => s.title).join(' + ')">{{ row.sections.map((s: ReportSectionMeta) => s.title).join(' + ') }}</div>
+          <div class="tpl-card__foot">
+            <span class="ts-cell-sub">周期 {{ row.periodFormat }} · 示例 {{ row.periodExample }}</span>
+            <el-button v-hasPermi="['ts:report:generate']" type="primary" link @click="openCreate(row.templateCode)">生成</el-button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="ts-tip-bar">
@@ -780,4 +777,10 @@ onMounted(async () => {
     padding-left: 20px;
   }
 }
+/* R8-C3 UA-24：报告模板紧凑卡片栅格（替代 5 行 × 44px 表） */
+.tpl-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.tpl-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.tpl-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tpl-card__sections { font-size: 12px; line-height: 18px; color: var(--el-text-color-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tpl-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; .ts-cell-sub { display: inline; } }
 </style>

@@ -7,6 +7,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
   修改记录：
+    - 2026-12-14：R8-C3 UA-21：页头 11 个控件两行 → 右侧仅「自动 / 刷新 / 重算」，周期 / 对比 / 空间归一为一条工具栏卡；第二 / 三行卡 stretch 等高；行业分布改 donutOption
     - 2026-12-13：阶段 2 UI 改版（UI-W6-1）：按墨刀 space/048 改为 ts-page / ts-page-head（右侧 统计周期 / 对比 / 刷新数据）/ ts-stat-grid / 每图一张 ts-card / 底部 ts-tip-bar；
       图表配色全部取自 CSS 变量（components/chartTheme.ts）；保留 .cockpit-page .stat-card .stat-card__value .space-select .period-group .top-table .metric-card[data-key]
 -->
@@ -25,42 +26,48 @@
           分母仅含当前可见范围（{{ overview?.spaceCount || 0 }} 个空间），汇总至 {{ overview?.lastStatDate || '—' }}；在跟商机为实时。
         </div>
       </div>
-      <div class="ts-page-head__extra cockpit-head__filters">
-        <div class="cockpit-head__row">
-          <label class="ts-filter__label">统计周期</label>
-          <el-radio-group v-model="period" v-hasPermi="['ts:cockpit:period']" class="period-group" @change="onPeriodChange">
-            <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
-          </el-radio-group>
-          <el-date-picker
-            v-if="period === 'CUSTOM'"
-            v-model="range"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            start-placeholder="开始"
-            end-placeholder="结束"
-            :disabled-date="(d: Date) => d.getTime() > Date.now()"
-            class="ml-2"
-            style="width: 240px"
-            @change="loadAll"
-          />
-        </div>
-        <div class="cockpit-head__row">
-          <label class="ts-filter__label">对比</label>
-          <el-select v-model="compare" style="width: 100px" @change="loadAll">
-            <el-option label="环比" value="MOM" />
-            <el-option label="同比" value="YOY" />
-          </el-select>
-          <label class="ts-filter__label ml-3">空间范围</label>
-          <el-select v-model="spaceId" class="space-select" placeholder="空间范围" style="width: 200px" @change="loadAll">
-            <el-option v-if="isAdmin" label="全部空间" value="0" />
-            <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
-          </el-select>
-          <el-tooltip :content="autoRefresh ? '自动刷新开启（60s）' : '自动刷新已关闭'">
-            <el-switch v-model="autoRefresh" inline-prompt active-text="自动" inactive-text="手动" class="ml-3" @change="setupTimer" />
-          </el-tooltip>
-          <el-button type="primary" :loading="loading" class="ml-2" @click="loadAll">刷新数据</el-button>
-          <el-button v-hasPermi="['ts:cockpit:rebuild']" :loading="rebuilding" @click="onRebuild">手动重算</el-button>
-        </div>
+      <!-- R8-C3 UA-21：页头右侧只留「自动刷新 + 刷新 / 重算」；周期 / 对比 / 空间归一到下方一条 ts-toolbar -->
+      <div class="ts-page-head__extra cockpit-head__actions">
+        <el-tooltip :content="autoRefresh ? '自动刷新开启（60s）' : '自动刷新已关闭'">
+          <el-switch v-model="autoRefresh" inline-prompt active-text="自动" inactive-text="手动" @change="setupTimer" />
+        </el-tooltip>
+        <el-button type="primary" :loading="loading" @click="loadAll">刷新数据</el-button>
+        <el-button v-hasPermi="['ts:cockpit:rebuild']" :loading="rebuilding" @click="onRebuild">手动重算</el-button>
+      </div>
+    </div>
+
+    <!-- R8-C3 UA-21：筛选归一为一条工具栏（周期 Tab + 自定义区间 + 对比 + 空间） -->
+    <div class="ts-card cockpit-toolbar">
+      <div class="cockpit-toolbar__item">
+        <label class="ts-filter__label">统计周期</label>
+        <el-radio-group v-model="period" v-hasPermi="['ts:cockpit:period']" class="ts-seg period-group" @change="onPeriodChange">
+          <el-radio-button v-for="o in periodOptions" :key="o.value" :value="o.value">{{ o.label }}</el-radio-button>
+        </el-radio-group>
+        <el-date-picker
+          v-if="period === 'CUSTOM'"
+          v-model="range"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          start-placeholder="开始"
+          end-placeholder="结束"
+          :disabled-date="(d: Date) => d.getTime() > Date.now()"
+          style="width: 240px"
+          @change="loadAll"
+        />
+      </div>
+      <div class="cockpit-toolbar__item">
+        <label class="ts-filter__label">对比</label>
+        <el-select v-model="compare" style="width: 96px" @change="loadAll">
+          <el-option label="环比" value="MOM" />
+          <el-option label="同比" value="YOY" />
+        </el-select>
+      </div>
+      <div class="cockpit-toolbar__item">
+        <label class="ts-filter__label">空间范围</label>
+        <el-select v-model="spaceId" class="space-select" placeholder="空间范围" style="width: 200px" @change="loadAll">
+          <el-option v-if="isAdmin" label="全部空间" value="0" />
+          <el-option v-for="s in spaceStore.mySpaces" :key="s.spaceId" :label="s.spaceName" :value="String(s.spaceId)" />
+        </el-select>
       </div>
     </div>
 
@@ -160,7 +167,7 @@ import { useUserStore } from '@/store/modules/user';
 import { checkPermi, checkRole } from '@/utils/permission';
 import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
 import StatChart from './components/StatChart.vue';
-import { axisStyle as themeAxis, chartColors, wanFormatter } from './components/chartTheme';
+import { axisStyle as themeAxis, chartColors, donutOption, wanFormatter } from './components/chartTheme';
 
 defineOptions({ name: 'AnalysisCockpit' });
 
@@ -324,20 +331,14 @@ const trendOption = computed<EChartsOption>(() => {
     ]
   };
 });
-const industryOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: 'item', formatter: (p: any) => `${p.name}<br/>交易额 ${fmtAmount(p.value)} 元（${p.percent}%）<br/>订单 ${industry.value[p.dataIndex]?.orderCount} 单` },
-  legend: { orient: 'vertical', right: 8, top: 'middle' },
-  series: [
-    {
-      type: 'pie',
-      radius: ['42%', '70%'],
-      center: ['38%', '50%'],
-      itemStyle: { borderColor: chartColors().border, borderWidth: 2 },
-      label: { show: false },
-      data: industry.value.map((d) => ({ name: d.dimName || d.dimValue, value: Number(d.orderAmount), itemStyle: { color: d.color || undefined } }))
-    }
-  ]
-}));
+// R8-C3 UA-21/37：行业分布改统一环形图模板（radius 45/70、legend 置底）
+const industryOption = computed<EChartsOption>(
+  () =>
+    donutOption(
+      industry.value.map((d) => ({ name: d.dimName || d.dimValue, value: Number(d.orderAmount), itemStyle: { color: d.color || undefined } })),
+      { tooltipFormatter: (p: any) => `${p.name}<br/>交易额 ${fmtAmount(p.value)} 元（${p.percent}%）<br/>订单 ${industry.value[p.dataIndex]?.orderCount} 单` }
+    ) as EChartsOption
+);
 const regionOption = computed<EChartsOption>(() => {
   const rows = [...region.value].reverse();
   const c = chartColors();
@@ -366,13 +367,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-/* 阶段 2 UI：页头右侧两行筛选（墨刀 048 右上「统计周期 / 对比 / 刷新数据」） */
-.cockpit-head__filters { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-.cockpit-head__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.cockpit-head__row .ts-filter__label { margin: 0; }
+/* R8-C3 UA-21：页头右侧仅动作；筛选归一到一条工具栏卡（周期 / 对比 / 空间） */
+.cockpit-head__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.cockpit-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 10px 16px;
+  &__item { display: flex; align-items: center; gap: 8px; .ts-filter__label { margin: 0; white-space: nowrap; } }
+}
 .metric-card { min-height: 92px; }
-/* 图表卡网格：第二行 3:2、第三行 2:3（稿为 1/2 + 1/2 与 1/3 × 3，按 8 卡 / Top10 表宽度微调） */
-.cockpit-grid { display: grid; gap: 16px; }
+/* 图表卡网格：第二行 3:2、第三行 2:3；align-items:stretch 让同一行两卡等高（UA-21） */
+.cockpit-grid { display: grid; gap: 16px; align-items: stretch; }
+.cockpit-grid > .ts-card { display: flex; flex-direction: column; }
+/* 图表以自身 320px 为基准向下填满卡片（flex-basis:auto，勿用 flex:1 —— basis 0 会把图压扁） */
+.cockpit-grid > .ts-card > .stat-chart { flex: 1 1 auto; }
+.cockpit-grid--3 .region-single { flex: 1 1 auto; min-height: 320px; }
 .cockpit-grid--2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .cockpit-grid--3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .rank-badge {

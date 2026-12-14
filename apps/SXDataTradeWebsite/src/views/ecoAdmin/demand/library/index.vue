@@ -12,6 +12,7 @@
     - 2026-12-13：UI 改版 R6（统计卡并入工具行计数；操作列文字链 ≤3；dict-tag → ts-tag）
     - 2026-12-13：R7 F-17 单卡改 ts-card--tabs：「需求列表」默认排除已转线索需求，「已转化」页签（converted=true）只看已转化；
                   F-12 认领 / 跟进按钮完全以后端 canClaim / canFollow 为准；积木回收 ts-filter__switch（删本地样式）
+    - 2026-12-14：R8-C3 UA-26：范围 / 权限两枚标签合并为 ts-tip-bar--plain；「仅看我的」switch → 工具行 checkbox（筛选 8 项 → 7 项）
 -->
 <template>
   <div class="ts-page list-page">
@@ -30,9 +31,9 @@
         <el-tab-pane name="ACTIVE"><template #label>需求列表<span v-if="tab === 'ACTIVE' && total" class="ts-tabs__count">{{ total }}</span></template></el-tab-pane>
         <el-tab-pane name="CONVERTED"><template #label>已转化<span v-if="stats.toClue" class="ts-tabs__count">{{ stats.toClue }}</span></template></el-tab-pane>
       </el-tabs>
-      <div class="scope-row">
-        <span class="ts-tag">当前数据范围：{{ userStore.deptName || '本人' }}{{ userStore.deptName ? '（本部门）' : '' }}</span>
-        <span class="ts-tag ts-tag--grey">部门数据权限：本人 / 本部门需求可见，跨部门不可见；未发布到需求超市的需求仅录入人可见</span>
+      <!-- R8-C3 UA-26：范围 + 权限说明合并为一条 ts-tip-bar--plain（去两枚标签并排的高密度头部） -->
+      <div class="ts-tip-bar ts-tip-bar--plain scope-row">
+        <span>当前数据范围：<b>{{ userStore.deptName || '本人' }}{{ userStore.deptName ? '（本部门）' : '' }}</b> · 本人 / 本部门需求可见，跨部门不可见；未发布到需求超市的需求仅录入人可见</span>
       </div>
 
       <div class="ts-filter query-card" style="--ts-filter-cols: 4">
@@ -75,15 +76,13 @@
             <label class="ts-filter__label">录入时间</label>
             <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
           </div>
-          <div class="ts-filter__row">
-            <label class="ts-filter__label">仅看我的</label>
-            <div class="ts-filter__switch"><el-switch v-model="query.mineOnly" @change="search" /><span>只看本人录入 / 认领</span></div>
-          </div>
         </div>
         <div class="ts-table-toolbar table-toolbar">
           <div class="ts-table-toolbar__left">
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>
             <el-button @click="handleReset">重置</el-button>
+            <!-- R8-C3 UA-26：「仅看我的」从筛选栅格里的 switch 改为工具行 checkbox，与快捷按钮同高 -->
+            <el-checkbox v-model="query.mineOnly" class="ml-2" @change="search">仅看我的（本人录入 / 认领）</el-checkbox>
             <template v-if="tab === 'ACTIVE'">
               <el-divider direction="vertical" />
               <el-button @click="quickFilter('UNCLAIMED')">待认领 {{ stats.UNCLAIMED ?? 0 }}</el-button>
@@ -234,5 +233,5 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-.scope-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.scope-row { margin: 0 0 12px; } // R8-C3 UA-26：合并为 ts-tip-bar--plain
 </style>

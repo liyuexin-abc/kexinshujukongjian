@@ -12,9 +12,11 @@
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
     - 2026-12-13：R7 UI 改版：ts-page 骨架、三页签、趋势 / 环形图、排名表徽标与目标列，配色全部读 CSS 变量（W7）
+    - 2026-12-14：R8-C3 UA-34：签约额占比改 donutOption 模板（单系列圆心显示占比）；排名表去固定留白
 -->
 <template>
-  <div class="ts-page list-page perf-page">
+  <!-- R8-C3 UA-34：去 list-page（不再被 AppMain 内滚规则拉伸 table-card，2 行表后不留 300px 空白） -->
+  <div class="ts-page perf-page">
     <div class="ts-page-head page-head">
       <div class="ts-page-head__main">
         <div class="ts-page-head__title page-head__title">业绩分析</div>
@@ -142,6 +144,7 @@
 
 <script setup lang="ts" name="CrmPerformance">
 import * as echarts from 'echarts';
+import { donutOption } from '@/views/spaceAdmin/analysis/cockpit/components/chartTheme';
 import { getPerfBoard, getPerfChannel, getPerfTeam, PERF_EXPORT_URL } from '@/api/trustspace/insight';
 import type { PerfPeriod, TsPerfBoardVo, TsPerfQuery, TsPerfRowVo } from '@/api/trustspace/insight/types';
 import { fmtAmount, ratioClass, ratioText } from '@/utils/trustspace/format';
@@ -256,12 +259,14 @@ const renderCharts = () => {
     const top = sorted.slice(0, 8).map((r) => ({ name: r.dimName, value: Number(r.signAmount || 0) }));
     const rest = sorted.slice(8).reduce((a, r) => a + Number(r.signAmount || 0), 0);
     if (rest > 0) top.push({ name: '其他', value: rest });
-    s.setOption({
-      color: colors,
-      tooltip: { trigger: 'item', valueFormatter: (v: any) => fmtAmount(v) + ' 元' },
-      legend: { orient: 'vertical', right: 0, top: 'middle', type: 'scroll', textStyle: { color: cssVar('--el-text-color-regular') } },
-      series: [{ type: 'pie', radius: ['52%', '78%'], center: ['35%', '50%'], data: top.filter((x) => x.value > 0), label: { show: false } }]
-    }, true);
+    // R8-C3 UA-34：统一环形图模板；单系列时圆心显示「名称 + 100%」而非整圆蓝环
+    s.setOption(
+      {
+        ...donutOption(top, { color: colors, tooltipFormatter: (p: any) => `${p.name}<br/>签约额 ${fmtAmount(p.value)} 元（${p.percent}%）` }),
+        textStyle: { color: cssVar('--el-text-color-regular') }
+      },
+      true
+    );
   }
 };
 

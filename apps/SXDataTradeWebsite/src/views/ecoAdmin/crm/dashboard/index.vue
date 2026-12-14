@@ -10,6 +10,7 @@
     - 2026-12-13：阶段 2 UI 改版（UI-W6-4，W6 代改）：按墨刀 eco/101 改为 ts-page / ts-page-head（右侧 时间 + 应用筛选）/ ts-stat-grid /
       2×2 ts-card（趋势图 ｜ 维度签约额分布 ts-card--tabs 页签 ｜ 转化漏斗 ｜ 交叉分析）/ 维度明细 ts-table / ts-tip-bar；
       图表统一走 StatChart + chartTheme（CSS 变量取色，页面不写死色值）；漏斗 / 分布条改纯 DOM 条形。
+    - 2026-12-14：R8-C3 UA-35：漏斗条居中成梯形、条内仅数量（金额 / 占比移至右侧列，不再截断）；分布条行高 40 + 排名序号与漏斗对齐
       保留 .board-page .query-card .table-card .dim-table .funnel .funnel__row(5 级) .stat-card .stat-card__value .el-table__row（e2e_w7_report 依赖）
 -->
 <template>
@@ -74,7 +75,8 @@
         <div v-loading="loading" class="bar-list">
           <div v-for="(r, i) in barRows" :key="r.dimValue || i" class="bar-list__item link" @click="drill(r)">
             <div class="bar-list__head">
-              <span class="bar-list__name"><span class="dotc mr-1" :style="{ background: r.color || palette[i % palette.length] }" />{{ r.dimName }}</span>
+              <!-- R8-C3 UA-35：加排名序号，行高 40 与左侧漏斗对齐 -->
+              <span class="bar-list__name"><i class="bar-list__rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</i><span class="dotc mr-1" :style="{ background: r.color || palette[i % palette.length] }" />{{ r.dimName }}</span>
               <span class="bar-list__val">{{ useAmount ? `${fmtWan(r.signAmount)} 万` : `${r.oppCount} 个` }}</span>
             </div>
             <div class="bar-list__track"><div class="bar-list__fill" :style="{ width: `${barWidth(r)}%`, background: r.color || palette[i % palette.length] }" /></div>
@@ -91,10 +93,11 @@
         <div class="funnel">
           <div v-for="(f, i) in board?.funnel || []" :key="f.name" class="funnel__row">
             <span class="funnel__name">{{ f.name }}</span>
+            <!-- R8-C3 UA-35：条内只放数量，金额移到条右侧文字，窄条不再截断；条居中呈漏斗形 -->
             <div class="funnel__track">
-              <div class="funnel__bar" :class="`funnel__bar--${i}`" :style="{ width: `${Math.max(8, f.percent)}%` }">{{ f.value }}{{ f.amount != null ? ` · ${fmtAmount(f.amount)} 元` : '' }}</div>
+              <div class="funnel__bar" :class="`funnel__bar--${i}`" :style="{ width: `${Math.max(14, f.percent)}%` }">{{ f.value }}</div>
             </div>
-            <span class="funnel__pct">{{ f.percent }}%</span>
+            <span class="funnel__meta"><b>{{ f.percent }}%</b><span v-if="f.amount != null" class="funnel__amt">{{ fmtAmount(f.amount) }} 元</span></span>
           </div>
           <div v-if="!board?.funnel?.length" class="ts-empty empty-tip">暂无数据</div>
         </div>
@@ -256,28 +259,32 @@ onMounted(() => load());
 .dim-card :deep(.el-tabs__header) { margin-bottom: 12px; }
 .bar-list {
   min-height: 220px;
-  &__item { padding: 6px 0; }
-  &__head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--el-text-color-regular); margin-bottom: 6px; }
+  &__item { height: 40px; box-sizing: border-box; padding: 4px 0; }
+  &__head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--el-text-color-regular); margin-bottom: 4px; }
   &__name { display: inline-flex; align-items: center; }
+  &__rank { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-right: 6px; border-radius: 9px; font-style: normal; font-size: 12px; background: var(--el-fill-color-light); color: var(--el-text-color-secondary); &.is-top { background: var(--el-color-primary); color: #fff; } }
   &__val { color: var(--el-text-color-primary); font-weight: 600; }
   &__track { height: 8px; border-radius: 4px; background: var(--el-fill-color-light); overflow: hidden; }
   &__fill { height: 100%; border-radius: 4px; background: var(--el-color-primary); transition: width 0.3s; }
 }
+/* R8-C3 UA-35：漏斗条居中（梯形观感）、条内仅数量、金额与占比在右侧固定列；行高 40 与右卡分布条对齐 */
 .funnel {
   padding: 8px 0;
-  &__row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  &__row { display: flex; align-items: center; gap: 12px; height: 40px; margin: 4px 0; }
   &__name { width: 64px; font-size: 13px; color: var(--el-text-color-secondary); text-align: right; flex: none; }
-  &__track { flex: 1; min-width: 0; }
+  &__track { flex: 1; min-width: 0; display: flex; justify-content: center; }
+  &__meta { width: 132px; flex: none; display: flex; flex-direction: column; line-height: 16px; font-size: 12px; color: var(--el-text-color-secondary); b { color: var(--el-text-color-primary); font-size: 13px; } }
+  &__amt { white-space: nowrap; }
   &__bar {
     height: 28px;
     line-height: 28px;
     border-radius: var(--app-radius-md, 4px);
     color: var(--el-color-white);
-    padding-left: 10px;
+    text-align: center;
     font-size: 12.5px;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
     transition: width 0.3s;
     background: var(--el-color-primary);
     /* 五级漏斗由主色逐级变浅（墨刀 101） */
@@ -286,7 +293,6 @@ onMounted(() => load());
     &--3 { background: var(--el-color-primary-light-7); color: var(--el-text-color-primary); }
     &--4 { background: var(--el-color-primary-light-8); color: var(--el-text-color-primary); }
   }
-  &__pct { width: 48px; font-size: 12px; color: var(--el-text-color-secondary); flex: none; }
 }
 .board-insight { margin-top: 12px; font-size: 13px; color: var(--el-text-color-regular); line-height: 20px; }
 .dim-table :deep(tbody tr) { cursor: pointer; }

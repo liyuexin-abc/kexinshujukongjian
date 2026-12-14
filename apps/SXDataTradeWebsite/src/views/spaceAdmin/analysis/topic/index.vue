@@ -6,6 +6,7 @@
   当前版本：   3.0
   创建信息：   AI研发（W6） 2026-12-12
   修改记录：
+    - 2026-12-14：R8-C3 UA-22：分析条件四行控件 → ts-filter 3 列栅格（专题 ts-seg / 维度 ts-tag-cloud / 排名 ts-seg / 空间 / 时间 / 区间）；「累计」列 fixed right；右栏 34%
     - 2026-12-13：阶段 2 UI 改版（UI-W6-2）：按墨刀 space/049 改为 ts-page / 页头右上导出 / 单张 ts-card（分析对象按钮组 → ts-filter 维度 chips + 空间 / 周期 / Top → 生成分析 → ts-two-col 左表右图）/ ts-tip-bar；
       图表配色取 CSS 变量；保留 .topic-page .topic-group .dim-group .period-group .topic-table .sort-tag .query-card .table-card .table-toolbar；维度 chip 由 el-radio-button 改为 .topic-chip（e2e_w6_analysis.py 同步）
 -->
@@ -28,17 +29,28 @@
 
     <!-- 分析条件卡：分析对象（专题）通栏 → 维度组合 chips + 周期 / 空间 / Top → 生成分析 -->
     <div class="ts-card table-card">
+      <!-- R8-C3 UA-22：分析条件统一进 ts-filter 3 列栅格（专题 / 维度 / 排名 三个选择器同宽同高；空间 / 时间 / 自定义区间第二行） -->
       <div class="ts-card__title">分析对象</div>
-      <el-radio-group v-model="topic" class="topic-group topic-radio" @change="onTopicChange">
-        <el-radio-button v-for="t in TOPICS" :key="t.value" :value="t.value">{{ t.label }}</el-radio-button>
-      </el-radio-group>
-      <div class="ts-filter query-card topic-filter" style="--ts-filter-cols: 4">
+      <div class="ts-filter query-card topic-filter" style="--ts-filter-cols: 3">
         <div class="ts-filter__grid">
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">分析专题</label>
+            <el-radio-group v-model="topic" class="ts-seg topic-group topic-radio" @change="onTopicChange">
+              <el-radio-button v-for="t in TOPICS" :key="t.value" :value="t.value">{{ t.label }}</el-radio-button>
+            </el-radio-group>
+          </div>
           <div class="ts-filter__row topic-filter__dims">
             <label class="ts-filter__label">维度组合</label>
-            <div class="dim-group topic-chips">
-              <span v-for="d in dimOptions" :key="d.value" class="ts-tag topic-chip" :class="dim === d.value ? '' : 'ts-tag--grey'" @click="onDimClick(d.value)">{{ d.label }}</span>
+            <div class="dim-group topic-chips ts-tag-cloud">
+              <span v-for="d in dimOptions" :key="d.value" class="ts-tag ts-tag--grey topic-chip" :class="{ 'is-active': dim === d.value }" @click="onDimClick(d.value)">{{ d.label }}</span>
             </div>
+          </div>
+          <div class="ts-filter__row">
+            <label class="ts-filter__label">排名范围</label>
+            <el-radio-group v-model="limit" class="ts-seg" @change="load">
+              <el-radio-button :value="20">Top 20</el-radio-button>
+              <el-radio-button :value="50">Top 50</el-radio-button>
+            </el-radio-group>
           </div>
           <div class="ts-filter__row">
             <label class="ts-filter__label">空间范围</label>
@@ -64,13 +76,6 @@
               :disabled-date="(d: Date) => d.getTime() > Date.now()"
               @change="load"
             />
-          </div>
-          <div class="ts-filter__row">
-            <label class="ts-filter__label">排名范围</label>
-            <el-radio-group v-model="limit" @change="load">
-              <el-radio-button :value="20">Top 20</el-radio-button>
-              <el-radio-button :value="50">Top 50</el-radio-button>
-            </el-radio-group>
           </div>
         </div>
         <div class="ts-table-toolbar table-toolbar">
@@ -118,7 +123,7 @@
                 <el-progress :percentage="Math.min(100, Number(row.percent || 0))" :stroke-width="8" :format="(p: number) => p.toFixed(1) + '%'" />
               </template>
             </el-table-column>
-            <el-table-column prop="cumPercent" label="累计" width="70" align="right"><template #default="{ row }">{{ Number(row.cumPercent || 0).toFixed(1) }}%</template></el-table-column>
+            <el-table-column prop="cumPercent" label="累计" width="76" align="right" fixed="right"><template #default="{ row }">{{ Number(row.cumPercent || 0).toFixed(1) }}%</template></el-table-column>
           </el-table>
         </div>
         <div class="topic-two-col__aside">
@@ -277,12 +282,13 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 /* 阶段 2 UI：墨刀 049 — 分析对象通栏按钮组、维度 chips、左表右图两栏（左宽右窄：覆盖 ts-two-col 列宽） */
-.topic-radio { margin-bottom: 12px; }
-.topic-filter { margin-top: 4px; }
-.topic-filter__dims { grid-column: span 2; }
-.topic-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; }
+/* R8-C3 UA-22：分析条件进 ts-filter 3 列栅格；专题 / 排名用 ts-seg；维度 chips 复用 ts-tag-cloud */
+.topic-filter { margin-top: 0; }
+.topic-filter__dims { min-width: 0; }
+.topic-chips { min-height: 32px; align-items: center; }
 .topic-chip { cursor: pointer; user-select: none; }
-.topic-two-col { --ts-aside-w: 38%; margin-top: 16px; }
+/* 右栏图卡 34%，表格列「累计」fixed right，窄屏不再被图卡遮住 */
+.topic-two-col { --ts-aside-w: 34%; margin-top: 16px; }
 .topic-two-col__main, .topic-two-col__aside { min-width: 0; }
 .topic-table :deep(.el-table__row) { cursor: pointer; }
 .text-placeholder { color: var(--el-text-color-placeholder); }

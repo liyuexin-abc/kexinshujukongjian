@@ -11,6 +11,7 @@
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
     - 2026-12-13：R5 UI 改版：ts-page 骨架、页头右侧周期切换、领域明细 ts-dialog--lg、热点报告 ts-dialog--xl、去写死颜色（W7）
+    - 2026-12-14：R8-C3 UA-28：类型分布环形图改 donutOption 模板并放大 200px；结论正文 13px
 -->
 <template>
   <div class="ts-page list-page insight-page">
@@ -221,6 +222,7 @@
 
 <script setup lang="ts" name="DemandInsight">
 import * as echarts from 'echarts';
+import { donutOption } from '@/views/spaceAdmin/analysis/cockpit/components/chartTheme';
 import { listDemand } from '@/api/trustspace/demand';
 import type { TsDemandVo } from '@/api/trustspace/demand/types';
 import { getInsightGap, getInsightHot, getInsightPrice, getInsightSimilarTop, getInsightSummary, getInsightTrend, getInsightTypeDist } from '@/api/trustspace/insight';
@@ -344,8 +346,8 @@ const renderCharts = () => {
   if (yc) {
     yc.setOption({
       color: [primary, success, warning, danger, muted],
-      tooltip: { trigger: 'item', formatter: '{b}: {c} 条 ({d}%)' },
-      series: [{ type: 'pie', radius: ['55%', '80%'], center: ['50%', '50%'], data: types.value.map((t) => ({ name: t.name, value: t.count })), label: { show: false } }]
+      // R8-C3 UA-28：统一环形图模板（radius 45/70、legend 置底）
+      ...donutOption(types.value.map((t) => ({ name: t.name, value: t.count })), { tooltipFormatter: (p: any) => `${p.name}: ${p.value} 条 (${p.percent}%)` })
     }, true);
   }
   // 价格走势
@@ -441,9 +443,10 @@ onBeforeUnmount(() => {
 }
 .chart {
   height: 300px;
+  // R8-C3 UA-28：类型分布环形图 150 → 200，与右侧表格垂直居中（.type-wrap align-items:center）
   &--sm {
-    width: 150px;
-    height: 150px;
+    width: 200px;
+    height: 200px;
     flex: none;
   }
   &--gap {
@@ -512,7 +515,8 @@ onBeforeUnmount(() => {
 .summary-list {
   margin: 0;
   padding-left: 20px;
-  line-height: 1.9;
+  line-height: 1.8;
+  font-size: 13px; // R8-C3 UA-28：报告结论正文与同页表格字号统一为 13
   color: var(--el-text-color-regular);
   li::marker {
     color: var(--el-color-primary);
