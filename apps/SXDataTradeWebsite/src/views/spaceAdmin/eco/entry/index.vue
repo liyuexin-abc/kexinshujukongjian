@@ -269,7 +269,7 @@
             <div class="qual-card__hint">{{ q.url && detail.previewed ? '点击查看' : q.ossId ? '预览后可查看' : '无文件' }}</div>
           </div>
         </div>
-        <div v-else class="ts-empty" style="padding: 12px 0">未提供资质材料</div>
+        <div v-else class="ts-empty" style="padding: 12px 0">暂无资质材料</div>
         <div v-if="detail.data.attachments?.length" class="mt-2 text-13">
           其他附件：<el-link v-for="a in detail.data.attachments" :key="a.attachmentId" type="primary" :href="a.url" target="_blank" :underline="false" class="mr-3">{{ a.fileName }}</el-link>
         </div>

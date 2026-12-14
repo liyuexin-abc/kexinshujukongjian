@@ -245,7 +245,7 @@
           </el-row>
         </el-form>
         <div class="ts-section-title">历史跟进记录</div>
-        <div v-if="!d.follows?.length" class="ts-empty" style="padding: 12px 0">暂无</div>
+        <div v-if="!d.follows?.length" class="ts-empty" style="padding: 12px 0">暂无跟进记录</div>
         <ul v-else class="ts-timeline history">
           <li v-for="f in d.follows.slice(0, 5)" :key="f.followId" :class="timelineClass(f.followType)">
             <span class="ts-timeline__dot" />

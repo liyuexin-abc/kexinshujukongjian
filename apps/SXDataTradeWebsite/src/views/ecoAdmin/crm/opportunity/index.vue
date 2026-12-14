@@ -140,7 +140,7 @@
               <div class="opp-card__amount">{{ fmtAmount(o.expectedAmount) }} <small>元</small><span v-if="!s.final" class="opp-card__weighted">加权 {{ fmtAmount(o.weightedAmount) }}</span></div>
               <div class="opp-card__foot"><span>{{ o.ownerName }}</span><span :class="{ 'is-stale': o.stageDays > 30 }">停留 {{ o.stageDays }} 天</span></div>
             </div>
-            <div v-if="!boardGroups[s.code]?.length" class="ts-empty board-col__empty">暂无</div>
+            <div v-if="!boardGroups[s.code]?.length" class="ts-empty board-col__empty">暂无商机</div>
           </div>
         </div>
       </div>

@@ -78,7 +78,7 @@
       <div class="ts-section-title section-title">{{ sectionTitle }}</div>
 
       <div v-loading="loading">
-        <div v-if="!rows.length && !loading" class="ts-empty empty-tip">没有符合条件的能力</div>
+        <div v-if="!rows.length && !loading" class="ts-empty empty-tip">暂无符合条件的能力</div>
 
         <!-- 表格（墨刀 073 内部 / 074 伙伴） -->
         <el-table v-else-if="view === 'table'" :data="rows" class="ts-table" @sort-change="onSortChange">

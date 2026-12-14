@@ -387,6 +387,10 @@ public class TsDemandServiceImpl implements ITsDemandService {
         if (!mine && !isAllScope() && !isDeptLeaderOf(e.getClaimDeptId())) {
             throw new ServiceException("仅认领人本人、其部门负责人或管理员可释放");
         }
+        // Q-5（甲方口径）：需求从超市下架后，原认领人只读 —— 不可释放 / 跟进 / 转线索；仅管理员可处置
+        if (!isAllScope() && isOffShelf(e.getDemandId())) {
+            throw new ServiceException("该需求已从需求超市下架，原认领人仅可查看，如需处置请联系管理员");
+        }
         if (StringUtils.isBlank(bo.getReason())) {
             throw new ServiceException("释放原因必填");
         }
@@ -767,7 +771,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
         List<Long> ids = list.stream().map(TsDemandVo::getDemandId).collect(Collectors.toList());
         Map<Long, TsDemandShelf> shelfMap = shelfMapper.selectList(Wrappers.<TsDemandShelf>lambdaQuery()
                 .in(TsDemandShelf::getDemandId, ids).orderByDesc(TsDemandShelf::getCreateTime))
-            .stream().collect(Collectors.toMap(TsDemandShelf::getDemandId, Function.identity(), (a, b) -> a));
+            .stream().collect(Collectors.toMap(TsDemandShelf::getDemandId, Function.identity(), (a, b) -> isPublished(a) || !isPublished(b) ? a : b));   // Q-5：多空间时优先取在架 / 审核中的记录
         Map<Long, String> clueNos = clueSupport.clueNoByIds(list.stream().map(TsDemandVo::getClueId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Long uid = LoginHelper.getUserId();
         for (TsDemandVo vo : list) {
@@ -791,7 +795,9 @@ public class TsDemandServiceImpl implements ITsDemandService {
             vo.setCanEdit(canEdit(d));
             // F-12：仅「已发布且 shelf ON」的待认领需求可认领（与 claim() 服务端校验一致）
             vo.setCanClaim(unclaimed && shelfOn && (isAllScope() || vo.getOwnerDeptId() == null || Objects.equals(vo.getOwnerDeptId(), LoginHelper.getDeptId())));
-            vo.setCanRelease(following && (Objects.equals(vo.getClaimUserId(), uid) || isAllScope() || isDeptLeaderOf(vo.getClaimDeptId())));
+            // Q-5：下架后原认领人只读（canRelease 仅管理员保留；canFollow / canToClue 经 canFollow 已收口）
+            boolean shelfOff = s != null && "OFF".equals(s.getShelfStatus());
+            vo.setCanRelease(following && (isAllScope() || (!shelfOff && (Objects.equals(vo.getClaimUserId(), uid) || isDeptLeaderOf(vo.getClaimDeptId())))));
             vo.setCanFollow(following && canFollow(d, s));
             // F-13：shelf 为 ON / AUDITING 时 canPublish 必为 false（前端仅凭 canPublish 显示「发布到需求超市」）
             vo.setCanPublish(canPublish(d) && !DemandStatusEnum.DRAFT.getCode().equals(vo.getDemandStatus())
@@ -851,11 +857,24 @@ public class TsDemandServiceImpl implements ITsDemandService {
      * 可跟进：管理员 / 运营始终可；已发布 → 认领人本人或其部门负责人；未发布（F-12）→ 仅创建人。
      * @param s 该需求最新上架记录（可空）；列表场景由 enrichList 批量取得，单条场景用 activeShelf()
      */
+    /** Q-5：需求当前是否处于「已下架」= 曾发布到超市（存在 OFF 记录）且在任何空间都不再在架 / 审核中（多空间上架时以“全部下架”为准） */
+    private boolean isOffShelf(Long demandId) {
+        List<TsDemandShelf> all = shelfMapper.selectList(Wrappers.<TsDemandShelf>lambdaQuery()
+            .eq(TsDemandShelf::getDemandId, demandId).select(TsDemandShelf::getShelfStatus));
+        boolean anyActive = all.stream().anyMatch(x -> "ON".equals(x.getShelfStatus()) || "AUDITING".equals(x.getShelfStatus()));
+        boolean anyOff = all.stream().anyMatch(x -> "OFF".equals(x.getShelfStatus()));
+        return anyOff && !anyActive;
+    }
+
     private boolean canFollow(TsDemand e, TsDemandShelf s) {
         if (isAllScope()) {
             return true;
         }
         Long uid = LoginHelper.getUserId();
+        // Q-5：曾发布到超市、现已下架（OFF）→ 原认领人 / 录入人只读，仅管理员可处置
+        if (s != null && "OFF".equals(s.getShelfStatus()) && isOffShelf(e.getDemandId())) {
+            return false;
+        }
         if (!isPublished(s)) {
             return Objects.equals(e.getCreateBy(), uid);
         }

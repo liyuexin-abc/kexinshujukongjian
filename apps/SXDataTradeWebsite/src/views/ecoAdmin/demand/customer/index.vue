@@ -157,7 +157,7 @@
                 <el-progress :percentage="b.pct" :stroke-width="8" :show-text="false" :color="barColor(i)" />
               </div>
             </div>
-            <div v-else class="ts-empty" style="padding: 20px 0">近 90 天无需求记录</div>
+            <div v-else class="ts-empty" style="padding: 20px 0">近 90 天暂无需求记录</div>
           </div>
         </div>
 
@@ -180,7 +180,7 @@
                 <span>{{ t.text }}</span><span v-if="t.tag" class="ts-tag ml-2" :class="t.tagClass">{{ t.tag }}</span>
               </el-timeline-item>
             </el-timeline>
-            <div v-else class="ts-empty empty-tip">近 90 天无触达记录</div>
+            <div v-else class="ts-empty empty-tip">近 90 天暂无触达记录</div>
           </el-tab-pane>
           <el-tab-pane name="demand"><template #label>关联需求<span v-if="detail.data.recentDemands?.length" class="ts-tabs__count">{{ detail.data.recentDemands?.length }}</span></template>
             <el-table :data="detail.data.recentDemands || []" class="ts-table">
@@ -190,7 +190,7 @@
               <el-table-column label="状态" width="110"><template #default="{ row }"><span :class="pillClass(row.demandStatus)">{{ dictLabel(ts_demand_status.value, row.demandStatus) }}</span></template></el-table-column>
               <el-table-column label="预期价值" width="120" align="right"><template #default="{ row }">{{ fmtAmount(row.expectedValue) }}</template></el-table-column>
               <el-table-column label="提出时间" width="110"><template #default="{ row }">{{ fmtDate(row.createTime) }}</template></el-table-column>
-              <template #empty><div class="ts-empty empty-tip">近 90 天无需求</div></template>
+              <template #empty><div class="ts-empty empty-tip">近 90 天暂无需求记录</div></template>
             </el-table>
           </el-tab-pane>
           <el-tab-pane name="opp"><template #label>关联商机<span v-if="detail.data.recentOpportunities?.length" class="ts-tabs__count">{{ detail.data.recentOpportunities?.length }}</span></template>
