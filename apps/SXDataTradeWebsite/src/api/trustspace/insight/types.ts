@@ -105,6 +105,10 @@ export interface TsPerfRowVo {
   clueCount: number;
   oppCount: number;
   wonCount: number;
+  /** U-09：期内线索中已转商机条数（转化率分子） */
+  convertedClueCount?: number;
+  /** U-09：赢单 > 商机 的异常标记 */
+  abnormal?: boolean;
   lostCount: number;
   oppAmount: number;
   signAmount: number;

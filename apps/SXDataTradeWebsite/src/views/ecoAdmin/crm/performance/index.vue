@@ -11,6 +11,7 @@
   当前版本：   3.0
   创建信息：   AI研发(W7) 2026-12-12
   修改记录：
+    - 2026-12-14：U-09 转化率 / 赢单率改同期口径（后端 TsPerfService），表头加口径 tooltip，abnormal 行置顶提示（架构师）
     - 2026-12-13：R7 UI 改版：ts-page 骨架、三页签、趋势 / 环形图、排名表徽标与目标列，配色全部读 CSS 变量（W7）
     - 2026-12-14：R8-C3 UA-34：签约额占比改 donutOption 模板（单系列圆心显示占比）；排名表去固定留白
 -->
@@ -92,7 +93,11 @@
       </div>
 
       <!-- 排名表 -->
-      <el-table v-loading="loading" :data="rows" class="ts-table perf-table" :default-sort="{ prop: 'signAmount', order: 'descending' }">
+      <!-- U-09：口径说明 + 历史脏数据（赢单 > 商机）置顶提示 -->
+      <div v-if="abnormalRows.length" class="ts-tip-bar ts-tip-bar--warning mb-3">
+        <span>数据异常：{{ abnormalRows.map((r) => r.dimName).join('、') }} 的赢单数大于商机数（历史数据商机创建期与签约期不一致），比率已按同期口径收敛；请核对商机创建时间。</span>
+      </div>
+      <el-table v-loading="loading" :data="rows" class="ts-table perf-table" :default-sort="{ prop: 'signAmount', order: 'descending' }" :row-class-name="({ row }) => (row.abnormal ? 'is-abnormal' : '')">
         <el-table-column label="#" width="56" align="center">
           <template #default="{ row }"><span class="ts-tag rank-tag" :class="(row.rank || 9) <= 3 ? 'ts-tag--warning' : 'ts-tag--grey'">{{ row.rank }}</span></template>
         </el-table-column>
@@ -109,7 +114,8 @@
         <el-table-column prop="clueCount" label="线索数" width="80" align="right" sortable />
         <el-table-column prop="oppCount" label="商机数" width="80" align="right" sortable />
         <el-table-column prop="wonCount" label="赢单数" width="80" align="right" sortable />
-        <el-table-column label="线索→商机转化率" width="150">
+        <el-table-column width="150">
+          <template #header>线索→商机转化率<el-tooltip content="口径：本期新建线索中已转商机的条数 / 本期新建线索数（≤100%）" placement="top"><el-icon class="ml-1 text-gray-400"><QuestionFilled /></el-icon></el-tooltip></template>
           <template #default="{ row }"><div class="rate-cell"><el-progress :percentage="Math.min(100, Number(row.convertRate || 0))" :stroke-width="8" :show-text="false" /><span>{{ pct(row.convertRate) }}</span></div></template>
         </el-table-column>
         <el-table-column v-if="tab === 'channel'" label="商机→赢单" width="140">
@@ -170,6 +176,8 @@ const loading = ref(false);
 const query = reactive<{ period: PerfPeriod; deptId?: number | string }>({ period: 'THIS_MONTH', deptId: undefined });
 const range = ref<[string, string] | null>(null);
 const rows = ref<TsPerfRowVo[]>([]);
+/** U-09：后端 abnormal 标记（赢单 > 商机）的行，置顶提示 */
+const abnormalRows = computed(() => rows.value.filter((r) => r.abnormal));
 const trend = ref<TsPerfBoardVo['trend']>([]);
 const deptOptions = ref<{ deptId: number | string; deptName: string }[]>([]);
 

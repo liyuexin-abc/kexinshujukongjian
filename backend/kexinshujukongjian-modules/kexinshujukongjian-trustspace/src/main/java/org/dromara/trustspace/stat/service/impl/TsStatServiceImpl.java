@@ -313,7 +313,13 @@ public class TsStatServiceImpl implements ITsStatService {
         vo.setGrowthRate(TsStatMetricVo.ratio(curV, cmpV));
 
         // 目标：YEAR 周期命中年度目标；其余按覆盖月份的 MONTH 目标按天数比例折算
-        resolveTarget(vo, spaceId, metric, bo, pr);
+        // 2026-12-14 架构师：目标表缺失 / 不可读时只置空目标达成率，不让整页 500（测试报告 P0-01：relation ts_stat_target does not exist）
+        try {
+            resolveTarget(vo, spaceId, metric, bo, pr);
+        } catch (org.springframework.dao.DataAccessException e) {
+            log.warn("[stat.growth] 读取经营目标失败，目标达成率置空：{}", e.getMostSpecificCause().getMessage());
+            vo.setTargetValue(null);
+        }
 
         String g = granularity(bo.getGranularity(), pr);
         vo.setCurve(curve(spaceId, pr.getStart(), pr.getEnd(), g));

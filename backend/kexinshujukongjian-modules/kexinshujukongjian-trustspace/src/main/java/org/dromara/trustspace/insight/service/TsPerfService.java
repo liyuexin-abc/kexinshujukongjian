@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
  * 签约额 = 赢单 sign_amount 合计；输单 = stage='LOST' 且 update_time 在期内；数据范围 ALL（superadmin/ts_admin/ts_operator）/
  * DEPT（ts_dept_leader → owner_dept_id）/ SELF（其余 → owner_user_id）。SQL 遵守 08-金仓兼容清单（无 FILTER / ::cast / ILIKE）。
  * 版本：v2.0.0-m3  创建：AI研发(W7)  日期：2026-12-12
+ * 修改记录：2026-12-14 架构师 U-09 转化率 = 期内已转商机线索 / 期内线索；赢单 / 输单与商机同 cohort（按创建期），签约额仍按签约日期；新增 abnormal 标记
  *
  * @author 蚂蚁
  */
@@ -174,10 +175,12 @@ public class TsPerfService {
     private void agg(Map<String, TsPerfRowVo> rows, Scope sc, PeriodRange pr, String dimExpr, String dimType) {
         String owner = sc.owner;
         Object[] p = sc.params();
-        query("select " + dimExpr + " k, count(1) n, count(distinct owner_user_id) m from ts_clue where del_flag = '0' and create_time >= ? and create_time < ?" + owner + " group by 1",
+        // U-09（2026-12-14）：转化率分子改为「期内线索中已转商机的条数」（同 cohort，恒 ≤ 100%），不再用期内新建商机数（商机可不来自线索）
+        query("select " + dimExpr + " k, count(1) n, count(distinct owner_user_id) m, sum(case when clue_status = 'CONVERTED' then 1 else 0 end) cv from ts_clue where del_flag = '0' and create_time >= ? and create_time < ?" + owner + " group by 1",
             concat(new Object[]{ts(pr.getStart()), tsEnd(pr.getEnd())}, p), (k, rs) -> {
                 TsPerfRowVo r = row(rows, k);
                 r.setClueCount(rs.getLong("n"));
+                r.setConvertedClueCount(rs.getLong("cv"));
                 r.setMemberCount(Math.max(r.getMemberCount(), rs.getLong("m")));
             });
         query("select " + dimExpr + " k, count(1) n, coalesce(sum(expected_amount),0) amt, count(distinct owner_user_id) m from ts_opportunity where del_flag = '0' and create_time >= ? and create_time < ?" + owner + " group by 1",
@@ -187,16 +190,21 @@ public class TsPerfService {
                 r.setOppAmount(rs.getBigDecimal("amt"));
                 r.setMemberCount(Math.max(r.getMemberCount(), rs.getLong("m")));
             });
-        query("select " + dimExpr + " k, count(1) n, coalesce(sum(sign_amount),0) amt, avg(sign_date - cast(create_time as date)) cyc from ts_opportunity where del_flag = '0' and stage = 'WON' and sign_date >= ? and sign_date <= ?" + owner + " group by 1",
+        // 签约额 / 平均周期仍按签约日期（财务口径不变）
+        query("select " + dimExpr + " k, coalesce(sum(sign_amount),0) amt, avg(sign_date - cast(create_time as date)) cyc from ts_opportunity where del_flag = '0' and stage = 'WON' and sign_date >= ? and sign_date <= ?" + owner + " group by 1",
             concat(new Object[]{pr.getStart(), pr.getEnd()}, p), (k, rs) -> {
                 TsPerfRowVo r = row(rows, k);
-                r.setWonCount(rs.getLong("n"));
                 r.setSignAmount(rs.getBigDecimal("amt"));
                 BigDecimal cyc = rs.getBigDecimal("cyc");
                 r.setAvgCycleDays(cyc == null ? null : cyc.setScale(1, RoundingMode.HALF_UP));
             });
-        query("select " + dimExpr + " k, count(1) n from ts_opportunity where del_flag = '0' and stage = 'LOST' and update_time >= ? and update_time < ?" + owner + " group by 1",
-            concat(new Object[]{ts(pr.getStart()), tsEnd(pr.getEnd())}, p), (k, rs) -> row(rows, k).setLostCount(rs.getLong("n")));
+        // U-09（2026-12-14）：赢单 / 输单数改为与「商机数」同 cohort（期内新建的商机中当前已赢 / 已输），保证 赢单数 ≤ 商机数、赢单率 ≤ 100%
+        query("select " + dimExpr + " k, sum(case when stage = 'WON' then 1 else 0 end) w, sum(case when stage = 'LOST' then 1 else 0 end) l from ts_opportunity where del_flag = '0' and create_time >= ? and create_time < ?" + owner + " group by 1",
+            concat(new Object[]{ts(pr.getStart()), tsEnd(pr.getEnd())}, p), (k, rs) -> {
+                TsPerfRowVo r = row(rows, k);
+                r.setWonCount(rs.getLong("w"));
+                r.setLostCount(rs.getLong("l"));
+            });
         query("select " + dimExpr + " k, coalesce(sum(sign_amount),0) amt from ts_opportunity where del_flag = '0' and stage = 'WON' and sign_date >= ? and sign_date <= ?" + owner + " group by 1",
             concat(new Object[]{pr.getPrevStart(), pr.getPrevEnd()}, p), (k, rs) -> row(rows, k).setPrevSignAmount(rs.getBigDecimal("amt")));
         if (!"industry_code".equals(dimExpr)) {
@@ -369,9 +377,11 @@ public class TsPerfService {
     }
 
     private static void rates(TsPerfRowVo r) {
-        r.setConvertRate(r.getClueCount() == 0 ? null : pct(r.getOppCount(), r.getClueCount()));
+        r.setConvertRate(r.getClueCount() == 0 ? null : pct(Math.min(r.getConvertedClueCount(), r.getClueCount()), r.getClueCount()));
         long decided = r.getWonCount() + r.getLostCount();
         r.setWinRate(decided == 0 ? null : pct(r.getWonCount(), decided));
+        // 兜底：历史脏数据仍可能出现赢单 > 商机，标记异常供前端置顶提示
+        r.setAbnormal(r.getWonCount() > r.getOppCount());
         r.setRatio(ratio(r.getSignAmount(), r.getPrevSignAmount()));
     }
 

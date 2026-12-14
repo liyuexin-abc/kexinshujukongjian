@@ -5,6 +5,7 @@
 --       商机域（线索 / 商机 / 阶段流水 / 协同人）、项目域（项目 / 成员 / 里程碑 / 周报 / 交付物 / 纪要 / 验收）、
 --       经营分析（日汇总）、报告中心（任务 / 报告 / 章节）、门户订单评价
 -- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+-- 修改记录：2026-12-14 架构师 折入 ts_stat_target（§12.3，原 modules/w6_schema.sql；modules 版改为 if not exists 幂等保留）
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -483,6 +484,39 @@ create table ts_stat_dim_daily (
 );
 comment on table  ts_stat_dim_daily          is '经营维度日汇总（行业 / 区域 / 伙伴 / 产品）';
 comment on column ts_stat_dim_daily.dim_type is 'INDUSTRY / REGION / PARTNER / PRODUCT';
+
+-- 12.3 经营目标值（原 modules/w6_schema.sql，2026-12-14 折入 03：测试环境只跑 01–06 未跑 modules 导致 /stat/growth 500「relation ts_stat_target does not exist」）
+-- space_id = 0 表示全部空间；period_type MONTH(YYYY-MM) / QUARTER(YYYY-Qn) / YEAR(YYYY)；metric 与 ts_stat_daily 列名一致
+drop table if exists ts_stat_target;
+create table ts_stat_target (
+    target_id     int8          not null,
+    space_id      int8          not null default 0,
+    period_type   varchar(10)   not null default 'MONTH',
+    period_value  varchar(20)   not null,
+    metric        varchar(30)   not null,
+    target_value  numeric(18,2) not null default 0,
+    remark        varchar(200),
+    create_dept   int8,
+    create_by     int8,
+    create_time   timestamp,
+    update_by     int8,
+    update_time   timestamp,
+    primary key (target_id)
+);
+create unique index uk_ts_stat_target on ts_stat_target (space_id, period_type, period_value, metric);
+comment on table  ts_stat_target              is '经营目标值（P23 目标达成率分母；空间 × 周期 × 指标 唯一）';
+comment on column ts_stat_target.target_id    is '主键（雪花 ID；种子段 250000–259999）';
+comment on column ts_stat_target.space_id     is '空间 ID；0 = 全部空间';
+comment on column ts_stat_target.period_type  is 'MONTH 月 / QUARTER 季 / YEAR 年';
+comment on column ts_stat_target.period_value is '周期值：YYYY-MM / YYYY-Qn / YYYY';
+comment on column ts_stat_target.metric       is '指标键，与 ts_stat_daily 列名一致：order_count / order_amount / active_users / new_demands / new_partners / new_solutions / visit_count';
+comment on column ts_stat_target.target_value is '目标值（金额单位元）';
+comment on column ts_stat_target.remark       is '备注';
+comment on column ts_stat_target.create_dept  is '创建部门';
+comment on column ts_stat_target.create_by    is '创建人';
+comment on column ts_stat_target.create_time  is '创建时间';
+comment on column ts_stat_target.update_by    is '更新人';
+comment on column ts_stat_target.update_time  is '更新时间';
 
 -- ---------------------------------------------------------------------
 -- 13. 报告中心

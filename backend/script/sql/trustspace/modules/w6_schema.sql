@@ -7,10 +7,10 @@
 --             遵守 docs/08-金仓兼容清单：仅 int8 / varchar / numeric / timestamp，drop table if exists，完整 comment on。
 --             在 01–06 之后由 CI 按文件名顺序加载（modules/w*_*.sql）。
 -- 版本：v2.0.0-m1   创建：AI研发（W6）   日期：2026-12-12
+-- 修改记录：2026-12-14 架构师 DDL 已折入 03_schema_biz.sql §12.3；本文件改为 if not exists 幂等保留（仅为旧环境补表），不再 drop
 -- =====================================================================
 
-drop table if exists ts_stat_target;
-create table ts_stat_target (
+create table if not exists ts_stat_target (
     target_id     int8          not null,
     space_id      int8          not null default 0,
     period_type   varchar(10)   not null default 'MONTH',
@@ -25,7 +25,7 @@ create table ts_stat_target (
     update_time   timestamp,
     primary key (target_id)
 );
-create unique index uk_ts_stat_target on ts_stat_target (space_id, period_type, period_value, metric);
+create unique index if not exists uk_ts_stat_target on ts_stat_target (space_id, period_type, period_value, metric);
 comment on table  ts_stat_target              is '经营目标值（P23 目标达成率分母；空间 × 周期 × 指标 唯一）';
 comment on column ts_stat_target.target_id    is '主键（雪花 ID；种子段 250000–259999）';
 comment on column ts_stat_target.space_id     is '空间 ID；0 = 全部空间';

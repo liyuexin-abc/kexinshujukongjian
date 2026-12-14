@@ -35,6 +35,9 @@ public class TsPerfRowVo implements Serializable {
     private Long memberCount = 0L;
     @ExcelProperty(value = "线索数")
     private Long clueCount = 0L;
+
+    /** 期内线索中已转商机的条数（U-09 转化率分子） */
+    private Long convertedClueCount = 0L;
     @ExcelProperty(value = "商机数")
     private Long oppCount = 0L;
     @ExcelProperty(value = "赢单数")
@@ -72,4 +75,7 @@ public class TsPerfRowVo implements Serializable {
     /** 项目数 / 项目签约额（P13 负责人 / 行业维度附带） */
     @ExcelProperty(value = "项目数")
     private Long projectCount = 0L;
+
+    /** 数据异常标记：赢单数 > 商机数（历史脏数据），前端置顶提示 */
+    private Boolean abnormal = Boolean.FALSE;
 }

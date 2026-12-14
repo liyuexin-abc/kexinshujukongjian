@@ -1,6 +1,7 @@
 package org.dromara.common.mybatis.config;
 
 import cn.hutool.core.net.NetUtil;
+import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.core.handlers.PostInitTableInfoHandler;
 import com.baomidou.mybatisplus.core.incrementer.DefaultIdentifierGenerator;
@@ -12,6 +13,8 @@ import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerIntercept
 import org.dromara.common.core.factory.YmlPropertySourceFactory;
 import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.mybatis.aspect.DataPermissionPointcutAdvisor;
+import org.dromara.common.mybatis.handler.CompatLocalDateTimeTypeHandler;
+import org.dromara.common.mybatis.handler.CompatLocalDateTypeHandler;
 import org.dromara.common.mybatis.handler.InjectionMetaObjectHandler;
 import org.dromara.common.mybatis.handler.MybatisExceptionHandler;
 import org.dromara.common.mybatis.handler.PlusPostInitTableInfoHandler;
@@ -51,6 +54,18 @@ public class MybatisPlusConfig {
         // 乐观锁插件
         interceptor.addInnerInterceptor(optimisticLockerInnerInterceptor());
         return interceptor;
+    }
+
+    /**
+     * 二期：LocalDate / LocalDateTime 结果映射方言容错（KingbaseES 对 cast 列返回 unknown OID 时 getObject 失败 → 回退 getDate / getTimestamp）
+     * 覆盖 MyBatis 默认的 LocalDateTypeHandler / LocalDateTimeTypeHandler；2026-12-14 架构师
+     */
+    @Bean
+    public ConfigurationCustomizer compatDateTypeHandlerCustomizer() {
+        return configuration -> {
+            configuration.getTypeHandlerRegistry().register(java.time.LocalDate.class, new CompatLocalDateTypeHandler());
+            configuration.getTypeHandlerRegistry().register(java.time.LocalDateTime.class, new CompatLocalDateTimeTypeHandler());
+        };
     }
 
     /**
