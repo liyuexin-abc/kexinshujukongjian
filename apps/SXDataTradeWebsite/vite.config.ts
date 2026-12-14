@@ -57,9 +57,12 @@ export default defineConfig(({ mode, command }) => {
             selectorBlackList: [],
             minPixelValue: 1,
             mediaQuery: false,
-            // 二期：子空间门户（views/spacePortal、layout/space）自带 ≤768px 响应式样式，
-            // 不走 1920 基准 vw 缩放——否则 375 宽下整站缩到 0.195 倍不可读（W2 R3 发现）。总门户 views/portal 不受影响。
-            exclude: [/[\\/]views[\\/]spacePortal[\\/]/, /[\\/]layout[\\/]space[\\/]/]
+            // R8-A（UA-01，2026-12-14）：vw 缩放只保留给一期总门户（views/portal + PortalLayout + PortalHeader/Footer，
+            // 按 1920 设计稿等比缩放）。管理端（layout / spaceAdmin / ecoAdmin / trustspace）、二期子空间门户
+            // （spacePortal / layout/space）、Element Plus 与 @trustspace/styles 一律保持 px 1:1 ——
+            // 否则 1440 屏整体缩到 0.75 倍（正文 11px / 最小 8px），且 ECharts canvas 文字不缩放造成失调。
+            // 注意：postcss-px-to-viewport-8-plugin 的 lib 未实现 include，只能用 exclude 负向前瞻表达「仅门户」。
+            exclude: [/^(?![\s\S]*[\\/](views[\\/]portal[\\/]|layout[\\/]PortalLayout\.vue|layout[\\/]components[\\/]Portal(Header|Footer)[\\/]))/]
           }),
           {
             postcssPlugin: 'internal:charset-removal',

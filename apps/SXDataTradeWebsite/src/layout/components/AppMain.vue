@@ -43,10 +43,12 @@ function addIframe() {
 }
 </style>
 <style lang="scss">
-// 标准列表页（上查询 + 下表格）：主区域不滚动，表格区内滚
-// 阶段 C：仅当 .table-card 内确实有 el-table 时生效（W5 看板 / W6 规模卡等非表格内容卡不再被压成 32px）
-// 阶段 E：多卡页（指标卡 + 中部表卡 + 图表，如 W7 P16）不应被内滚规则压扁——页面根节点加 .ts-page--free 即整体退出内滚（W7 回报 ③）
-.app-main:has(.table-card .el-table):not(:has(.left-tree-card)):not(:has(.ts-page--free)) {
+// R8-A（UA-02，2026-12-14）：列表页「主区域不滚、表格内滚」改为 **显式 opt-in**。
+// 旧规则 `:has(.table-card .el-table)` 把所有含表格的页面（看板 / 运营中心 / 多卡分析页）都判成单表列表页并 overflow:hidden，
+// 导致页面不能滚动、底部内容与分页被裁（S-P05 / S-P21 / S-P23 / E-P06 / E-P07 / E-P13 等 7 页实证）。
+// 现在：默认所有页面在 .app-main 内自然滚动（table-card 高度随内容，分页紧贴表格，底部说明条可见）；
+// 只有根节点带 `.ts-page--list-scroll` 的页面才启用内滚。`.ts-page--free` 保留为显式退出（兼容 W7 P16）。
+.app-main:has(.ts-page--list-scroll):not(:has(.left-tree-card)):not(:has(.ts-page--free)) {
   overflow: hidden;
 
   > *:first-child {
