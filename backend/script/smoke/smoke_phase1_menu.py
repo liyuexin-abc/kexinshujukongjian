@@ -21,9 +21,13 @@
   python3 smoke_phase1_menu.py [--p1-db trustspace_p1] [--api] [--base http://localhost:8080] [--redis-pwd trustspace123]
   环境变量：TS_DB_HOST / TS_DB_USER / TS_DB_PASSWORD / TS_P1_DB_NAME
 
-版本：v1.0.0   创建：AI研发（R12 WB）   日期：2026-12-15
+版本：v1.1.0   创建：AI研发（R12 WB）   日期：2026-12-15
 修改记录：
   2026-12-15 v1.0.0 首版
+  2026-12-15 v1.1.0 适配架构师 00942c3：3002「我的任务」为生态管理根下直挂页面（仅卖方 / 服务商）——结构断言把它与工作台一并列为
+                    根下二级页例外；新增 3002 可见性断言（ts_seller / ts_service_provider 可见、ts_manager1 等 ALL_STAFF 不可见）、
+                    role 17 权限集断言（仅 oss×3 + ts:message:query/read，不含任何 M/C 菜单）；--api 增加 ts_seller 看到「我的任务」、
+                    ts_manager1 看不到、ts_portal getRouters 为空
 """
 import argparse
 import importlib.util
@@ -146,20 +150,25 @@ def check_sql(a, gmd):
                 break
         return d
 
-    # 例外：两端「工作台」(path workbench) 是根下二级页面（不属于任何二级目录），其按钮随之挂二级；其余页面必须三级
-    def is_workbench(r):
-        return r['path'] == 'workbench' or (r['type'] == 'F' and rows.get(r['parent'], {}).get('path') == 'workbench')
+    # 例外：两端「工作台」(workbench) 与卖方「我的任务」(3002, task/my) 是根下二级页面（不属于任何二级目录），其按钮随之挂二级；其余页面必须三级
+    ROOT_PAGES = {gmd.p1_menu_id(2001), gmd.p1_menu_id(3001), gmd.p1_menu_id(3002)}
+
+    def is_root_page(r):
+        return r['id'] in ROOT_PAGES or (r['type'] == 'F' and r['parent'] in ROOT_PAGES)
 
     bad_depth = []
     for r in p2_rows:
         exp = {'M': (0, 1), 'C': (2,), 'F': (3,)}[r['type']]
-        if is_workbench(r):
+        if is_root_page(r):
             exp = {'C': (1,), 'F': (2,)}[r['type']]
         if depth(r['id']) not in exp:
             bad_depth.append((r['id'], r['name'], r['type'], depth(r['id'])))
-    ok('三级结构：一级根 / 二级目录 / 三级页面 / 按钮挂三级（工作台为根下二级页面例外）', not bad_depth, str(bad_depth[:5]))
+    ok('三级结构：一级根 / 二级目录 / 三级页面 / 按钮挂三级（工作台 ×2、我的任务 为根下二级页例外）', not bad_depth, str(bad_depth[:5]))
     wb = [r for r in p2_rows if r['type'] == 'C' and depth(r['id']) == 1]
-    ok('根下直挂页面仅两端「工作台」', sorted(r['path'] for r in wb) == ['workbench', 'workbench'], str([(r['name'], r['path']) for r in wb]))
+    ok('根下直挂页面仅 两端「工作台」+「我的任务」', sorted(r['path'] for r in wb) == ['task/my', 'workbench', 'workbench'], str([(r['name'], r['path']) for r in wb]))
+    my_task = rows.get(gmd.p1_menu_id(3002))
+    ok('3002「我的任务」挂生态管理根下，component trustspace/ecoAdmin/task/my/index',
+       bool(my_task) and my_task['parent'] == ECO and my_task['component'] == 'trustspace/ecoAdmin/task/my/index' and my_task['type'] == 'C', str(my_task))
     one_level_dirs = [r for r in p2_rows if r['type'] == 'M' and r['parent'] == 0]
     ok('二期新建顶级仅「行业空间」一个（生态管理复用一期）', [r['name'] for r in one_level_dirs] == ['行业空间'], str([r['name'] for r in one_level_dirs]))
 
@@ -179,9 +188,19 @@ def check_sql(a, gmd):
     ok('7 个 ts_* 角色存在', len(roles) == 7 and set(roles) == {r[2] for r in gmd.ROLES}, str(roles))
     admin_id = roles.get('ts_admin', gmd.p1_role_id(11))
     admin_menus = {int(r[0]) for r in db.q(f"select menu_id from sys_role_menu where role_id={admin_id}")}
-    tree_nodes = {r['id'] for r in p2_rows if r['type'] in ('M', 'C')} | {ECO}
-    ok('ts_admin 拥有两棵树全部目录 / 页面（含复用的生态管理根）', tree_nodes <= admin_menus, str(sorted(tree_nodes - admin_menus)[:5]))
+    # 3002「我的任务」是卖方 / 服务商专属页（生成器 roles=SELLER_LIKE），不在 ts_admin 的"全部目录 / 页面"口径内
+    tree_nodes = {r['id'] for r in p2_rows if r['type'] in ('M', 'C') and r['id'] != gmd.p1_menu_id(3002)} | {ECO}
+    ok('ts_admin 拥有两棵树全部目录 / 页面（含复用的生态管理根；不含卖方专属「我的任务」）', tree_nodes <= admin_menus, str(sorted(tree_nodes - admin_menus)[:5]))
     ok('ts_admin 可见「行业空间」「生态管理」两个一级', SPACE_ROOT in admin_menus and ECO in admin_menus)
+    my_task_roles = {int(r[0]) for r in db.q(f"select role_id from sys_role_menu where menu_id={gmd.p1_menu_id(3002)}")}
+    ok('3002「我的任务」仅 ts_seller / ts_service_provider 可见（ts_admin / ts_manager 等 ALL_STAFF 不可见）',
+       my_task_roles == {roles['ts_seller'], roles['ts_service_provider']}, str(sorted(my_task_roles)))
+    for key in ('ts_seller', 'ts_service_provider'):
+        ok(f'{key} 同时拥有「我的任务」的祖先「生态管理」根（否则 getRouters 不出树）', (roles[key], ECO) in {(int(r[0]), int(r[1])) for r in db.q(f"select role_id, menu_id from sys_role_menu where role_id={roles[key]} and menu_id={ECO}")})
+    # role 17 用户端：仅 oss×3 + message query/read 两个按钮，不含任何 M / C 菜单（PRD：不进运营平台，getRouters 应为空）
+    p17 = sorted(r[0] for r in db.q(f"select coalesce(m.perms, '<' || m.menu_type || ':' || m.menu_name || '>') from sys_role_menu rm join sys_menu m on m.menu_id=rm.menu_id where rm.role_id={roles['ts_portal_user']}"))
+    ok('ts_portal_user(17) 权限集 = system:oss:download/query/upload + ts:message:query/read，且无任何目录 / 页面',
+       p17 == ['system:oss:download', 'system:oss:query', 'system:oss:upload', 'ts:message:query', 'ts:message:read'], str(p17))
     expected_pairs = {(gmd.p1_role_id(rid), gmd.p1_menu_id(mid)) for rid, mid in gmd.p1_role_menu_pairs() if mid not in (b[0] for b in gmd.P1_OSS_BUTTONS)}
     got_pairs = {(int(r[0]), int(r[1])) for r in db.q(f"select role_id, menu_id from sys_role_menu where role_id in ({','.join(str(v) for v in roles.values())}) and menu_id >= {BASE} or menu_id = {ECO}")}
     got_pairs = {p for p in got_pairs if p[1] not in (gmd.p1_menu_id(b[0]) for b in gmd.P1_OSS_BUTTONS)}
@@ -263,6 +282,40 @@ def check_api(a):
         ok(f'「{name}」三级页面 component 全部为 trustspace/**', comps and all(str(x).startswith('trustspace/') for x in comps), str(comps[:3]))
     src = 'p1（一期库）' if any(str(x.get('path', '')) == '/ecosystem' or x.get('meta', {}).get('title') == '生态管理' and x.get('path') == '/ecosystem' for x in routers) else 'master（项目库，架构师切 p1 后变为一期库）'
     print(f'  [INFO] getRouters 当前数据源判定：{src}')
+
+    def walk(nodes):
+        for n in nodes or []:
+            yield n
+            yield from walk(n.get('children'))
+
+    def titles(routers):
+        return {str(n.get('meta', {}).get('title', '')) for n in walk(routers)}
+
+    print('== 10. API：getRouters 角色差异（ts_seller / ts_manager1 / ts_portal）')
+    # /auth/code 限流 10 次 / 分钟，Client.captcha 已带退避；三个账号连续登录在限额内
+    s = Client(a.base, a.redis_pwd); s.login('ts_seller', 'admin123')
+    rs = s.get('/system/menu/getRouters'); ts = titles(rs.get('data'))
+    ok('ts_seller(15) getRouters 200', rs.get('code') == 200, str(rs)[:160])
+    ok('ts_seller 可见「我的任务」(3002)', '我的任务' in ts, str(sorted(ts))[:200])
+    ok('ts_seller 可见「生态管理」根（我的任务的父级）', '生态管理' in ts)
+    ok('ts_seller 最小菜单集：可见 上架管理 / 消息中心 / 任务协同，不可见 空间创建申请 / 需求库(二期) / 线索管理',
+       {'上架管理', '消息中心', '任务协同'} <= ts and not ({'空间创建申请', '线索管理', '需求超市'} & ts), str(sorted(ts))[:300])
+    m1 = Client(a.base, a.redis_pwd); m1.login('ts_manager1', 'admin123')
+    rm = m1.get('/system/menu/getRouters'); tm = titles(rm.get('data'))
+    ok('ts_manager1(13) getRouters 200', rm.get('code') == 200, str(rm)[:160])
+    ok('ts_manager1 不可见「我的任务」', '我的任务' not in tm)
+    ok('ts_manager1 可见「行业空间」「生态管理」两棵树', {'行业空间', '生态管理', '需求域', '商机管理'} <= tm, str(sorted(tm))[:200])
+    p = Client(a.base, a.redis_pwd); p.login('ts_portal', 'admin123')
+    rp = p.get('/system/menu/getRouters')
+    ok('ts_portal(17) getRouters 200', rp.get('code') == 200, str(rp)[:160])
+    ok('ts_portal getRouters 为空（无任何目录 / 页面，不进运营平台）', (rp.get('data') or []) == [], str(rp.get('data'))[:160])
+    info = p.get('/system/user/getInfo')
+    perms = set(info.get('data', {}).get('permissions') or [])
+    ok('ts_portal getInfo.permissions = oss query/upload/download + message query/read',
+       perms == {'system:oss:query', 'system:oss:upload', 'system:oss:download', 'ts:message:query', 'ts:message:read'}, str(sorted(perms)))
+    ok('ts_portal 可读 /trustspace/message/list，不可 publish',
+       p.get('/trustspace/message/list', pageNum=1, pageSize=1).get('code') == 200
+       and p.post('/trustspace/message/publish', {'title': 'x', 'content': 'x', 'msgType': 'NOTICE'}).get('code') == 403)
 
 
 def main():
