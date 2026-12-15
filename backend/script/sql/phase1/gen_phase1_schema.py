@@ -51,6 +51,11 @@ for s in sections:
     cols = [(COL_FIX.get((name, c), c), t, m) for c, t, m in cols]
     count += 1
     pks = [c for c, t, m in cols if m.strip().startswith('主键')]
+    # 关联表为复合主键（文档仅标注首列）：按 RuoYi 约定补全
+    COMPOSITE = {'sys_user_role': ['user_id', 'role_id'], 'sys_role_menu': ['role_id', 'menu_id'], 'sys_role_dept': ['role_id', 'dept_id'],
+                 'sys_user_post': ['user_id', 'post_id']}
+    if name in COMPOSITE:
+        pks = COMPOSITE[name]
     lines.append(f'-- {name}  {desc.get(name, "").strip()}')
     lines.append(f'drop table if exists {name};')
     lines.append(f'create table {name} (')

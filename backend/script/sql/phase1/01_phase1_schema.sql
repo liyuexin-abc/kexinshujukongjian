@@ -200,7 +200,7 @@ drop table if exists sys_role_dept;
 create table sys_role_dept (
     role_id                      int8,
     dept_id                      int8,
-    primary key (role_id)
+    primary key (role_id, dept_id)
 );
 comment on table sys_role_dept is '角色和部门关联';
 comment on column sys_role_dept.role_id is '主键。角色ID';
@@ -211,7 +211,7 @@ drop table if exists sys_role_menu;
 create table sys_role_menu (
     role_id                      int8,
     menu_id                      int8,
-    primary key (role_id)
+    primary key (role_id, menu_id)
 );
 comment on table sys_role_menu is '角色和菜单关联';
 comment on column sys_role_menu.role_id is '主键。角色ID';
@@ -279,7 +279,7 @@ drop table if exists sys_user_role;
 create table sys_user_role (
     user_id                      int8,
     role_id                      int8,
-    primary key (user_id)
+    primary key (user_id, role_id)
 );
 comment on table sys_user_role is '用户和角色关联';
 comment on column sys_user_role.user_id is '主键。用户ID';
