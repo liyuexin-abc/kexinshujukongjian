@@ -1,4 +1,5 @@
 import { createWebHistory, createRouter, RouteRecordRaw } from 'vue-router';
+import tsPortalRoutes from '@/trustspace/routes'; // R12 二期子空间门户（docs/13 Q5 唯一例外）
 
 /**
  * Note: 路由配置项
@@ -273,6 +274,7 @@ export const constantRoutes: RouteRecordRaw[] = [
   //     }
   //   ]
   // }
+  , ...tsPortalRoutes // R12 二期子空间门户 /space/:spaceCode/**（docs/13 Q5 唯一例外；前导逗号避免改动上一行）
 ];
 
 // 动态路由，基于用户权限动态去加载
