@@ -102,7 +102,9 @@ public class TsProjectServiceImpl implements ITsProjectService {
     private final ISysUserService sysUserService;
     private final JdbcTemplate jdbcTemplate;
     /** R12：一期库只读（sys_user / sys_dept 已迁至一期库） */
-    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
+    @org.springframework.beans.factory.annotation.Autowired
+    @Qualifier("p1JdbcTemplate")
+    private JdbcTemplate p1;
 
     // ================================================================== 创建
 

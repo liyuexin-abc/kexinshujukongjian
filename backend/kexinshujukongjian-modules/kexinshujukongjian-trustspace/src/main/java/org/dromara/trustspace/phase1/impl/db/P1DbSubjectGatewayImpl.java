@@ -1,6 +1,5 @@
 package org.dromara.trustspace.phase1.impl.db;
 
-import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.trustspace.phase1.dto.P1Page;
 import org.dromara.trustspace.phase1.dto.P1PageQuery;
@@ -9,6 +8,7 @@ import org.dromara.trustspace.phase1.gateway.Phase1SubjectGateway;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -22,15 +22,23 @@ import java.util.stream.Collectors;
  * 主体类型按已认证身份推导：provider_certified → DATA_TRADER（数据商）、service_certified → DATA_SERVICE（服务商）、仅 consumer → THIRD_PARTY。
  * currentUserSubjectId：先查本库 ts_partner.account_user_id 绑定；否则按 p1.sys_user.identity_id → dt_company_auth_apply。
  * 版本：v2.1.0  创建：AI研发（架构师）  日期：2026-12-15
+ * 修改记录：2026-12-15 WA 显式构造修复 p1 注入；补 @ConditionalOnProperty(gateway=p1)
  *
  * @author 蚂蚁
  */
 @Service
-@RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "trustspace.phase1", name = "gateway", havingValue = "p1")
 public class P1DbSubjectGatewayImpl implements Phase1SubjectGateway {
 
-    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
+    private final JdbcTemplate p1;
     private final JdbcTemplate master;
+
+    /** 显式构造：lombok 不复制字段 @Qualifier 到构造参数，须在参数上声明 p1JdbcTemplate（R12 WA） */
+    public P1DbSubjectGatewayImpl(@Qualifier("p1JdbcTemplate") JdbcTemplate p1, JdbcTemplate master) {
+        this.p1 = p1;
+        this.master = master;
+    }
+
 
     private static final String SELECT = "select c.apply_id, c.org_name, c.credit_code, c.org_type, c.industry_type, c.registered_address, c.legal_rep_name, "
         + "c.legal_rep_phone, c.establish_date, c.company_text, c.logo, c.provider_certified, c.service_certified, c.consumer_certified, c.auth_status "
