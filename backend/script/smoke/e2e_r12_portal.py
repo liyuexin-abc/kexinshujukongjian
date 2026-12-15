@@ -3,8 +3,16 @@
 # 标题：e2e_r12_portal.py  功能：R12 WE 门户迁入 DataTradePortal 后的 E2E（base 5176）
 # 说明：复制自 e2e_w2_portal.py（按 R12/WE 提示词任务 6），base 5177→5176，截图 shots/r12_portal/；
 #       交易大厅已拆「数据产品 / 数据资源」双 Tab（trade?type=product|resource），本脚本沿用 w2 断言选择器
-#       （.filter__opt/.list__total/.tcard/.dcard/.pcard 已保留）。Portal 的 4A 门禁对 /space/** 免登录（constantRoutes + 守卫无 token 走白名单需验证——见回报【需架构师】）。
-# 版本：1.0  创建：AI研发（WE）2026-12-15
+#       （.filter__opt/.list__total/.tcard/.dcard/.pcard 已保留）。
+# 已知阻断（2026-12-15 实测）：Portal permission.ts whiteList 无 /space/**，匿名访问被 4A 门禁
+#       redirectByUamEntrySafe 拦断（页面空白仅剩「问题咨询」悬浮件，URL 不变）→ 本脚本匿名段暂无法通过，
+#       已在 PR #40 升级【需架构师】（建议 whiteList 增加 '/space'、'/space/**' 两行，与一期应用 permission.ts 一致）。
+#       登录态走查可用：7 slug × 8 页（home/trade?type=product|resource/demand/merchant/news/about/join）56/56 通过，
+#       主色互不相同；残留 404（trade-cart/list、data-trade/user/status、specialZone/list 等）为一期自有接口
+#       在二期替代后端未实现，Portal /home 同样出现，非本包引入。
+# 版本：1.1  创建：AI研发（WE）2026-12-15
+# 修改记录：1.1 2026-12-15 AI研发（WE）登录验证码填错框修复：w2 的 filter(has_not=[type=password]) 对 input
+#       无效（has_not 匹配后代，input 无后代 → 3 个全保留，验证码曾填进密码框），改为 inputs.nth(2) 直填
 """
 山西（太原）可信数据空间 · 二期 — R12 WE 子空间门户（DataTradePortal 5176）浏览器级联调（复制自 e2e_w2_portal.py）（Playwright / Chromium headless，结构复制 e2e_golden_sample.py）
 
@@ -84,10 +92,12 @@ def login_ui(page, base, api, redis_pwd, user, pwd):
     holder['done'] = True
     page.remove_listener('response', on_code)
     code = subprocess.run(['redis-cli', '-a', redis_pwd, '--no-auth-warning', 'get', f"global:captcha_codes:{holder['uuid']}"], capture_output=True, text=True).stdout.strip().strip('"')
+    # Portal 登录框固定 3 个输入：0=账号 1=密码 2=验证码（w2 的 filter(has_not=[type=password]) 对 input 无效——
+    # has_not 匹配后代元素，input 无后代导致 3 个全保留、nth(1) 把验证码填进了密码框）
     inputs = page.locator('.login-form input')
     inputs.nth(0).fill(user)
     inputs.nth(1).fill(pwd)
-    page.locator('.login-form input').filter(has_not=page.locator('[type=password]')).nth(1).fill(code)
+    inputs.nth(2).fill(code)
     page.locator('.login-form button').first.click()
     page.wait_for_url(lambda u: '/login' not in u, timeout=20000)
     page.wait_for_timeout(800)
