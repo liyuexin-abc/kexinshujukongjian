@@ -255,8 +255,10 @@ page(2304, '伙伴管理', 2300, 'partner-manage', 'trustspace/spaceAdmin/eco/pa
      ])
 page(2305, '消息中心', 2300, 'message', 'trustspace/spaceAdmin/eco/message/index', 'ts:message:list', 'message', 5,
      ALL_STAFF | SELLER_LIKE, [
-         (1, '查看消息列表', 'query', ALL_STAFF | SELLER_LIKE),
-         (2, '标记已读', 'read', ALL_STAFF | SELLER_LIKE),
+         # R12 WB（2026-12-15）：用户端 17 只授 query / read 两个按钮权限、不授页面菜单（PRD：用户端不进运营平台，F 型不生成路由）；
+         # 原因：入驻审核结果 AUDIT_RESULT 发给门户申请人（TsPartnerApplyServiceImpl.sendToUsers），门户读 /trustspace/message/list 曾 403
+         (1, '查看消息列表', 'query', ALL_STAFF | SELLER_LIKE | {17}),
+         (2, '标记已读', 'read', ALL_STAFF | SELLER_LIKE | {17}),
          (3, '跳转业务详情', 'jump', ALL_STAFF | SELLER_LIKE),
          (4, '发布通知', 'publish', ADMIN_LIKE),
      ])

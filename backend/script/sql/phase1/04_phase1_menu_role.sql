@@ -1208,3 +1208,5 @@ insert into sys_role_menu (role_id, menu_id) values (16, 2130300000000230609);
 insert into sys_role_menu (role_id, menu_id) select 17, min(menu_id) from sys_menu where perms = 'system:oss:query' having min(menu_id) is not null;
 insert into sys_role_menu (role_id, menu_id) select 17, min(menu_id) from sys_menu where perms = 'system:oss:upload' having min(menu_id) is not null;
 insert into sys_role_menu (role_id, menu_id) select 17, min(menu_id) from sys_menu where perms = 'system:oss:download' having min(menu_id) is not null;
+insert into sys_role_menu (role_id, menu_id) values (17, 2130300000000230501);
+insert into sys_role_menu (role_id, menu_id) values (17, 2130300000000230502);
