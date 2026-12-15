@@ -21,4 +21,9 @@ public interface Phase1UserGateway {
 
     /** 是否一期已注册用户 */
     boolean exists(Long userId);
+
+    /** 按主体身份标识（sys_user.identity_id）取人员（docs/14 #18；R12 WA 新增，默认空实现） */
+    default List<P1UserDTO> listBySubject(String identityId) {
+        return List.of();
+    }
 }

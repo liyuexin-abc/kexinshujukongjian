@@ -1,5 +1,6 @@
 package org.dromara.trustspace.phase1.impl.db;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.trustspace.phase1.client.Phase1ApiClient;
@@ -8,10 +9,10 @@ import org.dromara.trustspace.phase1.dto.P1PageQuery;
 import org.dromara.trustspace.phase1.dto.P1ResourceDTO;
 import org.dromara.trustspace.phase1.dto.P1ResourceFieldDTO;
 import org.dromara.trustspace.phase1.gateway.Phase1ResourceGateway;
+import org.dromara.trustspace.phase1.impl.api.P1ApiResourceReader;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -24,24 +25,18 @@ import java.util.stream.Collectors;
  * 数据源：p1.data_resource ⋈ dt_company_auth_apply（identity_id → 主体）⋈ industry_category（cat_id → 分类树）。
  * 在架口径：status = '1'（审核通过）且 del_flag = '0'。信息项 item_list_str 为 JSON 数组 / 逗号串，解析为字段列表。
  * 版本：v2.1.0  创建：AI研发（架构师）  日期：2026-12-15
- * 修改记录：2026-12-15 WA 显式构造修复 p1 注入；补 @ConditionalOnProperty(gateway=p1)
+ * 修改记录：2026-12-15 WA 接入 API 优先读取器（api.enabled 时先走一期接口，失败回退 p1 SQL）
  *
  * @author 蚂蚁
  */
 @Slf4j
 @Service
-@ConditionalOnProperty(prefix = "trustspace.phase1", name = "gateway", havingValue = "p1")
+@RequiredArgsConstructor
 public class P1DbResourceGatewayImpl implements Phase1ResourceGateway {
 
-    private final JdbcTemplate p1;
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
     private final Phase1ApiClient api;
-
-    /** 显式构造：lombok 不复制字段 @Qualifier 到构造参数，须在参数上声明 p1JdbcTemplate（R12 WA） */
-    public P1DbResourceGatewayImpl(@Qualifier("p1JdbcTemplate") JdbcTemplate p1, Phase1ApiClient api) {
-        this.p1 = p1;
-        this.api = api;
-    }
-
+    private final P1ApiResourceReader apiReader;
 
     private static final String SELECT = "select r.resource_id, r.resource_no, r.resource_name, r.resource_format, r.data_source, r.industry, "
         + P1Sql.indCase("r.industry") + " industry_code, c.apply_id subject_id, coalesce(c.org_name, r.resource_owner) subject_name, r.resource_owner, "
@@ -87,6 +82,18 @@ public class P1DbResourceGatewayImpl implements Phase1ResourceGateway {
 
     @Override
     public P1Page<P1ResourceDTO> page(P1PageQuery q) {
+        if (apiReader.enabled()) {
+            try {
+                P1Page<P1ResourceDTO> p = apiReader.page(q);
+                // 列表经一期库补齐主体 / 分类 / 行业归一化字段，保持出参不变
+                List<Long> ids = p.getRows().stream().map(P1ResourceDTO::getResourceId).collect(Collectors.toList());
+                Map<Long, P1ResourceDTO> m = mapByIds(ids);
+                return P1Page.of(ids.stream().map(id -> m.getOrDefault(id, p.getRows().stream().filter(r -> id.equals(r.getResourceId())).findFirst().orElse(null)))
+                    .filter(Objects::nonNull).collect(Collectors.toList()), p.getTotal());
+            } catch (Exception e) {
+                log.warn("[phase1] 资源列表走一期接口失败，回退一期库：{}", e.getMessage());
+            }
+        }
         StringBuilder sql = new StringBuilder(SELECT).append(ON);
         List<Object> args = new ArrayList<>();
         if (StringUtils.isNotBlank(q.getKeyword())) {
@@ -149,6 +156,17 @@ public class P1DbResourceGatewayImpl implements Phase1ResourceGateway {
 
     @Override
     public P1ResourceDTO getById(Long resourceId) {
+        if (apiReader.enabled()) {
+            try {
+                P1ResourceDTO d = apiReader.getById(resourceId);
+                if (d != null) {
+                    P1ResourceDTO db = mapByIds(List.of(resourceId)).get(resourceId);
+                    return db != null ? db : d;
+                }
+            } catch (Exception e) {
+                log.warn("[phase1] 资源详情走一期接口失败，回退一期库：{}", e.getMessage());
+            }
+        }
         List<P1ResourceDTO> l = p1.query(SELECT + " where r.resource_id = ?", ROW, resourceId);
         return l.isEmpty() ? null : l.get(0);
     }

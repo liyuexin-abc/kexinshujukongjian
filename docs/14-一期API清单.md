@@ -898,12 +898,12 @@
 |---|---|---|---|---|---|---|
 | 1 | 门户-入驻申请 | 拉取用户角色 | API | GET /user/identity（当前用户主体身份）+ GET /role/optionselect | sys_user / sys_role / dt_business_identity | 一期 getInfo 已带 roles；入驻类型 = identity.personOrCompany |
 | 2 | 门户-入驻申请 | 拉取来源渠道键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | 字典类型由甲方给定（待对表 sys_dict_type） |
-| 3 | 门户-入驻申请 | 拉取主体数据 | API | GET /user/identity ＋ GET /connConnector/certifiedSubjectOptions ＋ GET /bill/subjectInfo | dt_company_auth_apply / dt_person_auth_apply / dt_business_identity | 企业详情用 companyAuthApply 相关 GET；不足处 p1 只读查询 |
+| 3 | 门户-入驻申请 | 拉取主体数据 | API | GET /user/identity ＋ GET /connConnector/certifiedSubjectOptions ＋ GET /bill/subjectInfo | dt_company_auth_apply / dt_person_auth_apply / dt_business_identity | **部分实现（R12 WA）**：`P1ApiSubjectReader`（certifiedSubjectOptions → page 内存过滤；bill/subjectInfo?sellerCompanyNo=identityId → getById）接入 `P1DbSubjectGatewayImpl`，回退 p1 SQL；/user/identity 由前端直调 |
 | 4 | 门户-入驻申请 | 拉取主体关联文件记录 | API+p1 | GET /companyMigration/authFiles/{identityId}（迁移期）→ 正式：p1 只读 `dt_company_auth_apply` 附件字段 + GET /oss/listByIds/{ossIds} | dt_company_auth_apply / sys_oss | 一期无通用“主体附件列表”接口 → 二期提供 p1 只读查询 |
 | 5 | 门户-入驻申请 | 拉取文件 | API | GET /app/common/oss/urls?ossIds= ／ GET /oss/listByIds/{ossIds} | sys_oss | 按 ossId 取可访问 URL |
-| 6 | 上架管理-发起上架 | 拉取数据资源 | API | GET /data-resource/list（keyword/industryCodes…）＋ GET /data-resource/{resourceId} | data_resource | 替换 ts_p1_resource Gateway 实现 |
-| 7 | 上架管理-发起上架 | 拉取数据产品 | API | GET /dataProductManage/list ＋ GET /dataProductManage/{prodId} | data_product | 替换 ts_p1_product Gateway 实现 |
-| 8 | 上架管理-发起上架 | 拉取数据需求 | API | GET /trade/demand/flow/platformAdminList ＋ GET /trade/demand/flow/detail/{demandId} | trade_demand | 一期需求 → 二期需求上架候选 |
+| 6 | 上架管理-发起上架 | 拉取数据资源 | API | GET /data-resource/list（keyword/industryCodes…）＋ GET /data-resource/{resourceId} | data_resource | **已实现（R12 WA）**：`P1ApiResourceReader` API 优先 → 失败回退 `P1DbResourceGatewayImpl` p1 SQL（开发期 api.enabled=false 走 SQL） |
+| 7 | 上架管理-发起上架 | 拉取数据产品 | API | GET /dataProductManage/list ＋ GET /dataProductManage/{prodId} | data_product | **已实现（R12 架构师）**：`P1ApiProductReader` API 优先 → 回退 `P1DbProductGatewayImpl` p1 SQL；一期种子 03_phase1_seed（WA） |
+| 8 | 上架管理-发起上架 | 拉取数据需求 | API | GET /trade/demand/flow/platformAdminList ＋ GET /trade/demand/flow/detail/{demandId} | trade_demand | **未实现**：二期需求上架候选目前取自二期 ts_demand（WA 白名单无 demand 网关；是否新增 Phase1DemandGateway 待架构师定） |
 | 9 | 入驻与资质审核 | 发布站内信 | API(写) | 一期站内信发送接口（sys_message_user）— apifox 仅见 /app/user-center/message/* 读接口；发送需确认一期是否暴露（候选：/notice 新增 或 内部 RemoteMessageService） | sys_message_user / sys_message_template | **待甲方确认发送端点**；在此之前二期 ts_message 保留 |
 | 10 | 伙伴档案-账号权限 | 使能菜单项 | SQL | sys_role_menu 交付脚本（经 gen_menu_dict.py 生成，一期库执行） | sys_menu / sys_role_menu | 不经 API；运行时 GET /menu/getRouters 生效 |
 | 11 | 伙伴档案-能力档案 | 拉取能力类型键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | 二期 ts_capability_type → 迁为一期字典（SQL 交付） |
@@ -912,7 +912,7 @@
 | 14 | 伙伴档案-列表 | 拉取资质状态键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | ts_qualification_status → 一期字典 |
 | 15 | 生态能力 | 拉取能力归属键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | ts_capability_owner → 一期字典 |
 | 17 | 任务协同 | 拉取任务类型键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | ts_task_type → 一期字典 |
-| 18 | 任务协同-负责人 | 按主体拉取人员 | API+p1 | GET /user/list/dept/{deptId}（部门口径）；主体口径 → p1 只读查询 sys_user ⋈ dt_business_identity | sys_user / dt_business_identity | 一期无“按主体查人员”接口 → 二期 p1 只读查询 |
+| 18 | 任务协同-负责人 | 按主体拉取人员 | API+p1 | GET /user/list?identityId=（主体口径）／GET /user/list?deptId=（部门口径）；回退 p1 `sys_user.identity_id = ?` | sys_user | **已实现（R12 WA）**：`Phase1UserGateway.listBySubject(identityId)` 默认方法 + `P1DbUserGatewayImpl`（`P1ApiUserReader` API 优先 → p1 SQL）；search/getById 同样 API 优先 |
 | 19 | 任务协同-分派通知 | 通知负责人 | API(写) | 同 #9（站内信发送端点待确认） | sys_message_user | — |
 | 20 | 任务协同-类型列 | 拉取类型键值 | API | GET /app/common/dict/data/types?dictTypes=（批量） | sys_dict_data | 列表页一次取多字典 |
 | 21 | 需求库 | 拉取所属行业键值 | API | GET /industry-category/query ／ GET /app/common/industry-category/list（国标树） | industry_category | 二期 ts_industry（7 行业）与一期国标行业的映射待定：空间行业 code 保留，展示用一期名称 |
@@ -920,7 +920,7 @@
 | 23 | 需求库 | 拉取跟进方式键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | ts_follow_type → 一期字典 |
 | 24 | 需求库 | 拉取状态流转键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | ts_demand_status → 一期字典 |
 | 25 | 线索管理 | 拉取来源渠道键值 | API | GET /app/common/dict/data/type/{dictType} | sys_dict_data | 同 #2 |
-| 26 | 商机管理-关联订单 | 拉取订单 | API | GET /traderOrder/list ＋ GET /traderOrder/{id} | trader_order | 替换 ts_p1_order Gateway 实现 |
+| 26 | 商机管理-关联订单 | 拉取订单 | API | GET /traderOrder/list ＋ GET /traderOrder/{id} | trader_order | **已实现（R12 WA）**：`P1ApiOrderReader` 接入 page / getById / getByNo（list?orderNo= 精确）；带空间 / 主体 / 时间 / 状态筛选的查询直接 p1 SQL（一期接口无对应参数）；统计类（dailyStat / sumStat）恒走 SQL |
 
 方式说明：API = 直接调用一期接口；API+p1 = 一期无对应查询接口，二期按一期表生成只读查询；API(写) = 写操作必须走一期接口；SQL = 经 gen 脚本生成一期库交付 SQL。
 

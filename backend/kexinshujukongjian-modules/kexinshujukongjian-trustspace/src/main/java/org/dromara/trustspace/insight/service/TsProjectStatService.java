@@ -64,9 +64,7 @@ public class TsProjectStatService {
 
     private final JdbcTemplate jdbc;
     /** R12：一期库只读（sys_user / sys_dept 已迁至一期库） */
-    @org.springframework.beans.factory.annotation.Autowired
-    @Qualifier("p1JdbcTemplate")
-    private JdbcTemplate p1;
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
 
     /** 实际结束日期表达式 */
     private static final String ACTUAL_END = "coalesce(p.actual_end_date, cast(p.close_time as date), cast(p.update_time as date))";
