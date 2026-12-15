@@ -129,6 +129,7 @@
 
 <script setup lang="ts">
 import '@/trustspace/styles/index.scss';
+import { openPortal as openPortalPage } from '@/trustspace/utils/portalUrl';
 import { getTask } from '@/trustspace/api/task';
 import type { TsTaskDeliverableVo, TsTaskReceiverVo, TsTaskVo, TaskAction } from '@/trustspace/api/task/types';
 import { pillClass } from '@/trustspace/enums';
@@ -173,8 +174,7 @@ const openPartnerPortal = (r: TsTaskReceiverVo) => {
     ElMessage.warning('该任务未关联行业空间，无法打开门户');
     return;
   }
-  const url = `${import.meta.env.BASE_URL || '/'}space/${slug}/merchant?partnerId=${r.partnerId}&id=${r.partnerId}`.replace(/\/{2,}/g, '/');
-  window.open(url, '_blank', 'noopener');
+  openPortalPage(`/space/${slug}/merchant?partnerId=${r.partnerId}&id=${r.partnerId}`);
 };
 
 const open = async (row: TsTaskVo | number) => {
