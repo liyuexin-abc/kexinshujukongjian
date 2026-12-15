@@ -26,7 +26,7 @@
 - 每次 push 前重跑生成器：cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py，生成物一起提交。
 
 【环境启动（R12 版）】
-sudo service postgresql start && sudo service redis-server start
+sudo service postgresql start && sudo service redis-server start   # 沙盒若缺 postgresql / redis-server / maven 先 apt 安装；Redis 需 requirepass trustspace123（redis-cli config set requirepass trustspace123 或写入 redis.conf）；PG 用户 trustspace / trustspace123
 # 两套库一键重建（会 drop 重建项目库 trustspace、重置一期模拟库 trustspace_p1，并把 9 张 sys_* 从项目库迁入 p1 后删除）；后端未启动时执行
 bash /home/user/webapp/backend/script/sql/bootstrap_dev.sh
 # 后端

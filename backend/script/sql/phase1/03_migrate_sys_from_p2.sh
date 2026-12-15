@@ -5,7 +5,8 @@
 #             数据迁入一期（模拟）库 p1（一期已有行以一期为准，仅补二期新增行；sys_menu 由 04 交付脚本处理、此处不迁），然后从项目库删除 9 张重叠表（含 sys_menu）。
 # 说明：      仅用于开发 / 测试环境（一期模拟库）。生产环境一期库为真实库，sys_* 由一期维护，只需执行 04_phase1_menu_role_delivery.sql。
 #             环境变量：PGHOST PGPORT PGUSER PGPASSWORD P2_DB(默认 trustspace) P1_DB(默认 trustspace_p1)
-# 版本：v1.0   创建：AI研发（架构师）   日期：2026-12-15
+# 版本：v1.1   创建：AI研发（架构师）   日期：2026-12-15
+# 修改记录：v1.1 2026-12-15 sys_role_menu / sys_dict_* 跳过二期交付段（WB 04/05 长 ID 版写入 p1，短 ID 版不再迁，消除重复字典与孤儿角色菜单；RuoYi 演示角色 3/4 指向本库菜单的关系只迁 p1 也有的菜单）
 # =====================================================================
 set -euo pipefail
 : "${PGHOST:=127.0.0.1}" "${PGPORT:=5432}" "${PGUSER:=trustspace}" "${PGPASSWORD:=trustspace123}" "${P2_DB:=trustspace}" "${P1_DB:=trustspace_p1}"
@@ -25,12 +26,18 @@ import sys
 a=sys.argv[1].split(','); b=set(sys.argv[2].split(',')); print(','.join(c for c in a if c in b))
 PY
 )
-  psql2 -c "\copy (select $cols from $t) to '$TMP/$t.csv' csv"
+  # 二期菜单 / 字典 / 角色菜单由 phase1/04、05 交付脚本（长 ID）写入 p1，这里只迁项目库独有的行，避免短 ID 版本重复 / 产生孤儿
+  filt="1=1"
+  case "$t" in
+    sys_role_menu) filt="role_id not between 11 and 17 and menu_id not between 2000 and 3999 and menu_id not between 200000 and 399999" ;;
+    sys_dict_type|sys_dict_data) filt="dict_type not like 'ts_%'" ;;
+  esac
+  psql2 -c "\copy (select $cols from $t where $filt) to '$TMP/$t.csv' csv"
   where=$(echo "${PK[$t]}" | tr ',' '\n' | sed 's/.*/d.& = s.&/' | paste -sd '&' | sed 's/&/ and /g')
   psql1 <<SQL
 create temp table tmp_$t as select $cols from $t where 1=0;
 \copy tmp_$t from '$TMP/$t.csv' csv
-insert into $t ($cols) select $cols from tmp_$t s where not exists (select 1 from $t d where $where);
+insert into $t ($cols) select $cols from tmp_$t s where not exists (select 1 from $t d where $where)$([ "$t" = sys_role_menu ] && echo " and exists (select 1 from sys_menu m where m.menu_id = s.menu_id)");
 SQL
   echo "$t: p2=$(psql2 -c "select count(*) from $t") -> p1=$(psql1 -c "select count(*) from $t")"
 done
