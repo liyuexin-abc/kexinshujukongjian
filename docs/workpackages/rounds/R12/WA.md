@@ -9,10 +9,11 @@
    一期数据查询 优先一期 API（清单 docs/14-一期API清单.md，862 条）→ 无接口才用 p1 只读 SQL；**写操作必须走一期 API**，绝不写 p1。
 ③ 架构师已落地的地基（直接复用，不要重做）：
    - 后端 trustspace/phase1/{config/Phase1Properties, config/Phase1DataSourceConfig（p1JdbcTemplate）, config/P1ReadOnlyInterceptor, client/Phase1ApiClient, impl/db/P1SqlSupport, impl/db/P1DbProductGatewayImpl, impl/api/P1ApiProductReader}；
-     开关 trustspace.phase1.gateway=local|p1（默认 local，读旧 ts_p1_*；p1 = 一期库）、trustspace.phase1.api.enabled / base-url、trustspace.phase1.auth.mode=shared|remote。
+     配置 trustspace.phase1.api.enabled / base-url（一期 API 优先，false 时只走 p1 只读 SQL）、trustspace.phase1.auth.mode=shared|remote。**没有 gateway 开关、没有 local 实现、没有 ts_p1_* 表**（8082508 起）。
    - 前端 apps/DataTradePlatform|DataTradePortal/src/trustspace/{request.ts（baseURL=VITE_APP_BASE_API_TS=/ts-api）, api/**, store/{space,tsMessage}.ts, hooks/**, enums/**, utils/**, components/**, styles/index.scss}；Portal 另有 trustspace/{layout/**, routes.ts}。
      .env.development 已加 VITE_APP_BASE_API_TS + VITE_APP_TS_PROXY_TARGET(8080) + VITE_APP_PROXY_TARGET(8080，沙盒无一期后端时用二期后端代替一期提供 登录/getRouters/字典)。
-   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql}；本地库名 trustspace_p1。
+   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql, 03_migrate_sys_from_p2.sh}；本地库名 trustspace_p1。
+   - 登录 / getInfo / getRouters / 字典 / 用户 / 角色 已全部读 p1（system 模块 9 个 Mapper @DS("p1")），项目库里已无 sys_user / sys_dept / sys_role / sys_menu / sys_dict_* / sys_user_role / sys_role_menu / sys_role_dept；对这些表的任何写操作会被 P1ReadOnlyInterceptor 拒绝（系统管理页新增用户 / 角色 / 字典均不可用，属预期）。
    - 菜单生成器 gen_menu_dict.py 的 component 已改为 trustspace/spaceAdmin/**、trustspace/ecoAdmin/**，顶级名已改「行业空间」「生态管理」。
 
 【第一步：读懂再动手】按顺序读完再开始：
@@ -25,13 +26,9 @@
 - 每次 push 前重跑生成器：cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py，生成物一起提交。
 
 【环境启动（R12 版）】
-sudo service postgresql start && sudo service redis-server start
-# 项目库
-cd /home/user/webapp/backend/script/sql && PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f postgres/postgres_ry_vue_5.X.sql
-cd trustspace && for f in 01_schema_core 02_schema_eco 03_schema_biz 04_menu_role 05_dict 06_seed; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f $f.sql; done
-for f in modules/*.sql; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -q -f $f; done
-# 一期模拟库（不存在则：PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d postgres -c "create database trustspace_p1"）
-cd ../phase1 && for f in 01_phase1_schema 02_phase1_sys_menu; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace_p1 -v ON_ERROR_STOP=1 -q -f $f.sql; done
+sudo service postgresql start && sudo service redis-server start   # 沙盒若缺 postgresql / redis-server / maven 先 apt 安装；Redis 需 requirepass trustspace123（redis-cli config set requirepass trustspace123 或写入 redis.conf）；PG 用户 trustspace / trustspace123
+# 两套库一键重建（会 drop 重建项目库 trustspace、重置一期模拟库 trustspace_p1，并把 9 张 sys_* 从项目库迁入 p1 后删除）；后端未启动时执行
+bash /home/user/webapp/backend/script/sql/bootstrap_dev.sh
 # 后端
 cd /home/user/webapp/backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am && mkdir -p logs && (setsid -f java -Xms512m -Xmx1g -jar kexinshujukongjian-admin/target/kexinshujukongjian-admin.jar --spring.profiles.active=dev > logs/boot.log 2>&1 < /dev/null)
 # 前端（按包）：cd /home/user/webapp && pnpm install && pnpm dev:platform（5174）或 pnpm dev:portal（5176）；用 GetServiceUrl 取预览地址给用户。旧应用 pnpm dev:website（5177）仅供对照，不再开发。
@@ -54,35 +51,38 @@ PR：链接
 假设与风险：…
 下一轮计划：…
 
-====================【本包专有段 · WA 一期网关 p1 / API 实现 + 一期种子 + sys_* 读取切 p1】====================
-目标：让 trustspace.phase1.gateway=p1 时，二期全部一期数据（资源 / 产品 / 订单 / 主体 / 人员）来自一期库 p1（开发 = 模拟库）或一期 API，且 ts 模块不再从项目库读 sys_user / sys_dept / sys_role。
+====================【本包专有段 · WA 一期 API 读取器 + 一期业务种子 + 一期数据冒烟】====================
+※ 勘误（2026-12-15 8082508）：架构师已提前完成 P1Db{Resource,Order,Subject,User}GatewayImpl（p1 只读 SQL 实现，无 gateway 开关）、TsPerfService / TsProjectStatService / TsProjectServiceImpl 的 sys_* 读取切 p1、system 模块 9 个 Mapper @DS("p1")、Phase1RoleGrantService + ts_p1_outbox（授权角色经一期 PUT /user/authRole，API 未启用时入 outbox）。
+   你不要重做这些；本包聚焦「一期 API 读取器」「一期业务种子」「一期数据冒烟」。当前一期模拟库的 data_product / data_resource / trader_order / dt_company_auth_apply / industry_category 全部为 0 行，二期所有涉及一期数据的页面空态、11 个 smoke 中 7 个失败 —— 种子是本包第一优先级。
+
+目标：① 一期模拟库有与原 ts_p1_* 同 ID 的业务数据，二期全部页面与 11 个 smoke 恢复绿；② trustspace.phase1.api.enabled=true 时资源 / 订单 / 主体 / 用户查询先走一期 API（失败回退 p1 SQL）。
 
 目录白名单：
-- backend/.../trustspace/phase1/impl/db/**、impl/api/**、dto/**（可加字段，不删不改已有字段）
-- backend/.../trustspace/{insight,project,message,partner,space,task,capability}/** 中「读取 sys_user/sys_dept/sys_role/sys_user_role」的那几处（见下）
-- backend/script/sql/phase1/gen_phase1_seed.py（新建）→ 生成 03_phase1_seed.sql
-- backend/script/smoke/smoke_phase1_gateway.py（新建）
-不得改：phase1/config/**、phase1/client/**、gateway/** 接口签名、impl/local/**（保留到架构师删除）、system 模块、01–06 SQL、gen_seed.py。
+- backend/.../trustspace/phase1/impl/api/**（新建 P1Api{Resource,Order,Subject,User}Reader）、impl/db/**（只允许在既有实现里接入 API-first 分支与 listBySubject，不改 SQL 口径）、dto/**（可加字段，不删不改已有字段）、gateway/Phase1UserGateway.java（仅允许新增 default 方法）
+- backend/script/sql/phase1/gen_phase1_seed.py（新建）→ 生成 03_phase1_seed.sql；backend/script/sql/bootstrap_dev.sh 已预留「存在 phase1/03_phase1_seed.sql 则导入」，不用改
+- backend/script/smoke/smoke_phase1.py（新建）
+不得改：phase1/config/**、phase1/client/**、phase1/outbox/**、system 模块、trustspace/01–06 SQL、gen_seed.py、其他业务模块。
 
 任务：
-1. 参照已完成的 impl/db/P1DbProductGatewayImpl + impl/api/P1ApiProductReader，补齐：
-   - P1DbResourceGatewayImpl（data_resource；上架 = register_status '02' / status '1' 且 del_flag '0'；字段 listFields 来自 item_list_str（JSON 或逗号串，解析失败返回空）；categoryTree 来自 industry_category 两级）+ P1ApiResourceReader（GET /data-resource/list、GET /data-resource/{resourceId}，见 docs/14 #6）
-   - P1DbOrderGatewayImpl（trader_order；状态映射与有效订单条件用 P1SqlSupport.ORDER_STATUS_EXPR / orderStatusCond / ORDER_ALIVE；spaceId → 行业 via P1SqlSupport.industryOfSpace，匹配 o.industry_cat_code；dailyStat/sumStat/productTradeAmount 按此口径；createOrder：api.enabled → POST /traderOrder（docs/14「新增TraderOrder管理」），否则抛 ServiceException("下单须经一期接口，当前未启用")）+ P1ApiOrderReader（GET /traderOrder/list、GET /traderOrder/{id}）
-   - P1DbSubjectGatewayImpl（主体 = dt_company_auth_apply（org_name/credit_code/legal_rep_name/registered_address/logo/create_time）∪ dt_person_auth_apply（real_name）；subjectId = apply_id；currentUserSubjectId：先查 ts_partner.account_user_id（原逻辑），为空再按 sys_user.identity_id → dt_company_auth_apply.identity_id）+ P1ApiSubjectReader（GET /connConnector/certifiedSubjectOptions、GET /bill/subjectInfo）
-   - P1DbUserGatewayImpl（p1 sys_user ⋈ sys_dept，同 LocalUserGatewayImpl 语义）+ 新增方法 listBySubject(identityId)（docs/14 #18，sys_user.identity_id）—— 接口签名新增需【需架构师】？不需要：Phase1UserGateway 允许新增默认方法 default List<P1UserDTO> listBySubject(String identityId){return List.of();}，在 local 实现保持默认。
-   均加 @ConditionalOnProperty(prefix="trustspace.phase1", name="gateway", havingValue="p1")。
-2. ts 模块直读 sys_* 的 5 处改为注入 @Qualifier("p1JdbcTemplate") JdbcTemplate 或经 Phase1UserGateway：
-   TsPerfService（414/427 行 sys_dept/sys_user）、TsProjectStatService（265 行子查询 sys_dept → 改为先查 p1 部门名 Map 再回填）、TsProjectServiceImpl（859 行 sys_user⋈sys_user_role⋈sys_role → p1）、TsMessageServiceImpl（SysUserMapper/SysRoleMapper/SysUserRoleMapper 查询 → p1 JdbcTemplate SQL）、LocalUserGatewayImpl 不动。
-   注意：跨库不能 join —— 凡原来「ts_* join sys_*」的 SQL 必须拆成两步（先取 ID 集合再 in 查询，≤ 1000 个分批）。
-3. 一期种子：新建 backend/script/sql/phase1/gen_phase1_seed.py，把 gen_seed.py gen_p1() 的业务内容（7 行业 × 主体 5 / 资源 6 / 产品 6 + 240 单 + 买方主体）改写为一期真实表 insert：
-   dt_company_auth_apply（apply_id=原 subject_id, identity_id='ID'+subject_id, org_name, credit_code, auth_status '1', consumer_certified/provider_certified '1', del_flag '0'）、
-   data_resource（resource_id, resource_no=原 code, resource_name, industry=行业码, identity_id, resource_owner=主体名, item_list_str=字段 JSON, register_status '02'/'03', status '1', del_flag '0'）、
-   data_product（prod_id, prod_no, product_name, product_type 映射 API→'02' DATASET→'01' REPORT→'04' MODEL→'03', industry/industry_id=行业码, identity_id, provider_name, delivery_method API→'03' 文件→'01' 隐私计算→'02', pricing_way, pricing_amount, list_status '2'/'0', del_flag '0'）、
-   trader_order（order_id, order_no, product_id, product_name, buyer_id=买方 apply_id, buyer_name, seller_company_no=卖方 identity_id, total_amount, order_status 映射 FINISHED→9+delivery_status '1' / DELIVERING→9+'2' / PAID→5 / CREATED→0 / CLOSED→-2, industry_cat_code=行业码, create_time=order_time, del_flag '0'）、
-   sys_dept / sys_user / sys_role / sys_user_role / sys_dict_type / sys_dict_data（把 06_seed.sql 与 05_dict.sql 中的 sys_* 原样搬入，sys_user 补 enroll_type '0'、person_or_company '1'、identity_id 对应主体；sys_role 与 04_menu_role.sql 中的 7 个 ts_* 角色一致）。
-   ID 必须与原 ts_p1_* 一致（二期 ts_shelf_item.obj_id / ts_prd_space_rel 等引用这些 ID）。输出 03_phase1_seed.sql（delete-then-insert，PG / 金仓兼容），并写进 docs/13 §6。
-4. 冒烟 smoke_phase1_gateway.py：以 TS_P1_GATEWAY=p1 启动后端，比对 local 与 p1 两种模式下
-   GET /trustspace/shelf/candidate/products|resources（数量 / 首行 ID）、GET /trustspace/portal/fin/home（recommendProducts 非空）、GET /trustspace/workbench/space（订单统计非 0）、GET /trustspace/perf/board?dim=OWNER（deptName 非空）—— 允许数值差异但不得 500；负向：对 p1 执行任一写 Mapper 必须得到「一期库只读」提示（可用 /system/user 新增用户验证，架构师切 Mapper 前先跳过此项）。
-5. 既有 11 个 smoke 在 gateway=p1 下跑一遍，记录差异到回报。
+1. 一期种子（最先做）：新建 backend/script/sql/phase1/gen_phase1_seed.py，把 gen_seed.py gen_p1()（362–455 行）的业务内容（7 行业 × 主体 5 / 资源 6 / 产品 6 + 240 单 + 10 买方主体，随机种子与 ID 分配器 IDS 必须复用 gen_seed.py 的同名实现以保证 ID 完全一致）改写为一期真实表 insert：
+   industry_category（7 个行业两级：一级 = 行业 code/name，二级 4 个分类「基础数据 / 业务数据 / 统计数据 / 监测数据」；列名以 01_phase1_schema.sql 为准，缺列名用 level）、
+   dt_company_auth_apply（apply_id=原 subject_id, identity_id='ID'+subject_id, org_name, credit_code, legal_rep_name, registered_address, auth_status '1', consumer_certified/provider_certified '1', del_flag '0', create_time）、
+   data_resource（resource_id, resource_no=原 code, resource_name, industry=行业码, identity_id, resource_owner=主体名, item_list_str=字段 JSON（name/type/sensitive/desc 7 个）, register_status '02'（在架 j<5）/'03', status '1', del_flag '0'）、
+   data_product（prod_id, prod_no, product_name, product_type 映射 API→'02' DATASET→'01' REPORT→'04' MODEL→'03', industry/industry_id=行业码, identity_id, provider_name, delivery_method API→'03' 文件→'01' 隐私计算→'02', pricing_way FIXED→'01' NEGOTIABLE→'02', pricing_amount, list_status '2'（在架 j<5）/'0', del_flag '0'）、
+   trader_order（order_id, order_no, product_id, product_name, buyer_id=买方 apply_id, buyer_name, seller_company_no=卖方 identity_id, total_amount, order_status 映射 FINISHED→9 + delivery_status '1' / DELIVERING→9 + '2' / PAID→5 / CREATED→0 / CLOSED→-2, industry_cat_code=行业码, create_time=order_time, pay_time, del_flag '0'）。
+   先读 P1DbProductGatewayImpl / P1DbResourceGatewayImpl / P1DbOrderGatewayImpl / P1DbSubjectGatewayImpl 的 SELECT 与 where 口径（在架条件、状态表达式、主体关联列），种子必须让这些 SQL 查得出与原 ts_p1_* 一致的结果（FIN 在架资源 5、在架产品 5、订单 240 其中 FINISHED 占多数）。
+   sys_* 不在本脚本里（已由 03_migrate_sys_from_p2.sh 迁移）。输出 03_phase1_seed.sql：文件头信息块 + 「由 gen_phase1_seed.py 生成，禁止手改」；delete-then-insert（只删本脚本 ID 段）；PG / 金仓兼容（无 ON CONFLICT、无 jsonb 操作符）。
+   导入：bash backend/script/sql/bootstrap_dev.sh（自动导入）；校验 11 个 smoke：cd backend/script/smoke && for f in smoke_*.py; do python3 $f --base http://localhost:8080; done —— 目标全部恢复到 R12 前的通过数（smoke_w1_shelf 15/15、smoke_w2_portal 63/63、smoke_w5_crm / w5_project / reslib_workbench 不再 IndexError）。
+2. API 读取器（参照 impl/api/P1ApiProductReader 与 P1DbProductGatewayImpl 74–141 行的接入方式）：
+   - P1ApiResourceReader：GET /data-resource/list、GET /data-resource/{resourceId}（docs/14 #6）→ P1ResourceDTO；接入 P1DbResourceGatewayImpl.page / getById 的 api.enabled() 分支，失败回退 SQL。
+   - P1ApiOrderReader：GET /traderOrder/list、GET /traderOrder/{id} → P1OrderDTO；接入 P1DbOrderGatewayImpl.page / getById / getByNo。createOrder 已走 POST /data-trade-portal/trade-cart/order，核对 docs/14 请求体字段后补齐映射，不改落点。
+   - P1ApiSubjectReader：GET /connConnector/certifiedSubjectOptions、GET /bill/subjectInfo → P1SubjectDTO；接入 page / getById。
+   - P1ApiUserReader：GET /user/list（docs/14 #18，按 identityId / deptId / userName 查询）→ P1UserDTO；接入 search / getById；并在 Phase1UserGateway 新增 default List<P1UserDTO> listBySubject(String identityId){ return List.of(); }，P1DbUserGatewayImpl 实现为 sys_user.identity_id = ? 的 SQL（API 优先）。
+   字段映射以 _materials/phase1/apifox/apis/*.json 的响应 schema 为准；对不上的字段留 null 并在回报列出。
+3. 冒烟 smoke_phase1.py（复制 smoke_space_flow.py 的 Client）：
+   a) 正向（api.enabled=false，默认）：GET /trustspace/shelf/candidate/products|resources（FIN total=5、首行 ID 与 03_phase1_seed 一致）、GET /trustspace/portal/fin/home（recommendProducts 非空）、GET /trustspace/workbench/space（带 X-Space-Id: 1001，订单统计非 0）、GET /trustspace/perf/board?dim=OWNER（deptName 非空）、GET /trustspace/crm/order/search?keyword=DD（≥1）。
+   b) 只读负向：admin 登录后 POST /system/dict/type、PUT /system/user/changeStatus、POST /system/user 都必须非 200 且 p1 数据不变（psql 校验 sys_dict_type 无新增行）。
+   c) API 模式（可选，沙盒无一期后端）：TS_P1_API_ENABLED=true TS_P1_API_BASE=http://localhost:1 启动后端 → 上述 a) 仍全部 200（API 失败回退 SQL，日志有 warn 无 error）。
+4. docs/14 §附 #6 #7 #8 #18 #26 标「已实现」并写明走 API 还是 SQL；docs/13 §6 台账加一行。
 
-验收：mvn 0；gateway=p1 启动无异常；smoke_phase1_gateway 全绿；docs/14 §附 #6 #7 #8 #18 #26 标「已实现」。
+验收：mvn 0；bootstrap_dev.sh 一次跑通并导入种子；11 个 smoke 恢复绿（差异逐条列在回报）；smoke_phase1 全绿；PR 描述附 p1 各表行数。

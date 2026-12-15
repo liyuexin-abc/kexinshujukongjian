@@ -1,6 +1,7 @@
 package org.dromara.trustspace.phase1.impl.db;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.trustspace.phase1.client.Phase1ApiClient;
@@ -11,7 +12,6 @@ import org.dromara.trustspace.phase1.gateway.Phase1ProductGateway;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -23,25 +23,18 @@ import java.util.stream.Collectors;
  * <p>
  * 数据源：p1.data_product ⋈ dt_company_auth_apply（identity_id → 主体）⋈ trader_order 聚合（成交量 / 金额）。
  * 在架口径：list_status = '2'（已审核上架）且 del_flag = '0'。API 优先：enabled 时列表走 GET /dataProductManage/list，失败回退 p1 库。
- * 版本：v2.1.0  创建：AI研发（架构师）  日期：2026-12-15
- * 修改记录：2026-12-15 WA 显式构造修复 p1 注入；补 @ConditionalOnProperty(gateway=p1)
+ * 版本：v2.1.1  创建：AI研发（架构师）  日期：2026-12-15
+ * 修改记录：v2.1.1 2026-12-15 去掉 gateway=p1 条件（local 实现与 ts_p1_* 已删除，p1 为唯一实现，否则默认配置下无 bean 启动失败）
  *
  * @author 蚂蚁
  */
 @Slf4j
 @Service
-@ConditionalOnProperty(prefix = "trustspace.phase1", name = "gateway", havingValue = "p1")
+@RequiredArgsConstructor
 public class P1DbProductGatewayImpl implements Phase1ProductGateway {
 
-    private final JdbcTemplate p1;
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
     private final Phase1ApiClient api;
-
-    /** 显式构造：lombok 不复制字段 @Qualifier 到构造参数，须在参数上声明 p1JdbcTemplate（R12 WA） */
-    public P1DbProductGatewayImpl(@Qualifier("p1JdbcTemplate") JdbcTemplate p1, Phase1ApiClient api) {
-        this.p1 = p1;
-        this.api = api;
-    }
-
 
     private static final String SELECT = "select p.prod_id, p.prod_no, p.product_name, p.product_type, p.industry, "
         + P1Sql.indCase("p.industry") + " industry_code, c.apply_id subject_id, coalesce(c.org_name, p.provider_name) subject_name, "
