@@ -27,3 +27,5 @@ pnpm-lock.yaml
 # 编译生成的文件
 auto-imports.d.ts
 components.d.ts
+# vite build outDir（vite.config.ts outDir: 'DataTradePortal'）
+/DataTradePortal/

@@ -58,7 +58,10 @@ const whiteList = [
   '/register*',
   '/register/*',
   '/publicity',
-  '/publicity/**'
+  '/publicity/**',
+  // R12 二期子空间门户（免登录浏览；docs/13 Q5 同类例外，架构师 2026-12-15）
+  '/space',
+  '/space/**'
 ];
 
 /** 跳转平台认证过程中不拦截的路径 */
