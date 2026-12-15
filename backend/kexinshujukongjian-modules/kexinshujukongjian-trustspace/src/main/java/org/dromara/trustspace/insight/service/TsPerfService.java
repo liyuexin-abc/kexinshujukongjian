@@ -11,6 +11,7 @@ import org.dromara.trustspace.common.util.PeriodRange;
 import org.dromara.trustspace.insight.domain.bo.TsPerfQueryBo;
 import org.dromara.trustspace.insight.domain.vo.TsPerfBoardVo;
 import org.dromara.trustspace.insight.domain.vo.TsPerfRowVo;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +46,8 @@ public class TsPerfService {
     public static final int EXPORT_MAX_ROWS = 5000;
 
     private final JdbcTemplate jdbc;
+    /** R12：一期库只读（sys_user / sys_dept 已迁至一期库） */
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
 
     // ================================================================== 对外
 
@@ -411,7 +414,7 @@ public class TsPerfService {
             return;
         }
         Map<String, String> names = new HashMap<>();
-        jdbc.query("select dept_id, dept_name from sys_dept where del_flag = '0'", rs -> {
+        p1.query("select dept_id, dept_name from sys_dept where del_flag = '0'", rs -> {
             names.put(rs.getString("dept_id"), rs.getString("dept_name"));
         });
         rows.values().forEach(r -> r.setDimName(names.getOrDefault(r.getDimValue(), r.getDimValue())));
@@ -424,7 +427,7 @@ public class TsPerfService {
         // U-10/E-11：姓名与所属团队分列（原「姓名（部门）」拼接改为 dimName + deptName）
         Map<String, String> names = new HashMap<>();
         Map<String, String> depts = new HashMap<>();
-        jdbc.query("select u.user_id, u.nick_name, d.dept_name from sys_user u left join sys_dept d on d.dept_id = u.dept_id where u.del_flag = '0'", rs -> {
+        p1.query("select u.user_id, u.nick_name, d.dept_name from sys_user u left join sys_dept d on d.dept_id = u.dept_id where u.del_flag = '0'", rs -> {
             names.put(rs.getString("user_id"), rs.getString("nick_name"));
             depts.put(rs.getString("user_id"), rs.getString("dept_name"));
         });

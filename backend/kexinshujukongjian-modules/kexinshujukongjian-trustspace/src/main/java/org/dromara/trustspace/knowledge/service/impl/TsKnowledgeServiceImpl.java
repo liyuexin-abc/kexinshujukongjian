@@ -23,7 +23,7 @@ import org.dromara.trustspace.knowledge.domain.vo.TsKnowledgeVo;
 import org.dromara.trustspace.knowledge.mapper.TsKnowledgeMapper;
 import org.dromara.trustspace.knowledge.service.ITsKnowledgeService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -134,7 +134,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsKnowledgeVo getById(Long knowledgeId, boolean countRead) {
         TsKnowledgeVo vo = mapper.selectVoById(knowledgeId);
         if (vo == null) {
@@ -164,7 +164,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsKnowledgeBo bo) {
         validate(bo);
         TsKnowledge e = MapstructUtils.convert(bo, TsKnowledge.class);
@@ -182,7 +182,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsKnowledgeBo bo) {
         validate(bo);
         TsKnowledge e = mustGet(bo.getKnowledgeId());
@@ -205,7 +205,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void publish(Long knowledgeId, boolean publish) {
         TsKnowledge e = mustGet(knowledgeId);
         checkOwner(e);
@@ -221,7 +221,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void top(Long knowledgeId, boolean top) {
         TsKnowledge e = mustGet(knowledgeId);
         if (top) {
@@ -243,7 +243,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long knowledgeId) {
         TsKnowledge e = mustGet(knowledgeId);
         checkOwner(e);
@@ -277,7 +277,7 @@ public class TsKnowledgeServiceImpl implements ITsKnowledgeService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsKnowledgePublicVo publicGet(Long knowledgeId, Long spaceId) {
         TsKnowledge e = knowledgeId == null ? null : mapper.selectById(knowledgeId);
         if (e == null || !STATUS_PUBLISHED.equals(e.getPublishStatus())) {

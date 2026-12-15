@@ -71,9 +71,9 @@ def page(mid, name, parent, path, component, perms, icon, order, roles, buttons,
                           type='F', perms=f'{base}:{suffix}', icon='#', order=seq, roles=broles))
 
 # ============================ 行业空间端 ============================
-dir_menu(2000, '行业空间端', 0, 'space-admin', 'monitor', 10, ALL_STAFF | SELLER_LIKE)
+dir_menu(2000, '行业空间', 0, 'space-admin', 'monitor', 10, ALL_STAFF | SELLER_LIKE)
 
-page(2001, '工作台', 2000, 'workbench', 'spaceAdmin/workbench/index', 'ts:workbench:list', 'dashboard', 1,
+page(2001, '工作台', 2000, 'workbench', 'trustspace/spaceAdmin/workbench/index', 'ts:workbench:list', 'dashboard', 1,
      ALL_STAFF | SELLER_LIKE, [
          (1, '查看指标卡', 'metrics', ALL_STAFF),
          (2, '切换统计周期', 'period', ALL_STAFF),
@@ -84,7 +84,7 @@ page(2001, '工作台', 2000, 'workbench', 'spaceAdmin/workbench/index', 'ts:wor
      ])
 
 dir_menu(2010, '行业空间管理', 2000, 'space', 'tree', 2, ALL_STAFF)
-page(2011, '子空间总览', 2010, 'overview', 'spaceAdmin/space/overview/index', 'ts:space:list', 'tree-table', 1,
+page(2011, '子空间总览', 2010, 'overview', 'trustspace/spaceAdmin/space/overview/index', 'ts:space:list', 'tree-table', 1,
      ALL_STAFF, [
          (1, '查看子空间列表', 'query', ALL_STAFF),
          (2, '进入子空间运营中心', 'enter', ALL_STAFF),
@@ -93,7 +93,7 @@ page(2011, '子空间总览', 2010, 'overview', 'spaceAdmin/space/overview/index
          (5, '发起子空间创建申请', 'apply', ALL_STAFF),
          (6, '停用/启用子空间', 'toggle', ADMIN_LIKE),
      ])
-page(2012, '空间创建申请', 2010, 'apply', 'spaceAdmin/space/apply/index', 'ts:spaceApply:list', 'form', 2,
+page(2012, '空间创建申请', 2010, 'apply', 'trustspace/spaceAdmin/space/apply/index', 'ts:spaceApply:list', 'form', 2,
      ALL_STAFF, [
          (1, '查看申请列表', 'query', ALL_STAFF),
          (2, '提交子空间创建申请', 'add', ALL_STAFF),
@@ -106,7 +106,7 @@ page(2012, '空间创建申请', 2010, 'apply', 'spaceAdmin/space/apply/index', 
          (9, '删除草稿', 'remove', ALL_STAFF),
      ])
 # ---- W1 负责：2013/2014/2101/2102（buttons 末尾追加，勿改已有编号） ----
-page(2013, '门户配置', 2010, 'portal-config', 'spaceAdmin/space/portalConfig/index', 'ts:portalConfig:list', 'edit', 3,
+page(2013, '门户配置', 2010, 'portal-config', 'trustspace/spaceAdmin/space/portalConfig/index', 'ts:portalConfig:list', 'edit', 3,
      ALL_STAFF, [
          (1, '查看门户配置项', 'query', ALL_STAFF),
          (2, '保存门户配置', 'edit', ADMIN_LIKE | {14}),
@@ -115,7 +115,7 @@ page(2013, '门户配置', 2010, 'portal-config', 'spaceAdmin/space/portalConfig
          (5, '预览门户效果', 'preview', ALL_STAFF),
      ])
 # ---- 阶段 C.5（架构师）：F-3 子空间新闻；R7 W1：独立管理页 views/spaceAdmin/space/news/index.vue ----
-page(2015, '子空间新闻', 2010, 'space-news', 'spaceAdmin/space/news/index', 'ts:spaceNews:list', 'documentation', 9,
+page(2015, '子空间新闻', 2010, 'space-news', 'trustspace/spaceAdmin/space/news/index', 'ts:spaceNews:list', 'documentation', 9,
      ALL_STAFF, [
          (1, '查看新闻', 'query', ALL_STAFF),
          (2, '新增新闻', 'add', ADMIN_LIKE | {14}),
@@ -124,7 +124,7 @@ page(2015, '子空间新闻', 2010, 'space-news', 'spaceAdmin/space/news/index',
          (5, '置顶新闻', 'top', ADMIN_LIKE | {14}),
          (6, '删除新闻', 'remove', ADMIN_LIKE | {14}),
      ])
-page(2014, '子空间运营中心', 2010, 'operation-center', 'spaceAdmin/space/operationCenter/index', 'ts:opCenter:list', 'international', 4,
+page(2014, '子空间运营中心', 2010, 'operation-center', 'trustspace/spaceAdmin/space/operationCenter/index', 'ts:opCenter:list', 'international', 4,
      ALL_STAFF, [
          (1, '查看空间概览', 'query', ALL_STAFF),
          (2, '切换空间', 'switch', ALL_STAFF),
@@ -136,7 +136,7 @@ page(2014, '子空间运营中心', 2010, 'operation-center', 'spaceAdmin/space/
 
 dir_menu(2100, '上架', 2000, 'shelf', 'shopping', 3, ALL_STAFF | SELLER_LIKE)
 # ---- R7 W1 F-5：P06 并入 P07。菜单 2101 保留（9 个 ts:shelfAudit:* 权限码后端 @SaCheckPermission 与待办 perms 在用，不得改名），改为隐藏菜单 ----
-page(2101, '上下架审批（已并入上架管理）', 2100, 'audit', 'spaceAdmin/shelf/manage/index', 'ts:shelfAudit:list', 'checkbox', 1,
+page(2101, '上下架审批（已并入上架管理）', 2100, 'audit', 'trustspace/spaceAdmin/shelf/manage/index', 'ts:shelfAudit:list', 'checkbox', 1,
      ADMIN_LIKE, [
          (1, '查看审批队列', 'query', ADMIN_LIKE),
          (2, '审批通过', 'approve', ADMIN_LIKE),
@@ -148,7 +148,7 @@ page(2101, '上下架审批（已并入上架管理）', 2100, 'audit', 'spaceAd
          (8, '下架需求', 'demandOffline', ADMIN_LIKE),
          (9, '导出审批清单', 'export', ADMIN_LIKE),
      ], visible='1')
-page(2102, '上架管理', 2100, 'manage', 'spaceAdmin/shelf/manage/index', 'ts:shelf:list', 'list', 2,
+page(2102, '上架管理', 2100, 'manage', 'trustspace/spaceAdmin/shelf/manage/index', 'ts:shelf:list', 'list', 2,
      ALL_STAFF | SELLER_LIKE, [
          (1, '查看已上架对象列表', 'query', ALL_STAFF | SELLER_LIKE),
          (2, '检索一期已上架对象', 'search', ALL_STAFF | SELLER_LIKE),
@@ -162,18 +162,18 @@ page(2102, '上架管理', 2100, 'manage', 'spaceAdmin/shelf/manage/index', 'ts:
 
 # ---- 架构师负责：2200–2203 ----
 dir_menu(2200, '运营资源库', 2000, 'reslib', 'documentation', 4, ALL_STAFF)
-page(2201, '数据资源目录', 2200, 'resource', 'spaceAdmin/reslib/resource/index', 'ts:resource:list', 'table', 1,
+page(2201, '数据资源目录', 2200, 'resource', 'trustspace/spaceAdmin/reslib/resource/index', 'ts:resource:list', 'table', 1,
      ALL_STAFF, [
          (1, '检索资源', 'query', ALL_STAFF),
          (2, '查看资源详情', 'detail', ALL_STAFF),
      ])
-page(2202, '数据产品目录', 2200, 'product', 'spaceAdmin/reslib/product/index', 'ts:product:list', 'component', 2,
+page(2202, '数据产品目录', 2200, 'product', 'trustspace/spaceAdmin/reslib/product/index', 'ts:product:list', 'component', 2,
      ALL_STAFF, [
          (1, '检索产品', 'query', ALL_STAFF),
          (2, '查看产品详情', 'detail', ALL_STAFF),
          (3, '维护热度标签', 'heatTag', ADMIN_LIKE | {14}),
      ])
-page(2203, '场景解决方案', 2200, 'solution', 'spaceAdmin/reslib/solution/index', 'ts:solution:list', 'star', 3,
+page(2203, '场景解决方案', 2200, 'solution', 'trustspace/spaceAdmin/reslib/solution/index', 'ts:solution:list', 'star', 3,
      ALL_STAFF, [
          (1, '查看方案列表', 'query', ALL_STAFF),
          (2, '新建场景方案', 'add', ALL_STAFF),
@@ -186,7 +186,7 @@ page(2203, '场景解决方案', 2200, 'solution', 'spaceAdmin/reslib/solution/i
 
 # ---- W3 负责：2300–2306 ----
 dir_menu(2300, '生态管理', 2000, 'eco', 'peoples', 5, ALL_STAFF | SELLER_LIKE)
-page(2301, '入驻与资质审核', 2300, 'entry', 'spaceAdmin/eco/entry/index', 'ts:partnerApply:list', 'validCode', 1,
+page(2301, '入驻与资质审核', 2300, 'entry', 'trustspace/spaceAdmin/eco/entry/index', 'ts:partnerApply:list', 'validCode', 1,
      ALL_STAFF, [
          (1, '查看入驻申请列表', 'query', ALL_STAFF),
          (2, '查看入驻详情', 'detail', ALL_STAFF),
@@ -196,7 +196,7 @@ page(2301, '入驻与资质审核', 2300, 'entry', 'spaceAdmin/eco/entry/index',
          (6, '驳回申请', 'reject', ADMIN_LIKE),
          (7, '录入入驻申请（招商）', 'add', ALL_STAFF),
      ])
-page(2302, '伙伴档案', 2300, 'partner', 'spaceAdmin/eco/partner/index', 'ts:partner:list', 'user', 2,
+page(2302, '伙伴档案', 2300, 'partner', 'trustspace/spaceAdmin/eco/partner/index', 'ts:partner:list', 'user', 2,
      ALL_STAFF, [
          (1, '查看伙伴列表', 'query', ALL_STAFF),
          (2, '查看伙伴档案详情', 'detail', ALL_STAFF),
@@ -206,7 +206,7 @@ page(2302, '伙伴档案', 2300, 'partner', 'spaceAdmin/eco/partner/index', 'ts:
          (6, '导出伙伴名单', 'export', ADMIN_LIKE | {14}),
          (7, '账号权限管理', 'account', ADMIN_LIKE),
      ])
-page(2303, '生态能力目录', 2300, 'capability', 'spaceAdmin/eco/capability/index', 'ts:ecoCapability:list', 'skill', 3,
+page(2303, '生态能力目录', 2300, 'capability', 'trustspace/spaceAdmin/eco/capability/index', 'ts:ecoCapability:list', 'skill', 3,
      ALL_STAFF, [
          (1, '查看能力目录', 'query', ALL_STAFF),
          (2, '查看能力档案', 'detail', ALL_STAFF),
@@ -214,21 +214,21 @@ page(2303, '生态能力目录', 2300, 'capability', 'spaceAdmin/eco/capability/
          (4, '编辑能力', 'edit', ADMIN_LIKE),
          (5, '启用/停用', 'toggle', ADMIN_LIKE),
      ])
-page(2304, '伙伴管理', 2300, 'partner-manage', 'spaceAdmin/eco/partnerManage/index', 'ts:partnerManage:list', 'people', 4,
+page(2304, '伙伴管理', 2300, 'partner-manage', 'trustspace/spaceAdmin/eco/partnerManage/index', 'ts:partnerManage:list', 'people', 4,
      ALL_STAFF, [
          (1, '查看伙伴状态列表', 'query', ALL_STAFF),
          (2, '维护伙伴合作状态', 'status', ADMIN_LIKE),
          (3, '查看合作记录', 'record', ALL_STAFF),
          (4, '录入评级/贡献', 'rating', ADMIN_LIKE),
      ])
-page(2305, '消息中心', 2300, 'message', 'spaceAdmin/eco/message/index', 'ts:message:list', 'message', 5,
+page(2305, '消息中心', 2300, 'message', 'trustspace/spaceAdmin/eco/message/index', 'ts:message:list', 'message', 5,
      ALL_STAFF | SELLER_LIKE, [
          (1, '查看消息列表', 'query', ALL_STAFF | SELLER_LIKE),
          (2, '标记已读', 'read', ALL_STAFF | SELLER_LIKE),
          (3, '跳转业务详情', 'jump', ALL_STAFF | SELLER_LIKE),
          (4, '发布通知', 'publish', ADMIN_LIKE),
      ])
-page(2306, '任务协同', 2300, 'task', 'spaceAdmin/eco/task/index', 'ts:task:list', 'job', 6,
+page(2306, '任务协同', 2300, 'task', 'trustspace/spaceAdmin/eco/task/index', 'ts:task:list', 'job', 6,
      ALL_STAFF | SELLER_LIKE, [
          (1, '查看任务列表', 'query', ALL_STAFF | SELLER_LIKE),
          (2, '分派任务', 'assign', ADMIN_LIKE | {14}),
@@ -245,26 +245,26 @@ page(2306, '任务协同', 2300, 'task', 'spaceAdmin/eco/task/index', 'ts:task:l
 
 # ---- W6 负责：2400–2404（波次 2） ----
 dir_menu(2400, '经营分析', 2000, 'analysis', 'chart', 6, ALL_STAFF)
-page(2401, '生态经营总览', 2400, 'cockpit', 'spaceAdmin/analysis/cockpit/index', 'ts:cockpit:list', 'dashboard', 1,
+page(2401, '生态经营总览', 2400, 'cockpit', 'trustspace/spaceAdmin/analysis/cockpit/index', 'ts:cockpit:list', 'dashboard', 1,
      ALL_STAFF, [
          (1, '查看总览指标', 'query', ALL_STAFF),
          (2, '切换周期/维度', 'period', ALL_STAFF),
          (3, '下钻到明细列表', 'drill', ALL_STAFF),
          (4, '手动重算', 'rebuild', ADMIN_LIKE),
      ])
-page(2402, '深度专题分析', 2400, 'topic', 'spaceAdmin/analysis/topic/index', 'ts:topic:list', 'search', 2,
+page(2402, '深度专题分析', 2400, 'topic', 'trustspace/spaceAdmin/analysis/topic/index', 'ts:topic:list', 'search', 2,
      ALL_STAFF, [
          (1, '查看专题', 'query', ALL_STAFF),
          (2, '下钻明细', 'drill', ALL_STAFF),
          (3, '导出专题数据', 'export', ADMIN_LIKE | {14}),
      ])
-page(2403, '规模与增长', 2400, 'scale', 'spaceAdmin/analysis/scale/index', 'ts:scale:list', 'rate', 3,
+page(2403, '规模与增长', 2400, 'scale', 'trustspace/spaceAdmin/analysis/scale/index', 'ts:scale:list', 'rate', 3,
      ALL_STAFF, [
          (1, '查看增长指标', 'query', ALL_STAFF),
          (2, '查看重点伙伴排行', 'rank', ALL_STAFF),
          (3, '维护经营目标', 'target', ADMIN_LIKE),
      ])
-page(2404, '报告中心', 2400, 'report', 'spaceAdmin/analysis/report/index', 'ts:report:list', 'excel', 4,
+page(2404, '报告中心', 2400, 'report', 'trustspace/spaceAdmin/analysis/report/index', 'ts:report:list', 'excel', 4,
      ALL_STAFF, [
          (1, '查看报告列表', 'query', ALL_STAFF),
          (2, '生成报告', 'generate', ADMIN_LIKE | {14}),
@@ -275,8 +275,8 @@ page(2404, '报告中心', 2400, 'report', 'spaceAdmin/analysis/report/index', '
      ])
 
 # ============================ 生态管理端 ============================
-dir_menu(3000, '生态管理端', 0, 'eco-admin', 'peoples', 11, ALL_STAFF)
-page(3001, '工作台', 3000, 'workbench', 'ecoAdmin/workbench/index', 'ts:ecoWorkbench:list', 'dashboard', 1,
+dir_menu(3000, '生态管理', 0, 'eco-admin', 'peoples', 11, ALL_STAFF)
+page(3001, '工作台', 3000, 'workbench', 'trustspace/ecoAdmin/workbench/index', 'ts:ecoWorkbench:list', 'dashboard', 1,
      ALL_STAFF, [
          (1, '查看业务核心指标', 'metrics', ALL_STAFF),
          (2, '查看待办', 'todo', ALL_STAFF),
@@ -287,7 +287,7 @@ page(3001, '工作台', 3000, 'workbench', 'ecoAdmin/workbench/index', 'ts:ecoWo
 
 # ---- W4 负责：3100–3104 ----
 dir_menu(3100, '需求域', 3000, 'demand', 'clipboard', 2, ALL_STAFF)
-page(3101, '需求库', 3100, 'library', 'ecoAdmin/demand/library/index', 'ts:demand:list', 'documentation', 1,
+page(3101, '需求库', 3100, 'library', 'trustspace/ecoAdmin/demand/library/index', 'ts:demand:list', 'documentation', 1,
      ALL_STAFF, [
          (1, '查看需求库', 'query', ALL_STAFF),
          (2, '录入客户需求', 'add', ALL_STAFF),
@@ -300,19 +300,19 @@ page(3101, '需求库', 3100, 'library', 'ecoAdmin/demand/library/index', 'ts:de
          (9, '转为线索', 'toClue', ALL_STAFF),
          (10, '关闭需求', 'close', ALL_STAFF),
      ])
-page(3102, '需求超市', 3100, 'market', 'ecoAdmin/demand/market/index', 'ts:demandMarket:list', 'shopping', 2,
+page(3102, '需求超市', 3100, 'market', 'trustspace/ecoAdmin/demand/market/index', 'ts:demandMarket:list', 'shopping', 2,
      ALL_STAFF, [
          (1, '查看需求超市', 'query', ALL_STAFF),
          (2, '认领需求', 'claim', ALL_STAFF),
          (3, '释放认领', 'release', ALL_STAFF),  # 架构师 R2 决策：客户经理可释放本人认领，归属校验在 Service
      ])
-page(3103, '需求洞察', 3100, 'insight', 'ecoAdmin/demand/insight/index', 'ts:insight:list', 'chart', 3,
+page(3103, '需求洞察', 3100, 'insight', 'trustspace/ecoAdmin/demand/insight/index', 'ts:insight:list', 'chart', 3,
      ALL_STAFF, [
          (1, '查看洞察', 'query', ALL_STAFF),
          (2, '查看领域需求明细', 'detail', ALL_STAFF),
          (3, '生成需求热点分析报告', 'report', ADMIN_LIKE | {14}),
      ])
-page(3104, '客户需求画像', 3100, 'customer', 'ecoAdmin/demand/customer/index', 'ts:customerProfile:list', 'user', 4,
+page(3104, '客户需求画像', 3100, 'customer', 'trustspace/ecoAdmin/demand/customer/index', 'ts:customerProfile:list', 'user', 4,
      ALL_STAFF, [
          (1, '查看画像列表', 'query', ALL_STAFF),
          (2, '查看画像详情', 'detail', ALL_STAFF),
@@ -321,7 +321,7 @@ page(3104, '客户需求画像', 3100, 'customer', 'ecoAdmin/demand/customer/ind
 
 # ---- W4 负责：3200–3202 ----
 dir_menu(3200, '支撑', 3000, 'support', 'tool', 3, ALL_STAFF)
-page(3201, '能力资源库', 3200, 'capability', 'ecoAdmin/support/capability/index', 'ts:capability:list', 'skill', 1,
+page(3201, '能力资源库', 3200, 'capability', 'trustspace/ecoAdmin/support/capability/index', 'ts:capability:list', 'skill', 1,
      ALL_STAFF, [
          (1, '查看能力库', 'query', ALL_STAFF),
          (2, '登记能力', 'add', ALL_STAFF),
@@ -330,7 +330,7 @@ page(3201, '能力资源库', 3200, 'capability', 'ecoAdmin/support/capability/i
          (5, '查看能力详情', 'detail', ALL_STAFF),
          (6, '查看联系方式明文', 'viewContact', ALL_STAFF),
      ])
-page(3202, '知识体系支撑', 3200, 'knowledge', 'ecoAdmin/support/knowledge/index', 'ts:knowledge:list', 'education', 2,
+page(3202, '知识体系支撑', 3200, 'knowledge', 'trustspace/ecoAdmin/support/knowledge/index', 'ts:knowledge:list', 'education', 2,
      ALL_STAFF, [
          (1, '查看知识列表', 'query', ALL_STAFF),
          (2, '发布知识', 'add', ALL_STAFF),
@@ -343,7 +343,7 @@ page(3202, '知识体系支撑', 3200, 'knowledge', 'ecoAdmin/support/knowledge/
 
 # ---- W5 负责：3300–3307 ----
 dir_menu(3300, '商机管理', 3000, 'crm', 'money', 4, ALL_STAFF)
-page(3301, '线索管理', 3300, 'clue', 'ecoAdmin/crm/clue/index', 'ts:clue:list', 'guide', 1,
+page(3301, '线索管理', 3300, 'clue', 'trustspace/ecoAdmin/crm/clue/index', 'ts:clue:list', 'guide', 1,
      ALL_STAFF, [
          (1, '查看线索', 'query', ALL_STAFF),
          (2, '登记线索', 'add', ALL_STAFF),
@@ -354,7 +354,7 @@ page(3301, '线索管理', 3300, 'clue', 'ecoAdmin/crm/clue/index', 'ts:clue:lis
          (7, '改派负责人', 'reassign', ADMIN_LIKE | {14}),
          (8, '查看详情', 'detail', ALL_STAFF),
      ])
-page(3302, '商机管理', 3300, 'opportunity', 'ecoAdmin/crm/opportunity/index', 'ts:opportunity:list', 'money', 2,
+page(3302, '商机管理', 3300, 'opportunity', 'trustspace/ecoAdmin/crm/opportunity/index', 'ts:opportunity:list', 'money', 2,
      ALL_STAFF, [
          (1, '查看商机', 'query', ALL_STAFF),
          (2, '新建商机', 'add', ALL_STAFF),
@@ -365,17 +365,17 @@ page(3302, '商机管理', 3300, 'opportunity', 'ecoAdmin/crm/opportunity/index'
          (7, '看板视图', 'board', ALL_STAFF),
          (8, '改派负责人', 'reassign', ADMIN_LIKE | {14}),  # 架构师 R2 决策：商机独立权限字符，不再复用 ts:clue:reassign
      ])
-page(3303, '业绩分析', 3300, 'performance', 'ecoAdmin/crm/performance/index', 'ts:performance:list', 'chart', 3,
+page(3303, '业绩分析', 3300, 'performance', 'trustspace/ecoAdmin/crm/performance/index', 'ts:performance:list', 'chart', 3,
      ALL_STAFF, [
          (1, '查看业绩分析', 'query', ALL_STAFF),
          (2, '导出', 'export', ADMIN_LIKE | {14}),
      ])
-page(3304, '多维分析看板', 3300, 'dashboard', 'ecoAdmin/crm/dashboard/index', 'ts:crmDashboard:list', 'monitor', 4,
+page(3304, '多维分析看板', 3300, 'dashboard', 'trustspace/ecoAdmin/crm/dashboard/index', 'ts:crmDashboard:list', 'monitor', 4,
      ALL_STAFF, [
          (1, '查看看板', 'query', ALL_STAFF),
          (2, '导出', 'export', ADMIN_LIKE | {14}),
      ])
-page(3305, '项目管理', 3300, 'project', 'ecoAdmin/crm/project/index', 'ts:project:list', 'tree-table', 5,
+page(3305, '项目管理', 3300, 'project', 'trustspace/ecoAdmin/crm/project/index', 'ts:project:list', 'tree-table', 5,
      ALL_STAFF, [
          (1, '查看项目', 'query', ALL_STAFF),
          (2, '新建项目', 'add', ALL_STAFF),
@@ -389,14 +389,14 @@ page(3305, '项目管理', 3300, 'project', 'ecoAdmin/crm/project/index', 'ts:pr
          (10, '终止项目', 'terminate', ADMIN_LIKE | {14}),
          (11, '超期扫描', 'scan', ADMIN_LIKE),
      ])
-page(3306, '交付与结项', 3300, 'acceptance', 'ecoAdmin/crm/acceptance/index', 'ts:projectClose:list', 'checkbox', 6,
+page(3306, '交付与结项', 3300, 'acceptance', 'trustspace/ecoAdmin/crm/acceptance/index', 'ts:projectClose:list', 'checkbox', 6,
      ALL_STAFF, [
          (1, '查看待结项', 'query', ALL_STAFF),
          (2, '发起结项', 'close', ALL_STAFF),
          (3, '确认验收/结项', 'confirm', ADMIN_LIKE | {14}),
          (4, '查看详情', 'detail', ALL_STAFF),
      ])
-page(3307, '项目统计', 3300, 'project-stat', 'ecoAdmin/crm/projectStat/index', 'ts:projectStat:list', 'chart', 7,
+page(3307, '项目统计', 3300, 'project-stat', 'trustspace/ecoAdmin/crm/projectStat/index', 'ts:projectStat:list', 'chart', 7,
      ALL_STAFF, [
          (1, '查看项目统计', 'query', ALL_STAFF),
          (2, '下钻', 'drill', ALL_STAFF),

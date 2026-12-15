@@ -37,7 +37,7 @@ import org.dromara.trustspace.shelf.service.support.ShelfScopeSupport;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 
@@ -132,7 +132,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     // ------------------------------------------------------------------ submit
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public List<Long> submit(TsShelfSubmitBo bo) {
         Long spaceId = scope.resolveSpaceId(bo.getSpaceId());
         TsSpace space = scope.requireEffectiveSpace(spaceId);
@@ -253,7 +253,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     // ------------------------------------------------------------------ audit
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void approve(TsShelfAuditBo bo) {
         if (bo.getApplyId() == null) {
             throw new ServiceException("请选择申请单");
@@ -262,7 +262,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public int batchApprove(TsShelfAuditBo bo) {
         List<Long> ids = new ArrayList<>();
         if (bo.getApplyIds() != null) {
@@ -321,7 +321,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reject(TsShelfAuditBo bo) {
         if (bo.getApplyId() == null) {
             throw new ServiceException("请选择申请单");
@@ -345,7 +345,7 @@ public class TsShelfApplyServiceImpl implements ITsShelfApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void withdraw(Long applyId) {
         TsShelfApply apply = requirePending(applyId);
         if (!Objects.equals(apply.getCreateBy(), LoginHelper.getUserId())) {

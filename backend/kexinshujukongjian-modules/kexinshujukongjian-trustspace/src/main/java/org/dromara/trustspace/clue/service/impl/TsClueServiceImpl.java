@@ -32,7 +32,7 @@ import org.dromara.trustspace.opportunity.domain.TsOpportunity;
 import org.dromara.trustspace.opportunity.service.ITsOpportunityService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.Date;
 import java.util.List;
@@ -132,7 +132,7 @@ public class TsClueServiceImpl implements ITsClueService {
     // ------------------------------------------------------------------ 写
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsClueBo bo) {
         validate(bo);
         TsClue e = MapstructUtils.convert(bo, TsClue.class);
@@ -152,7 +152,7 @@ public class TsClueServiceImpl implements ITsClueService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsClueBo bo) {
         TsClue e = requireOperable(bo.getClueId());
         requireOpen(e);
@@ -183,7 +183,7 @@ public class TsClueServiceImpl implements ITsClueService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long follow(TsClueFollowBo bo) {
         TsClue e = requireOperable(bo.getClueId());
         requireOpen(e);
@@ -218,7 +218,7 @@ public class TsClueServiceImpl implements ITsClueService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long toOpportunity(TsClueConvertBo bo) {
         TsClue e = requireOperable(bo.getClueId());
         requireOpen(e);
@@ -231,7 +231,7 @@ public class TsClueServiceImpl implements ITsClueService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void invalid(TsClueInvalidBo bo) {
         TsClue e = requireOperable(bo.getClueId());
         requireOpen(e);
@@ -242,7 +242,7 @@ public class TsClueServiceImpl implements ITsClueService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reassign(Long clueId, Long ownerUserId) {
         if (!CrmScope.isLeaderOrAbove()) {
             throw new ServiceException("仅管理员或部门负责人可改派负责人");

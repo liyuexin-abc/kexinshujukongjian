@@ -12,6 +12,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.system.service.ISysRoleService;
+import org.dromara.trustspace.phase1.impl.api.Phase1RoleGrantService;
 import org.dromara.system.service.ISysUserService;
 import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.enums.*;
@@ -31,7 +32,7 @@ import org.dromara.trustspace.space.service.ITsSpaceApplyService;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.dromara.trustspace.space.service.ITsSpaceTemplateService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 
@@ -68,6 +69,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     private final UserService userService;
     private final ISysUserService sysUserService;
     private final ISysRoleService sysRoleService;
+    private final Phase1RoleGrantService roleGrantService;
 
     @Override
     public TableDataInfo<TsSpaceApplyVo> page(TsSpaceApplyQueryBo bo, PageQuery pageQuery) {
@@ -106,7 +108,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long saveDraft(TsSpaceApplyBo bo) {
         TsSpaceApply entity = loadOrNew(bo);
         if (entity.getApplyId() != null && !SpaceApplyStatusEnum.DRAFT.getCode().equals(entity.getApplyStatus())
@@ -121,7 +123,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long submit(TsSpaceApplyBo bo) {
         TsSpaceApply entity = loadOrNew(bo);
         String from = entity.getApplyStatus();
@@ -147,7 +149,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void approve(TsSpaceAuditBo bo) {
         TsSpaceApply apply = requirePending(bo.getApplyId());
         if (Objects.equals(apply.getCreateBy(), LoginHelper.getUserId())) {
@@ -228,7 +230,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reject(TsSpaceAuditBo bo) {
         if (StringUtils.isBlank(bo.getOpinion())) {
             throw new ServiceException("驳回时审核意见必填");
@@ -247,7 +249,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void withdraw(Long applyId) {
         TsSpaceApply apply = requirePending(applyId);
         if (!Objects.equals(apply.getCreateBy(), LoginHelper.getUserId())) {
@@ -261,7 +263,7 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void removeDraft(Long applyId) {
         TsSpaceApply apply = applyMapper.selectById(applyId);
         if (apply == null) {
@@ -358,11 +360,8 @@ public class TsSpaceApplyServiceImpl implements ITsSpaceApplyService {
     }
 
     private void grantRole(Long userId, Long roleId) {
-        List<Long> roleIds = new ArrayList<>(sysRoleService.selectRoleListByUserId(userId));
-        if (!roleIds.contains(roleId)) {
-            roleIds.add(roleId);
-            sysUserService.insertUserAuth(userId, roleIds.toArray(new Long[0]));
-        }
+        // R12：sys_user_role 在一期库只读 → 经一期 PUT /user/authRole（未启用 API 时进 outbox）
+        roleGrantService.grant(userId, roleId);
     }
 
     private boolean isAuditor() {

@@ -182,7 +182,12 @@ public class SysLoginService {
         sysUser.setLoginIp(ip);
         sysUser.setLoginDate(DateUtils.getNowDate());
         sysUser.setUpdateBy(userId);
-        DataPermissionHelper.ignore(() -> userMapper.updateById(sysUser));
+        try {
+            DataPermissionHelper.ignore(() -> userMapper.updateById(sysUser));
+        } catch (Exception e) {
+            // R12：sys_user 位于一期库（只读），最后登录 IP / 时间由一期系统维护；二期仅记录登录日志（sys_logininfor，本库）
+            log.debug("[phase1] 跳过一期库 sys_user 登录信息回写：{}", e.getMessage());
+        }
     }
 
     /**

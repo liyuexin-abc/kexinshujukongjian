@@ -41,7 +41,7 @@ import org.dromara.trustspace.reslib.mapper.TsSolutionRefMapper;
 import org.dromara.trustspace.shelf.domain.TsDemandShelf;
 import org.dromara.trustspace.shelf.mapper.TsDemandShelfMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.function.Function;
@@ -232,7 +232,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     // ================================================================== 录入 / 编辑
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsDemandBo bo) {
         validate(bo);
         TsDemand e = MapstructUtils.convert(bo, TsDemand.class);
@@ -256,7 +256,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long createFromPortal(TsDemandBo bo) {
         validate(bo);
         TsDemand e = MapstructUtils.convert(bo, TsDemand.class);
@@ -282,7 +282,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsDemandBo bo) {
         validate(bo);
         TsDemand e = mustGet(bo.getDemandId());
@@ -319,7 +319,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void removeDraft(Long demandId) {
         TsDemand e = mustGet(demandId);
         if (!DemandStatusEnum.DRAFT.getCode().equals(e.getDemandStatus())) {
@@ -335,7 +335,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     // ================================================================== 认领 / 释放 / 跟进 / 关闭
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void claim(TsDemandActionBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (!DemandStatusEnum.UNCLAIMED.getCode().equals(e.getDemandStatus())) {
@@ -377,7 +377,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void release(TsDemandActionBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (!DemandStatusEnum.FOLLOWING.getCode().equals(e.getDemandStatus())) {
@@ -417,7 +417,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long follow(TsDemandFollowBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (!DemandStatusEnum.FOLLOWING.getCode().equals(e.getDemandStatus())) {
@@ -439,7 +439,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void close(TsDemandActionBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (DemandStatusEnum.CLOSED.getCode().equals(e.getDemandStatus())) {
@@ -471,7 +471,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     // ================================================================== 发布到需求超市
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long portalPublish(TsDemandBo bo) {
         if (bo.getSpaceId() == null) {
             throw new ServiceException("请指定发布到的子空间");
@@ -522,7 +522,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long publish(TsDemandPublishBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (DemandStatusEnum.DRAFT.getCode().equals(e.getDemandStatus()) || DemandStatusEnum.CLOSED.getCode().equals(e.getDemandStatus())) {
@@ -586,7 +586,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void withdrawPublish(Long demandId) {
         TsDemand e = mustGet(demandId);
         TsDemandShelf s = activeShelf(demandId);
@@ -607,7 +607,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     // ================================================================== 匹配
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsMatchLogVo match(Long demandId) {
         TsDemand e = mustGet(demandId);
         checkReadable(MapstructUtils.convert(e, TsDemandVo.class));
@@ -649,7 +649,7 @@ public class TsDemandServiceImpl implements ITsDemandService {
     // ================================================================== 转线索
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long toClue(TsDemandToClueBo bo) {
         TsDemand e = mustGet(bo.getDemandId());
         if (e.getClueId() != null) {

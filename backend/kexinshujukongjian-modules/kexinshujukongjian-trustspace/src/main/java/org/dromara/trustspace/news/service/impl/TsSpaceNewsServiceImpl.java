@@ -24,7 +24,7 @@ import org.dromara.trustspace.news.service.ITsSpaceNewsService;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -89,7 +89,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsSpaceNewsBo bo) {
         spaceService.checkAccess(bo.getSpaceId());
         TsSpaceNews e = MapstructUtils.convert(bo, TsSpaceNews.class);
@@ -108,7 +108,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsSpaceNewsBo bo) {
         TsSpaceNews old = mustGet(bo.getNewsId());
         spaceService.checkAccess(old.getSpaceId());
@@ -132,7 +132,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void publish(Long newsId, boolean publish) {
         TsSpaceNews e = mustGet(newsId);
         spaceService.checkAccess(e.getSpaceId());
@@ -154,7 +154,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void setTop(Long newsId, boolean top) {
         TsSpaceNews e = mustGet(newsId);
         spaceService.checkAccess(e.getSpaceId());
@@ -175,7 +175,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long newsId) {
         TsSpaceNews e = mustGet(newsId);
         spaceService.checkAccess(e.getSpaceId());
@@ -217,7 +217,7 @@ public class TsSpaceNewsServiceImpl implements ITsSpaceNewsService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsPortalNewsVo portalGet(Long spaceId, Long newsId) {
         TsSpaceNews e = newsId == null ? null : mapper.selectOne(publishedWrapper(spaceId).eq(TsSpaceNews::getNewsId, newsId));
         if (e == null) {

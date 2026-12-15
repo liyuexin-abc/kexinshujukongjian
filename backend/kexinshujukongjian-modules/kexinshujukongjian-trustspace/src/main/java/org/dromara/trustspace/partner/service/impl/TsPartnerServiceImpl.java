@@ -38,7 +38,7 @@ import org.dromara.trustspace.phase1.dto.P1Page;
 import org.dromara.trustspace.phase1.dto.P1PageQuery;
 import org.dromara.trustspace.phase1.gateway.Phase1OrderGateway;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -132,7 +132,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsPartnerBo bo) {
         TsPartner e = getEntity(bo.getPartnerId());
         if (!support.isAuditor()) {
@@ -150,7 +150,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void changeLevel(TsPartnerLevelBo bo) {
         TsPartner e = getEntity(bo.getPartnerId());
         if (!PartnerLevelEnum.isValid(bo.getToLevel())) {
@@ -178,7 +178,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void changeStatus(TsPartnerStatusBo bo) {
         TsPartner e = getEntity(bo.getPartnerId());
         if (!CoopStatusEnum.isValid(bo.getCoopStatus())) {
@@ -250,7 +250,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long addCoopLog(TsPartnerCoopLogBo bo) {
         TsPartner e = getEntity(bo.getPartnerId());
         if (!COOP_LOG_TYPES.contains(bo.getLogType())) {
@@ -293,7 +293,7 @@ public class TsPartnerServiceImpl implements ITsPartnerService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void refreshQualStatus(Long partnerId) {
         List<TsPartnerQualification> quals = qualMapper.selectList(Wrappers.<TsPartnerQualification>lambdaQuery().eq(TsPartnerQualification::getPartnerId, partnerId));
         List<String> statuses = new ArrayList<>();

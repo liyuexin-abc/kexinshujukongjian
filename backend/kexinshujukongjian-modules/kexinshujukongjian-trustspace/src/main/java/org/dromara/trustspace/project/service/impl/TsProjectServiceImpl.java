@@ -31,9 +31,10 @@ import org.dromara.trustspace.project.domain.bo.*;
 import org.dromara.trustspace.project.domain.vo.*;
 import org.dromara.trustspace.project.mapper.*;
 import org.dromara.trustspace.project.service.ITsProjectService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -100,11 +101,13 @@ public class TsProjectServiceImpl implements ITsProjectService {
     private final DeptService deptService;
     private final ISysUserService sysUserService;
     private final JdbcTemplate jdbcTemplate;
+    /** R12：一期库只读（sys_user / sys_dept 已迁至一期库） */
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
 
     // ================================================================== 创建
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsProject createFromOpportunity(TsOpportunity opp, Date planStartDate, Date planEndDate, String deliveryContent) {
         TsProject exists = getByOpportunityId(opp.getOpportunityId());
         if (exists != null) {
@@ -129,7 +132,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsProjectBo bo) {
         validatePlan(bo.getPlanStartDate(), bo.getPlanEndDate());
         P1OrderDTO order = orderGateway.getByNo(bo.getOrderNo().trim());
@@ -152,7 +155,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsProjectBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         validatePlan(bo.getPlanStartDate(), bo.getPlanEndDate());
@@ -243,7 +246,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     // ================================================================== 里程碑
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long saveMilestone(TsProjectMilestoneBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         TsProjectMilestone m;
@@ -288,7 +291,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void removeMilestone(Long projectId, Long milestoneId) {
         TsProject p = requireWritable(projectId);
         TsProjectMilestone m = milestoneMapper.selectById(milestoneId);
@@ -301,7 +304,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void sortMilestones(Long projectId, List<Long> milestoneIds) {
         requireWritable(projectId);
         if (milestoneIds == null || milestoneIds.isEmpty()) {
@@ -321,7 +324,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     // ================================================================== 周报 / 纪要 / 交付物 / 风险
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long saveWeekly(TsProjectWeeklyBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         String yw = StringUtils.isNotBlank(bo.getYearWeek()) ? bo.getYearWeek() : yearWeek(LocalDate.now());
@@ -357,7 +360,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long addMinutes(TsProjectMinutesBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         TsProjectMinutes m = new TsProjectMinutes();
@@ -374,7 +377,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long addDeliverable(TsProjectDeliverableBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         String type = StringUtils.blankToDefault(bo.getDeliverableType(), "DELIVERABLE");
@@ -397,7 +400,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void removeDeliverable(Long projectId, Long deliverableId) {
         requireWritable(projectId);
         TsProjectDeliverable d = deliverableMapper.selectById(deliverableId);
@@ -409,7 +412,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void risk(TsProjectRiskBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         if (Boolean.TRUE.equals(bo.getFlag()) && StringUtils.isBlank(bo.getRiskDesc())) {
@@ -423,7 +426,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     // ================================================================== 验收 / 结项 / 终止
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long initiateAcceptance(TsProjectAcceptBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         if (!ST_IN_PROGRESS.equals(p.getProjectStatus()) && !ST_DELAYED.equals(p.getProjectStatus())) {
@@ -440,7 +443,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void confirmAcceptance(TsProjectAcceptBo bo) {
         TsProject p = requireConfirmable(bo.getProjectId(), ACC_PENDING, "验收");
         boolean pass = resolveResult(bo);
@@ -464,7 +467,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long initiateClose(TsProjectAcceptBo bo) {
         TsProject p = requireWritable(bo.getProjectId());
         if (!ST_DELIVERED.equals(p.getProjectStatus())) {
@@ -482,7 +485,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void confirmClose(TsProjectAcceptBo bo) {
         TsProject p = requireConfirmable(bo.getProjectId(), ACC_CLOSING, "结项");
         boolean pass = resolveResult(bo);
@@ -507,7 +510,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void terminate(TsProjectTerminateBo bo) {
         if (!CrmScope.isLeaderOrAbove()) {
             throw new ServiceException("仅管理员或部门负责人可终止项目");
@@ -523,13 +526,13 @@ public class TsProjectServiceImpl implements ITsProjectService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public int markOverdue() {
         return overdueScan().getMarked();
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsProjectOverdueScanVo overdueScan() {
         TsProjectOverdueScanVo vo = new TsProjectOverdueScanVo();
         // 口径（W5.md 7.1）：DELAYED = plan_end_date < today 且 project_status ∈ {PENDING, IN_PROGRESS}；终态与已 DELAYED 的不重复处理
@@ -855,7 +858,7 @@ public class TsProjectServiceImpl implements ITsProjectService {
 
     /** 发起验收 / 结项：本部门负责人待办（找不到则角色待办）+ 消息 */
     private void notifyLeader(TsProject p, String title, String todoType, Long accId, String perms) {
-        List<Long> leaders = p.getOwnerDeptId() == null ? List.of() : jdbcTemplate.queryForList(
+        List<Long> leaders = p.getOwnerDeptId() == null ? List.of() : p1.queryForList(
             "select u.user_id from sys_user u join sys_user_role ur on ur.user_id = u.user_id join sys_role r on r.role_id = ur.role_id"
                 + " where u.dept_id = ? and u.status = '0' and u.del_flag = '0' and r.role_key = 'ts_dept_leader'", Long.class, p.getOwnerDeptId());
         if (leaders.isEmpty()) {

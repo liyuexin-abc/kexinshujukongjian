@@ -636,3 +636,25 @@ create index idx_ts_portal_consult_type on ts_portal_consult (space_id, consult_
 comment on table  ts_portal_consult          is '门户咨询（产品 / 需求响应 / 资源咨询提供方）';
 comment on column ts_portal_consult.obj_type is 'PRODUCT / DEMAND / RESOURCE / PARTNER';
 comment on column ts_portal_consult.consult_type is 'CONSULT 咨询 / ORDER 订购·申请使用意向（二期不做下单，由运营跟进；W2 R4 折入）';
+
+-- 15. R12 一期写操作暂存箱（二期对一期数据的写入只允许经一期 API；API 未启用 / 不可达时暂存，启用后定时回放）
+drop table if exists ts_p1_outbox;
+create table ts_p1_outbox (
+    outbox_id    int8          not null,
+    biz_type     varchar(40)   not null,
+    http_method  varchar(10)   not null,
+    api_path     varchar(500)  not null,
+    body_json    text,
+    space_id     int8,
+    status       varchar(10)   not null default 'PENDING',
+    retry_count  int4          not null default 0,
+    last_error   varchar(500),
+    result_json  text,
+    create_by    int8,
+    create_time  timestamp,
+    done_time    timestamp,
+    primary key (outbox_id)
+);
+create index idx_ts_p1_outbox_status on ts_p1_outbox (status, create_time);
+comment on table  ts_p1_outbox           is 'R12 一期写操作暂存箱（ORDER_CREATE / USER_AUTH_ROLE…）';
+comment on column ts_p1_outbox.status    is 'PENDING 待回放 / DONE 已回放 / FAILED 重试超限';

@@ -36,7 +36,7 @@ import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -139,7 +139,7 @@ public class TsShelfItemServiceImpl implements ITsShelfItemService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long off(Long itemId, String reasonCode, Date planOffTime, String reason) {
         TsShelfItem item = itemMapper.selectById(itemId);
         if (item == null) {

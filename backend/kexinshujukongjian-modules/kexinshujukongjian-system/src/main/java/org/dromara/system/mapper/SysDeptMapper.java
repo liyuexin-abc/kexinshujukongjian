@@ -1,5 +1,6 @@
 package org.dromara.system.mapper;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -16,8 +17,11 @@ import java.util.List;
 /**
  * 部门管理 数据层
  *
+ * R12（2026-12-15）：用户 / 部门 / 角色 / 菜单 / 字典等基础表已迁至一期库，本 Mapper 路由至只读数据源 p1；写操作由 P1ReadOnlyInterceptor 拦截。
+ *
  * @author 蚂蚁
  */
+@DS("p1")
 public interface SysDeptMapper extends BaseMapperPlus<SysDept, SysDeptVo> {
 
     /**

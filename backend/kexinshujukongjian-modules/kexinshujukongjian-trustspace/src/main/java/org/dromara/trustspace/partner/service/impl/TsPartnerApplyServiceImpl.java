@@ -18,6 +18,7 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.service.ISysOssService;
 import org.dromara.system.service.ISysRoleService;
+import org.dromara.trustspace.phase1.impl.api.Phase1RoleGrantService;
 import org.dromara.system.service.ISysUserService;
 import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.enums.ApproveActionEnum;
@@ -42,7 +43,7 @@ import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.mapper.TsSpaceMapper;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -90,6 +91,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     private final UserService userService;
     private final ISysUserService sysUserService;
     private final ISysRoleService sysRoleService;
+    private final Phase1RoleGrantService roleGrantService;
     private final ISysOssService ossService;
 
     // ------------------------------------------------------------------ 查询
@@ -147,7 +149,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     // ------------------------------------------------------------------ 代填
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long save(TsPartnerApplyBo bo) {
         TsPartnerApply e = loadOrNew(bo);
         if (e.getApplyId() != null && !editable(e.getAuditStatus())) {
@@ -161,7 +163,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long submit(TsPartnerApplyBo bo) {
         TsPartnerApply e = loadOrNew(bo);
         String from = e.getAuditStatus();
@@ -185,7 +187,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long applyId) {
         TsPartnerApply e = requireApply(applyId);
         if (!Objects.equals(e.getCreateBy(), LoginHelper.getUserId()) && !support.isAuditor()) {
@@ -203,7 +205,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     // ------------------------------------------------------------------ 审核
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long approve(TsPartnerAuditBo bo) {
         TsPartnerApply apply = requirePending(bo.getApplyId());
         if (Objects.equals(apply.getCreateBy(), LoginHelper.getUserId())) {
@@ -320,7 +322,7 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reject(TsPartnerAuditBo bo) {
         if (StringUtils.isBlank(bo.getOpinion())) {
             throw new ServiceException("驳回时审核意见必填");
@@ -606,11 +608,8 @@ public class TsPartnerApplyServiceImpl implements ITsPartnerApplyService {
         if (sysUserService.selectUserById(userId) == null) {
             throw new ServiceException("绑定账号不存在");
         }
-        List<Long> roleIds = new ArrayList<>(sysRoleService.selectRoleListByUserId(userId));
-        if (!roleIds.contains(roleId)) {
-            roleIds.add(roleId);
-            sysUserService.insertUserAuth(userId, roleIds.toArray(new Long[0]));
-        }
+        // R12：sys_user_role 在一期库只读 → 经一期 PUT /user/authRole（未启用 API 时进 outbox）
+        roleGrantService.grant(userId, roleId);
     }
 
     private void notifyResult(TsPartnerApply apply, boolean pass, String opinion, String partnerNo, Long accountUserId) {

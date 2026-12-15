@@ -5,8 +5,8 @@ import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.mapper.TsSeqMapper;
 import org.dromara.trustspace.common.service.BizNoService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.tx.DsPropagation;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -27,7 +27,7 @@ public class BizNoServiceImpl implements BizNoService {
     private final TsSeqMapper seqMapper;
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    @DSTransactional(propagation = DsPropagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public String nextDaily(String prefix) {
         String day = LocalDate.now().format(DAY);
         seqMapper.upsertIncrement(prefix, day);
@@ -36,7 +36,7 @@ public class BizNoServiceImpl implements BizNoService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    @DSTransactional(propagation = DsPropagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public String nextPartnerNo(String industryCode) {
         String key = TsConstants.SeqKey.PARTNER + "-" + industryCode;
         seqMapper.upsertIncrement(key, "ALL");

@@ -1,0 +1,213 @@
+<h2>匹配数商弹窗改造</h2>
+<p class="subtitle">推荐方案：抽成 <code>src/views/dataTrade/demandManage/MatchSupplierDialog.vue</code>，列表页只负责打开、传参和成功回调。</p>
+
+<div class="section">
+  <div class="mockup">
+    <div class="mockup-header">Preview: Match Supplier Dialog</div>
+    <div class="mockup-body" style="padding: 0; background: #f7f9fc">
+      <div style="background: #fff; border-radius: 22px; box-shadow: 0 18px 60px rgba(15, 34, 67, 0.12); overflow: hidden; border: 1px solid #eef3fb">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 24px 28px 18px; color: #13345b; font-weight: 700; font-size: 18px">
+          <span
+            style="
+              width: 26px;
+              height: 26px;
+              border-radius: 8px;
+              background: #e8f1ff;
+              color: #2d7cff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            "
+            >i</span
+          >
+          <span>匹配数商</span>
+        </div>
+
+        <div style="padding: 0 28px 18px">
+          <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                background: #f2f6fc;
+                border: 1px solid #e2eaf6;
+                border-radius: 18px;
+                padding: 6px 6px 6px 14px;
+                min-width: 220px;
+              "
+            >
+              <span style="font-size: 13px; color: #6b7a90; flex: 1">数商</span>
+              <span style="background: #2d7cff; color: #fff; border-radius: 14px; padding: 6px 16px; font-size: 12px">客找</span>
+            </div>
+            <div style="font-size: 13px; color: #6a7c96">差筛选:</div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <span style="padding: 6px 14px; border-radius: 999px; background: #e9f2ff; border: 1px solid #8ab6ff; color: #2d7cff; font-size: 12px"
+                >全部</span
+              >
+              <span style="padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid #d9e4f2; color: #4f6280; font-size: 12px"
+                >法人或其他组织</span
+              >
+              <span style="padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid #d9e4f2; color: #4f6280; font-size: 12px"
+                >个人</span
+              >
+              <span style="padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid #d9e4f2; color: #4f6280; font-size: 12px"
+                >法人或其他组织的经办人</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <div style="padding: 0 12px 14px">
+          <div style="background: #fff; border: 1px solid #e7eef8; border-radius: 18px; overflow: hidden">
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #22324d">
+              <thead style="background: #f7faff; color: #73839b">
+                <tr>
+                  <th style="padding: 14px 10px; text-align: center; width: 40px">□</th>
+                  <th style="padding: 14px 10px; text-align: left">数商ID</th>
+                  <th style="padding: 14px 10px; text-align: left">主体名称</th>
+                  <th style="padding: 14px 10px; text-align: left">统一社会信用代码</th>
+                  <th style="padding: 14px 10px; text-align: left">主体类型</th>
+                  <th style="padding: 14px 10px; text-align: left">标签</th>
+                  <th style="padding: 14px 10px; text-align: left">联系人</th>
+                  <th style="padding: 14px 10px; text-align: left">联系电话</th>
+                  <th style="padding: 14px 10px; text-align: left">入驻时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-top: 1px solid #edf2f9; background: #fdfefe">
+                  <td style="padding: 12px 10px; text-align: center; color: #2d7cff">☑</td>
+                  <td style="padding: 12px 10px">
+                    <span style="display: inline-block; background: #edf4ff; color: #2d63b8; border-radius: 999px; padding: 3px 10px">S-10023</span>
+                  </td>
+                  <td style="padding: 12px 10px; font-weight: 600">云智数联科技</td>
+                  <td style="padding: 12px 10px">91440101MA5D3FJ78K</td>
+                  <td style="padding: 12px 10px">
+                    <span style="display: inline-block; background: #eef4ff; color: #5b80cc; border-radius: 999px; padding: 3px 10px"
+                      >法人或其他组织</span
+                    >
+                  </td>
+                  <td style="padding: 12px 10px">
+                    <span
+                      style="display: inline-block; background: #eef4ff; color: #5b80cc; border-radius: 999px; padding: 3px 10px; margin-right: 6px"
+                      >AI</span
+                    >
+                    <span
+                      style="display: inline-block; background: #f2f4f8; color: #677991; border-radius: 999px; padding: 3px 10px; margin-right: 6px"
+                      >大数据</span
+                    >
+                    <span style="display: inline-block; background: #f2f4f8; color: #677991; border-radius: 999px; padding: 3px 10px">金融</span>
+                  </td>
+                  <td style="padding: 12px 10px">张敏</td>
+                  <td style="padding: 12px 10px">138****2210</td>
+                  <td style="padding: 12px 10px">2025-11-02</td>
+                </tr>
+                <tr style="border-top: 1px solid #edf2f9">
+                  <td style="padding: 12px 10px; text-align: center">☐</td>
+                  <td style="padding: 12px 10px">
+                    <span style="display: inline-block; background: #f3f6fb; color: #5c6f8d; border-radius: 999px; padding: 3px 10px">S-10089</span>
+                  </td>
+                  <td style="padding: 12px 10px; font-weight: 600">智宸数据服务</td>
+                  <td style="padding: 12px 10px">91320106MA1W4G5T6U</td>
+                  <td style="padding: 12px 10px">
+                    <span style="display: inline-block; background: #eef4ff; color: #5b80cc; border-radius: 999px; padding: 3px 10px"
+                      >法人或其他组织</span
+                    >
+                  </td>
+                  <td style="padding: 12px 10px">
+                    <span
+                      style="display: inline-block; background: #edf8ef; color: #49995d; border-radius: 999px; padding: 3px 10px; margin-right: 6px"
+                      >政务</span
+                    >
+                    <span style="display: inline-block; background: #f2f4f8; color: #677991; border-radius: 999px; padding: 3px 10px">安全</span>
+                  </td>
+                  <td style="padding: 12px 10px">李海</td>
+                  <td style="padding: 12px 10px">189****4502</td>
+                  <td style="padding: 12px 10px">2026-01-15</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 18px; color: #607089; font-size: 12px">
+          <div>已选 <span style="color: #2d7cff; font-weight: 700">2</span> 个数商</div>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="border: 1px solid #d6e1ef; border-radius: 999px; padding: 6px 12px; background: #fff">上一页</span>
+            <span
+              style="
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: #0f2747;
+                color: #fff;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              "
+              >1</span
+            >
+            <span
+              style="
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                border: 1px solid #d6e1ef;
+                color: #5f7089;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              "
+              >2</span
+            >
+            <span
+              style="
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                border: 1px solid #d6e1ef;
+                color: #5f7089;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              "
+              >3</span
+            >
+            <span style="border: 1px solid #d6e1ef; border-radius: 999px; padding: 6px 12px; background: #fff">下一页</span>
+          </div>
+        </div>
+
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 18px;
+            padding: 14px 20px 22px;
+            border-top: 1px solid #edf2f8;
+            background: #fff;
+          "
+        >
+          <div style="font-size: 12px; color: #5e7392">点击复选框选择数商，确认已匹配需求</div>
+          <button style="border: none; background: #173456; color: #fff; padding: 12px 28px; border-radius: 999px; font-weight: 700">确认匹配</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="private-component" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>页面私有组件</h3>
+      <p>放在 <code>src/views/dataTrade/demandManage</code> 下，样式和接口都按这页业务定制。推荐。</p>
+    </div>
+  </div>
+  <div class="option" data-choice="shared-component" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>共享业务组件</h3>
+      <p>放到更通用目录，后续可复用，但这次会多做一层抽象。</p>
+    </div>
+  </div>
+</div>

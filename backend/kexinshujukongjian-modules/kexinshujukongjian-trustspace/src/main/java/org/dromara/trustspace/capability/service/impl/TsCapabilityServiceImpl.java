@@ -28,7 +28,7 @@ import org.dromara.trustspace.partner.domain.TsPartner;
 import org.dromara.trustspace.partner.mapper.TsPartnerMapper;
 import org.dromara.trustspace.partner.service.support.PartnerSupport;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -96,7 +96,7 @@ public class TsCapabilityServiceImpl implements ITsCapabilityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsCapabilityBo bo) {
         validate(bo);
         TsCapability e = MapstructUtils.convert(bo, TsCapability.class);
@@ -111,7 +111,7 @@ public class TsCapabilityServiceImpl implements ITsCapabilityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsCapabilityBo bo) {
         TsCapability old = require(bo.getCapabilityId());
         validate(bo);
@@ -127,7 +127,7 @@ public class TsCapabilityServiceImpl implements ITsCapabilityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void toggle(Long capabilityId, boolean enable) {
         TsCapability e = require(capabilityId);
         String target = enable ? TsConstants.NO : TsConstants.YES;

@@ -29,7 +29,7 @@ import org.dromara.trustspace.report.service.support.ReportTemplateRegistry;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -107,7 +107,7 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long create(TsReportTaskBo bo) {
         if (!ReportTemplateRegistry.isTemplate(bo.getTemplateCode())) {
             throw new ServiceException("未知报告模板：" + bo.getTemplateCode());
@@ -181,7 +181,7 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void retry(Long taskId) {
         TsReportTask task = requireTask(taskId);
         checkOwner(task, "仅任务创建人或管理员可重试");
@@ -212,7 +212,7 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void cancel(Long taskId) {
         TsReportTask task = requireTask(taskId);
         checkOwner(task, "仅任务创建人或管理员可取消");
@@ -234,7 +234,7 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long taskId) {
         TsReportTask task = requireTask(taskId);
         if (!isAdmin()) {
@@ -292,7 +292,15 @@ public class TsReportTaskServiceImpl implements ITsReportTaskService {
         String name = LoginHelper.getLoginUser().getNickname();
         // 操作人令牌随任务下发：异步线程据此挂载 Sa-Token 上下文，使 W6 ITsStatService 的空间范围收敛与操作人页面所见一致
         String token = StpUtil.getTokenValue();
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+        // R12：事务改为 @DSTransactional（多数据源本地事务），提交后钩子经 dynamic-datasource TransactionContext 注册；无事务时立即触发
+        if (com.baomidou.dynamic.datasource.tx.TransactionContext.getXID() != null) {
+            com.baomidou.dynamic.datasource.tx.TransactionContext.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    generator.generateAsync(taskId, uid, name, token);
+                }
+            });
+        } else if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {

@@ -9,6 +9,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.system.domain.vo.SysUserVo;
 import org.dromara.system.service.ISysRoleService;
+import org.dromara.trustspace.phase1.impl.api.Phase1RoleGrantService;
 import org.dromara.system.service.ISysUserService;
 import org.dromara.trustspace.common.constant.TsConstants;
 import org.dromara.trustspace.common.service.TodoService;
@@ -25,7 +26,7 @@ import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.dromara.trustspace.space.service.ITsSpaceTemplateService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 
@@ -52,6 +53,7 @@ public class TsSpaceMemberServiceImpl implements ITsSpaceMemberService {
     private final ITsSpaceTemplateService templateService;
     private final ISysUserService sysUserService;
     private final ISysRoleService sysRoleService;
+    private final Phase1RoleGrantService roleGrantService;
     private final DeptService deptService;
     private final TodoService todoService;
     private final JdbcTemplate jdbcTemplate;
@@ -74,7 +76,7 @@ public class TsSpaceMemberServiceImpl implements ITsSpaceMemberService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsSpaceMemberBo bo) {
         Long spaceId = bo.getSpaceId();
         TsSpace space = requireSpace(spaceId);
@@ -106,7 +108,7 @@ public class TsSpaceMemberServiceImpl implements ITsSpaceMemberService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void toggle(Long memberId, boolean enable) {
         TsSpaceMember m = requireMember(memberId);
         TsSpace space = requireSpace(m.getSpaceId());
@@ -122,7 +124,7 @@ public class TsSpaceMemberServiceImpl implements ITsSpaceMemberService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long memberId) {
         TsSpaceMember m = requireMember(memberId);
         TsSpace space = requireSpace(m.getSpaceId());
@@ -202,11 +204,8 @@ public class TsSpaceMemberServiceImpl implements ITsSpaceMemberService {
     }
 
     private void grantRole(Long userId, Long roleId) {
-        List<Long> roleIds = new ArrayList<>(sysRoleService.selectRoleListByUserId(userId));
-        if (!roleIds.contains(roleId)) {
-            roleIds.add(roleId);
-            sysUserService.insertUserAuth(userId, roleIds.toArray(new Long[0]));
-        }
+        // R12：sys_user_role 在一期库只读 → 经一期 PUT /user/authRole（未启用 API 时进 outbox）
+        roleGrantService.grant(userId, roleId);
     }
 
     private void enrich(TsSpaceMemberVo v, TsSpace space) {

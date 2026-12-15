@@ -24,7 +24,7 @@ import org.dromara.trustspace.shelf.service.support.ShelfScopeSupport;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -104,7 +104,7 @@ public class TsDemandShelfServiceImpl implements ITsDemandShelfService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void approve(TsDemandShelfAuditBo bo) {
         TsDemandShelf s = requirePending(bo.getShelfId());
         Date now = new Date();
@@ -121,7 +121,7 @@ public class TsDemandShelfServiceImpl implements ITsDemandShelfService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reject(TsDemandShelfAuditBo bo) {
         if (StringUtils.isBlank(bo.getRemark())) {
             throw new ServiceException("驳回时审核意见必填");
@@ -138,7 +138,7 @@ public class TsDemandShelfServiceImpl implements ITsDemandShelfService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void offline(Long shelfId, String reasonCode, String reason) {
         TsDemandShelf s = shelfMapper.selectById(shelfId);
         if (s == null) {

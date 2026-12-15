@@ -12,6 +12,7 @@ import org.dromara.trustspace.insight.domain.bo.TsProjectStatQueryBo;
 import org.dromara.trustspace.insight.domain.vo.TsProjectStatDrillVo;
 import org.dromara.trustspace.insight.domain.vo.TsProjectStatOverviewVo;
 import org.dromara.trustspace.insight.domain.vo.TsProjectStatRowVo;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -62,6 +63,8 @@ public class TsProjectStatService {
     }
 
     private final JdbcTemplate jdbc;
+    /** R12：一期库只读（sys_user / sys_dept 已迁至一期库） */
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
 
     /** 实际结束日期表达式 */
     private static final String ACTUAL_END = "coalesce(p.actual_end_date, cast(p.close_time as date), cast(p.update_time as date))";
@@ -261,8 +264,8 @@ public class TsProjectStatService {
     private List<TsProjectStatRowVo> rows(String cond, List<Object> condArgs, TsProjectStatQueryBo bo, LocalDate today) {
         Scope sc = scope();
         PeriodRange pr = range(bo);
-        StringBuilder sql = new StringBuilder("select p.*, " + IND + " ind, " + REGION + " region, "
-            + "(select d.dept_name from sys_dept d where d.dept_id = p.owner_dept_id) dept_name "
+        // R12：sys_dept 在一期库，不可跨库子查询 → 行映射后由 fillDeptNames 经 p1 补名
+        StringBuilder sql = new StringBuilder("select p.*, " + IND + " ind, " + REGION + " region, cast(null as varchar) dept_name "
             + "from ts_project p where p.del_flag = '0' and p.create_time >= ? and p.create_time < ?").append(sc.owner).append(cond);
         List<Object> all = new ArrayList<>(List.of(ts(pr.getStart()), tsEnd(pr.getEnd())));
         all.addAll(Arrays.asList(sc.params()));
@@ -300,7 +303,21 @@ public class TsProjectStatService {
         }
         sql.append(" order by case when p.project_status not in ").append(TERMINAL).append(" and p.plan_end_date < ? then 0 else 1 end, p.plan_end_date asc, p.create_time desc");
         all.add(Date.valueOf(today));
-        return jdbc.query(sql.toString(), (rs, i) -> map(rs, today), all.toArray());
+        List<TsProjectStatRowVo> list = jdbc.query(sql.toString(), (rs, i) -> map(rs, today), all.toArray());
+        fillDeptNames(list);
+        return list;
+    }
+
+    /** R12：部门名经一期库 p1 补齐（sys_dept 不在本库） */
+    private void fillDeptNames(List<TsProjectStatRowVo> list) {
+        java.util.Set<Long> ids = list.stream().map(TsProjectStatRowVo::getOwnerDeptId).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        if (ids.isEmpty()) {
+            return;
+        }
+        java.util.Map<Long, String> names = new java.util.HashMap<>();
+        p1.query("select dept_id, dept_name from sys_dept where dept_id in (" + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")",
+            rs -> { names.put(rs.getLong(1), rs.getString(2)); }, ids.toArray());
+        list.forEach(v -> v.setOwnerDeptName(names.get(v.getOwnerDeptId())));
     }
 
     private static TsProjectStatRowVo map(ResultSet rs, LocalDate today) throws SQLException {

@@ -37,7 +37,7 @@ import org.dromara.trustspace.phase1.gateway.Phase1OrderGateway;
 import org.dromara.trustspace.project.domain.TsProject;
 import org.dromara.trustspace.project.service.ITsProjectService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -155,7 +155,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     // ------------------------------------------------------------------ 新建 / 编辑
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsOpportunityBo bo) {
         validateCommon(bo);
         TsOpportunity e = MapstructUtils.convert(bo, TsOpportunity.class);
@@ -173,7 +173,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsOpportunityBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -210,7 +210,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     // ------------------------------------------------------------------ 流转
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void changeStage(TsOpportunityStageBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -238,7 +238,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void follow(TsOpportunityFollowBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -248,7 +248,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void setMembers(TsOpportunityMemberBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -256,7 +256,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void linkOrder(TsOpportunityLinkOrderBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         if (OppStage.LOST.getCode().equals(e.getStage())) {
@@ -271,7 +271,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long win(TsOpportunityWinBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -303,7 +303,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void lose(TsOpportunityLoseBo bo) {
         TsOpportunity e = requireOperable(bo.getOpportunityId());
         requireOpen(e);
@@ -327,7 +327,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsOpportunity createFromClue(TsClue clue, TsClueConvertBo bo) {
         TsOpportunity e = new TsOpportunity();
         e.setOpportunityNo(bizNoService.nextDaily(TsConstants.SeqKey.OPPORTUNITY));

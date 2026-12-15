@@ -26,7 +26,7 @@ import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.dromara.trustspace.space.service.ITsSpaceTemplateService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -115,7 +115,7 @@ public class TsPortalConfigServiceImpl implements ITsPortalConfigService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void save(Long spaceId, TsPortalConfigBo bo) {
         TsSpace space = requireEditable(spaceId);
         if (bo.getBanners() != null && bo.getBanners().size() > MAX_BANNER) {
@@ -282,7 +282,7 @@ public class TsPortalConfigServiceImpl implements ITsPortalConfigService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void publish(Long spaceId) {
         requireEditable(spaceId);
         TsSpacePortalConfig cfg = configMapper.selectOne(Wrappers.<TsSpacePortalConfig>lambdaQuery().eq(TsSpacePortalConfig::getSpaceId, spaceId));

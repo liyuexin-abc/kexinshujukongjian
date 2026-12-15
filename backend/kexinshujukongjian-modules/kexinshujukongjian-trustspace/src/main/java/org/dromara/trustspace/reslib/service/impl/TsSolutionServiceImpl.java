@@ -42,7 +42,7 @@ import org.dromara.trustspace.reslib.service.ITsSolutionService;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.dromara.trustspace.space.service.ITsSpaceService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -173,7 +173,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long add(TsSolutionBo bo) {
         validate(bo);
         TsSolution e = MapstructUtils.convert(bo, TsSolution.class);
@@ -192,7 +192,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void edit(TsSolutionBo bo) {
         if (bo.getSolutionId() == null) {
             throw new ServiceException("方案 ID 不能为空");
@@ -216,7 +216,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void publish(Long solutionId) {
         TsSolution s = mustGet(solutionId);
         if (SolutionStatusEnum.PUBLISHED.getCode().equals(s.getPublishStatus())) {
@@ -232,7 +232,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void offline(Long solutionId) {
         TsSolution s = mustGet(solutionId);
         if (!SolutionStatusEnum.PUBLISHED.getCode().equals(s.getPublishStatus())) {
@@ -247,7 +247,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void remove(Long solutionId) {
         TsSolution s = mustGet(solutionId);
         if (!SolutionStatusEnum.DRAFT.getCode().equals(s.getPublishStatus())) {
@@ -262,7 +262,7 @@ public class TsSolutionServiceImpl implements ITsSolutionService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long reference(Long solutionId, Long demandId) {
         TsSolution s = mustGet(solutionId);
         if (!SolutionStatusEnum.PUBLISHED.getCode().equals(s.getPublishStatus())) {

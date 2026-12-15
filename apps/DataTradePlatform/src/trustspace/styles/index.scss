@@ -1,0 +1,7 @@
+// 标题：      src/trustspace/styles/index.scss（二期样式入口）
+// 功能：      二期积木样式（ts-* 管理端 / sp-* 门户 / status-pill）统一入口；二期页面 / 布局在 <script setup> 顶部 import 本文件即可（vite 去重）。
+// 说明：      R12 由 apps/SXDataTradeWebsite/src/assets/styles/index.scss 中的 @trustspace/styles 三行迁入；不改一期 index.scss（禁止改原有文件）。
+// 版本：1.0   创建：AI研发（架构师） 2026-12-15
+@use '@trustspace/styles/status-pill.scss';
+@use '@trustspace/styles/admin-page.scss';
+@use '@trustspace/styles/portal-page.scss';

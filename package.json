@@ -12,7 +12,11 @@
     "dev:website": "pnpm --filter sx-data-trade-website dev",
     "build:website": "pnpm --filter sx-data-trade-website build:prod",
     "typecheck:website": "pnpm --filter sx-data-trade-website typecheck",
-    "clone-app": "node scripts/clone-app.mjs"
+    "clone-app": "node scripts/clone-app.mjs",
+    "dev:platform": "pnpm --filter data-trade-platform dev",
+    "dev:portal": "pnpm --filter data-trade-portal dev",
+    "tsc:platform": "pnpm --filter data-trade-platform exec vue-tsc --noEmit",
+    "tsc:portal": "pnpm --filter data-trade-portal exec vue-tsc --noEmit"
   },
   "devDependencies": {
     "eslint": "9.39.1",

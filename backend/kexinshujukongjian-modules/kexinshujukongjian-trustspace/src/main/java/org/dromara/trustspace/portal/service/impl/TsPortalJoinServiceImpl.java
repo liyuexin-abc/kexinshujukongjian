@@ -21,7 +21,7 @@ import org.dromara.trustspace.portal.service.ITsPortalJoinService;
 import org.dromara.trustspace.portal.service.support.PortalSupport;
 import org.dromara.trustspace.space.domain.TsSpace;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -50,7 +50,7 @@ public class TsPortalJoinServiceImpl implements ITsPortalJoinService {
     private final TodoService todoService;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long submit(TsPortalJoinBo bo) {
         TsSpace space = bo.getSpaceId() != null ? support.requireEffective(bo.getSpaceId()) : support.resolve(bo.getSlug());
         if (!SUBJECT_TYPES.contains(bo.getSubjectType())) {

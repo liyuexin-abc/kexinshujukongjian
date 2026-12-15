@@ -21,7 +21,7 @@ import org.dromara.trustspace.profile.mapper.TsCustomerProfileMapper;
 import org.dromara.trustspace.profile.service.ITsCustomerProfileService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -137,7 +137,7 @@ public class TsCustomerProfileServiceImpl implements ITsCustomerProfileService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsCustomerProfileRefreshVo refresh() {
         long t0 = System.currentTimeMillis();
         Date now = new Date();

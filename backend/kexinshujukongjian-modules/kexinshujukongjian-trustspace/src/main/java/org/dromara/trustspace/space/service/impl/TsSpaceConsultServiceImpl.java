@@ -17,7 +17,7 @@ import org.dromara.trustspace.space.domain.bo.TsSpaceConsultQueryBo;
 import org.dromara.trustspace.space.domain.vo.TsSpaceConsultVo;
 import org.dromara.trustspace.space.service.ITsSpaceConsultService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.Date;
 import java.util.List;
@@ -71,7 +71,7 @@ public class TsSpaceConsultServiceImpl implements ITsSpaceConsultService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reply(Long consultId, String replyContent) {
         TsPortalConsult c = consultMapper.selectById(consultId);
         if (c == null) {

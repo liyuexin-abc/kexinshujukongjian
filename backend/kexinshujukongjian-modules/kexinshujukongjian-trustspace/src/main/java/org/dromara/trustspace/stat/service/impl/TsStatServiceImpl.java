@@ -39,7 +39,7 @@ import org.dromara.trustspace.stat.mapper.TsStatTargetMapper;
 import org.dromara.trustspace.stat.service.ITsStatService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -361,7 +361,7 @@ public class TsStatServiceImpl implements ITsStatService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long saveTarget(TsStatTargetBo bo) {
         if (!isAllScope()) {
             throw new ServiceException("仅管理员可维护经营目标", HttpStatus.FORBIDDEN);
@@ -402,7 +402,7 @@ public class TsStatServiceImpl implements ITsStatService {
     // ================================================================== 重算
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsStatRebuildVo rebuild(LocalDate date) {
         LocalDate today = LocalDate.now();
         LocalDate d = date == null ? today.minusDays(1) : date;

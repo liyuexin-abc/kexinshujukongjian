@@ -31,7 +31,7 @@ import org.dromara.trustspace.message.service.ITsMessageService;
 import org.dromara.trustspace.space.domain.TsSpaceMember;
 import org.dromara.trustspace.space.mapper.TsSpaceMemberMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.function.Function;
@@ -133,7 +133,7 @@ public class TsMessageServiceImpl implements ITsMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void read(Long messageId) {
         Long uid = LoginHelper.getUserId();
         TsMessageRead r = readMapper.selectOne(Wrappers.<TsMessageRead>lambdaQuery()
@@ -150,7 +150,7 @@ public class TsMessageServiceImpl implements ITsMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public int readAll() {
         TsMessageRead upd = new TsMessageRead();
         upd.setReadFlag(TsConstants.YES);
@@ -166,7 +166,7 @@ public class TsMessageServiceImpl implements ITsMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long publish(TsMessagePublishBo bo) {
         if (!MsgTypeEnum.isValid(bo.getMsgType())) {
             throw new ServiceException("消息类型不合法");
@@ -216,7 +216,7 @@ public class TsMessageServiceImpl implements ITsMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long sendToUsers(String msgType, Long spaceId, String title, String content, String bizType, Long bizId, String routePath, Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return null;
@@ -230,7 +230,7 @@ public class TsMessageServiceImpl implements ITsMessageService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long sendToRoles(String msgType, Long spaceId, String title, String content, String bizType, Long bizId, String routePath, Collection<String> roleKeys) {
         if (roleKeys == null || roleKeys.isEmpty()) {
             return null;

@@ -40,7 +40,7 @@ import org.dromara.trustspace.task.enums.TaskStatusEnum;
 import org.dromara.trustspace.task.mapper.*;
 import org.dromara.trustspace.task.service.ITsTaskService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -161,7 +161,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     // ------------------------------------------------------------------ 流转
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public Long create(TsTaskBo bo) {
         if (!TASK_TYPES.contains(bo.getTaskType())) {
             throw new ServiceException("任务类型不合法");
@@ -192,7 +192,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void assign(TsTaskActionBo bo) {
         TsTask e = requireTask(bo.getTaskId());
         checkAssigner(e);
@@ -211,7 +211,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void transfer(TsTaskActionBo bo) {
         TsTask e = requireTask(bo.getTaskId());
         requireNotDone(e);
@@ -244,7 +244,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void accept(TsTaskActionBo bo) {
         TsTask e = requireTask(bo.getTaskId());
         TsTaskReceiver r = requireMyReceiver(e.getTaskId());
@@ -267,7 +267,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
 
     /** Q-7 / P2-06（2026-12-14）：受理人填报进度；仅本人、进行中（含验收驳回后返工）可填，0–100，写流转记录 */
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void progress(TsTaskActionBo bo) {
         if (bo.getProgress() == null) {
             throw new ServiceException("请填写进度（0–100）");
@@ -285,7 +285,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void deliver(TsTaskActionBo bo) {
         TsTask e = requireTask(bo.getTaskId());
         TsTaskReceiver r = requireMyReceiver(e.getTaskId());
@@ -338,7 +338,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void acceptance(TsTaskActionBo bo) {
         TsTask e = requireTask(bo.getTaskId());
         checkAssigner(e);
@@ -374,7 +374,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void reject(TsTaskActionBo bo) {
         if (StringUtils.isBlank(bo.getOpinion())) {
             throw new ServiceException("驳回原因必填");
@@ -417,7 +417,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
     private static final String OVERDUE_TITLE_PREFIX = "任务已逾期：";
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public TsTaskOverdueScanVo overdueScan() {
         TsTaskOverdueScanVo vo = new TsTaskOverdueScanVo();
         Date now = new Date();

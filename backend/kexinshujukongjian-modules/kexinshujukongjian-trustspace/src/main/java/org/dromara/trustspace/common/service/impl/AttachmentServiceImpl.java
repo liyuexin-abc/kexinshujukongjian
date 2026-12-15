@@ -10,7 +10,7 @@ import org.dromara.trustspace.common.domain.TsAttachment;
 import org.dromara.trustspace.common.mapper.TsAttachmentMapper;
 import org.dromara.trustspace.common.service.AttachmentService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 
 import java.util.*;
 import java.util.function.Function;
@@ -31,7 +31,7 @@ public class AttachmentServiceImpl implements AttachmentService {
     private final OssService ossService;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @DSTransactional(rollbackFor = Exception.class)
     public void replace(String bizType, Long bizId, String bizField, List<Long> ossIds) {
         attachmentMapper.delete(Wrappers.<TsAttachment>lambdaQuery()
             .eq(TsAttachment::getBizType, bizType).eq(TsAttachment::getBizId, bizId).eq(TsAttachment::getBizField, bizField));
