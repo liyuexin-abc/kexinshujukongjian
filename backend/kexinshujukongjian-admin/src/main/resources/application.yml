@@ -186,8 +186,7 @@ api-decrypt:
 # 可信数据空间二期自定义配置
 trustspace:
   phase1:
-    # Gateway 实现切换（R12 过渡期）：local = 读本库 ts_p1_* 镜像（种子迁移完成前默认）；p1 = 读一期库（API 优先、p1 只读兜底）。R12 收口后删除 local 与 ts_p1_*
-    gateway: ${TS_P1_GATEWAY:local}
+    # R12：一期数据（产品 / 资源 / 订单 / 主体 / 用户）唯一来源 = 一期 API（优先）→ 一期库 p1 只读兜底；ts_p1_* 镜像与 local 实现已删除，不再有 gateway 开关
     # 一期数据接入（R12，docs/13 D1/D2）
     #   db：一期库只读数据源 p1（开发 = 模拟库 trustspace_p1；测试 / 生产 = 一期真实库）—— 查询兜底
     #   api：一期后端 HTTP 接口（优先；读写皆可）。enabled=true 时查询先走 API，失败 / 未配置回退 p1；写操作只走 API
