@@ -9,10 +9,11 @@
    一期数据查询 优先一期 API（清单 docs/14-一期API清单.md，862 条）→ 无接口才用 p1 只读 SQL；**写操作必须走一期 API**，绝不写 p1。
 ③ 架构师已落地的地基（直接复用，不要重做）：
    - 后端 trustspace/phase1/{config/Phase1Properties, config/Phase1DataSourceConfig（p1JdbcTemplate）, config/P1ReadOnlyInterceptor, client/Phase1ApiClient, impl/db/P1SqlSupport, impl/db/P1DbProductGatewayImpl, impl/api/P1ApiProductReader}；
-     开关 trustspace.phase1.gateway=local|p1（默认 local，读旧 ts_p1_*；p1 = 一期库）、trustspace.phase1.api.enabled / base-url、trustspace.phase1.auth.mode=shared|remote。
+     配置 trustspace.phase1.api.enabled / base-url（一期 API 优先，false 时只走 p1 只读 SQL）、trustspace.phase1.auth.mode=shared|remote。**没有 gateway 开关、没有 local 实现、没有 ts_p1_* 表**（8082508 起）。
    - 前端 apps/DataTradePlatform|DataTradePortal/src/trustspace/{request.ts（baseURL=VITE_APP_BASE_API_TS=/ts-api）, api/**, store/{space,tsMessage}.ts, hooks/**, enums/**, utils/**, components/**, styles/index.scss}；Portal 另有 trustspace/{layout/**, routes.ts}。
      .env.development 已加 VITE_APP_BASE_API_TS + VITE_APP_TS_PROXY_TARGET(8080) + VITE_APP_PROXY_TARGET(8080，沙盒无一期后端时用二期后端代替一期提供 登录/getRouters/字典)。
-   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql}；本地库名 trustspace_p1。
+   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql, 03_migrate_sys_from_p2.sh}；本地库名 trustspace_p1。
+   - 登录 / getInfo / getRouters / 字典 / 用户 / 角色 已全部读 p1（system 模块 9 个 Mapper @DS("p1")），项目库里已无 sys_user / sys_dept / sys_role / sys_menu / sys_dict_* / sys_user_role / sys_role_menu / sys_role_dept；对这些表的任何写操作会被 P1ReadOnlyInterceptor 拒绝（系统管理页新增用户 / 角色 / 字典均不可用，属预期）。
    - 菜单生成器 gen_menu_dict.py 的 component 已改为 trustspace/spaceAdmin/**、trustspace/ecoAdmin/**，顶级名已改「行业空间」「生态管理」。
 
 【第一步：读懂再动手】按顺序读完再开始：
@@ -26,12 +27,8 @@
 
 【环境启动（R12 版）】
 sudo service postgresql start && sudo service redis-server start
-# 项目库
-cd /home/user/webapp/backend/script/sql && PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f postgres/postgres_ry_vue_5.X.sql
-cd trustspace && for f in 01_schema_core 02_schema_eco 03_schema_biz 04_menu_role 05_dict 06_seed; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f $f.sql; done
-for f in modules/*.sql; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -q -f $f; done
-# 一期模拟库（不存在则：PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d postgres -c "create database trustspace_p1"）
-cd ../phase1 && for f in 01_phase1_schema 02_phase1_sys_menu; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace_p1 -v ON_ERROR_STOP=1 -q -f $f.sql; done
+# 两套库一键重建（会 drop 重建项目库 trustspace、重置一期模拟库 trustspace_p1，并把 9 张 sys_* 从项目库迁入 p1 后删除）；后端未启动时执行
+bash /home/user/webapp/backend/script/sql/bootstrap_dev.sh
 # 后端
 cd /home/user/webapp/backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am && mkdir -p logs && (setsid -f java -Xms512m -Xmx1g -jar kexinshujukongjian-admin/target/kexinshujukongjian-admin.jar --spring.profiles.active=dev > logs/boot.log 2>&1 < /dev/null)
 # 前端（按包）：cd /home/user/webapp && pnpm install && pnpm dev:platform（5174）或 pnpm dev:portal（5176）；用 GetServiceUrl 取预览地址给用户。旧应用 pnpm dev:website（5177）仅供对照，不再开发。
@@ -64,7 +61,7 @@ PR：链接
 2. 路由挂载：constantRoutes 末尾 spread；确认 Portal 的 permission.ts 白名单 / 登录守卫不会拦截 /space/:spaceCode/**（二期门户免登录；若守卫拦截，在 SpacePortalLayout 内处理 —— 不改 permission.ts；实在绕不开则【需架构师】）。
 3. 数据市场 4 页按参考图重做：交易大厅拆为「数据产品」「数据资源」两个 Tab / 两页（路由 trade?type=product|resource 或 trade/product-list、trade/resource-list，与 routes.ts 一致）、需求大厅、数商大厅：左侧筛选面板 + 右侧卡片网格 + 顶部统计条，色彩 / 圆角 / 卡片阴影按参考图，继续只用 var(--sp-*) 取色、不得写行业分支。保留既有接口（/trustspace/portal/{slug}/trade|demand|merchant）。
 4. 登录态：门户「立即订购 / 入驻申请 / 发起咨询（登录态）」用 Portal 的一期登录（Portal 自带 login 页，走 VITE_APP_BASE_API；沙盒代理到 8080 二期后端）；二期 request.ts 从同一 token 取值（已实现），确认 getToken 来源一致（Portal 的 utils/auth）。
-5. 启动：pnpm dev:portal → GetServiceUrl(5176)。遍历 7 个 slug（fin/cul/med/ind/geo/met/log）× 9 页。
+5. 启动：pnpm dev:portal → GetServiceUrl(5176)。遍历 7 个 slug（fin/cul/med/ind/geo/met/log）× 9 页。一期业务数据（产品 / 资源 / 订单）在 WA 合入前为空：交易大厅列表空态属预期，卡片样式用需求大厅 / 数商大厅（二期自有数据）核对；WA 合入后 git merge origin/main 并重跑 bootstrap_dev.sh 再补截图。
 6. E2E：e2e_r12_portal.py = 复制 e2e_w2_portal.py，base 5176：7 首页截图 → fin 数据产品 / 数据资源 / 需求 / 数商 四页筛选 → 产品详情 → 需求详情咨询 → 登录后入驻申请提交；控制台 / 请求异常 0；shots/r12_portal/。
 
 验收：pnpm tsc:portal 新文件 0 错误；pnpm --filter data-trade-portal build 通过；router/index.ts diff 仅 2 行；E2E 全绿；4 张参考图逐一对照截图附回报。
