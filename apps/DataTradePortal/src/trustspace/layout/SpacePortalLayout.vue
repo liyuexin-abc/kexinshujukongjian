@@ -25,6 +25,9 @@
 </template>
 
 <script setup lang="ts">
+import '@/trustspace/styles/index.scss';
+import '@/trustspace/styles/light.scss';
+import '@/trustspace/styles/dark.scss';
 import SpacePortalHeader from './components/SpacePortalHeader.vue';
 import SpacePortalFooter from './components/SpacePortalFooter.vue';
 import { useSpaceStore } from '@/trustspace/store/space';
