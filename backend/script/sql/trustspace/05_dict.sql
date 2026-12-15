@@ -1,7 +1,8 @@
 -- =====================================================================
 -- 山西（太原）可信数据空间 · 二期  —  业务字典（PG / 金仓兼容）
 -- 文件：05_dict.sql  ※ 由 gen/gen_menu_dict.py 生成，禁止手改
--- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+-- 版本：v2.1.0-r12   创建：AI研发   日期：2026-12-11   修改：2026-12-15 R12 WB
+-- 说明：R12 起字典以 phase1/05_phase1_dict.sql（一期库交付）为准；本文件仅供 CI / 过渡期项目库使用。
 -- =====================================================================
 
 delete from sys_dict_data where dict_type like 'ts_%';
@@ -372,3 +373,13 @@ insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_val
 insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200242, '000000', 3, '升级替换', 'UPGRADE', 'ts_off_reason', '', 'primary', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200243, '000000', 4, '业务调整', 'BIZ_ADJUST', 'ts_off_reason', '', 'warning', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
 insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200244, '000000', 5, '其他', 'OTHER', 'ts_off_reason', '', 'default', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+
+insert into sys_dict_type (dict_id, tenant_id, dict_name, dict_type, create_dept, create_by, create_time, update_by, update_time, remark) values (2062, '000000', '来源渠道', 'ts_source_channel', 103, 1, '2026-12-11 00:00:00', null, null, '来源渠道列表');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200245, '000000', 1, '门户自主', 'PORTAL', 'ts_source_channel', '', 'primary', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200246, '000000', 2, '招商拓展', 'INVEST', 'ts_source_channel', '', 'success', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200247, '000000', 3, '伙伴推荐', 'PARTNER', 'ts_source_channel', '', 'success', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200248, '000000', 4, '展会活动', 'EXPO', 'ts_source_channel', '', 'warning', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200249, '000000', 5, '电话拜访', 'PHONE', 'ts_source_channel', '', 'default', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200250, '000000', 6, '老客户转介绍', 'REFERRAL', 'ts_source_channel', '', 'default', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200251, '000000', 7, '政府 / 园区推荐', 'GOV', 'ts_source_channel', '', 'info', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
+insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, create_dept, create_by, create_time, update_by, update_time, remark) values (200252, '000000', 8, '其他', 'OTHER', 'ts_source_channel', '', 'default', 'N', 103, 1, '2026-12-11 00:00:00', null, null, '');
