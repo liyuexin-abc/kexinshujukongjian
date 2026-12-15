@@ -2,9 +2,9 @@
  * 标题：      ecoRoutes.ts（DataTradePlatform · 二期生态管理路由常量）
  * 功能：      生态管理模块（views/trustspace/ecoAdmin/**）页面间跳转路径的唯一出处：根前缀 + 各页面路径 + 跨模块入口（消息中心 / 分析报告）。
  * 说明：      R12 融合后页面由一期 sys_menu 动态下发，根路径取决于 WB 的菜单交付脚本：
- *               - 项目库 04_menu_role.sql（过渡 / CI）：顶级 3000 path = 'eco-admin'；
+ *               - 项目库 04_menu_role.sql（过渡 / CI）：顶级 3000 path = 'ecosystem'；
  *               - 一期库 04_phase1_menu_role.sql：复用一期顶级「生态管理端」path = 'ecosystem'。
- *             二者切换只需改 ECO_ROOT 一处；页面内禁止再写死 '/eco-admin/...'。
+ *             二者切换只需改 ECO_ROOT 一处；页面内禁止再写死 '/ecosystem/...'。
  *             消息中心（2305）与分析报告（2203）属行业空间模块（WC），路径随 04 菜单，本文件只做引用。
  * 当前版本：   1.0
  * 创建信息：   AI研发（WD） 2026-12-15
@@ -12,7 +12,7 @@
  */
 
 /** 生态管理顶级菜单根路径（与 sys_menu 顶级 path 一致） */
-export const ECO_ROOT = '/eco-admin';
+export const ECO_ROOT = '/ecosystem';
 
 /** 行业空间顶级菜单根路径（跨模块入口用） */
 export const SPACE_ROOT = '/space-admin';

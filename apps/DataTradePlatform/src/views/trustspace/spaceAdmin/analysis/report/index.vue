@@ -397,7 +397,7 @@ const syncPolling = () => {
   }
 };
 const pollOnce = async () => {
-  for (const id of Array.from(pollingIds)) {
+  for (const id of Array.from(pollingIds as Set<string>)) {  // Platform vue-tsc 3.x 对 reactive(Set) 推断为 unknown，显式标注
     try {
       const res = await getReportTask(id, true);
       const idx = rows.value.findIndex((r) => String(r.taskId) === id);

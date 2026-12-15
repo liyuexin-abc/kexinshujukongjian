@@ -20,11 +20,11 @@ from e2e_golden_sample import login  # noqa: E402
 
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots', 'w5-ui')
 ROUTES = {
-    'clue': ('/eco-admin/crm/clue', 'b.link'),
-    'opportunity': ('/eco-admin/crm/opportunity', '.el-table__row .ts-ops button'),
-    'opportunity-board': ('/eco-admin/crm/opportunity?view=board', '.opp-card'),
-    'project': ('/eco-admin/crm/project', '.el-table__row .ts-ops button'),
-    'acceptance': ('/eco-admin/crm/acceptance', '.el-table__row .ts-ops button'),
+    'clue': ('/ecosystem/crm/clue', 'b.link'),
+    'opportunity': ('/ecosystem/crm/opportunity', '.el-table__row .ts-ops button'),
+    'opportunity-board': ('/ecosystem/crm/opportunity?view=board', '.opp-card'),
+    'project': ('/ecosystem/crm/project', '.el-table__row .ts-ops button'),
+    'acceptance': ('/ecosystem/crm/acceptance', '.el-table__row .ts-ops button'),
 }
 
 

@@ -4,7 +4,7 @@
               + 新建/编辑弹窗 + 项目详情弹窗（ts-dialog--xl：五步骤条 + 左页签 计划/周报/交付物/纪要/验收/成员 + 右 立项信息/交付进度）
               + 新建计划、周报填报、交付物上传、纪要、风险、发起验收 / 结项、终止 弹窗；结项 / 终止后只读。
   说明：      数据来源 /trustspace/project/**；状态常量 api/trustspace/project/types（PROJECT_STATUS），展示走字典 ts_project_status / ts_project_deliverable_type。
-              ?projectId= 直接打开详情（商机赢单跳转 / 待办跳转）。确认验收 / 结项在 P15「交付与结项」页（/eco-admin/crm/acceptance）。
+              ?projectId= 直接打开详情（商机赢单跳转 / 待办跳转）。确认验收 / 结项在 P15「交付与结项」页（/ecosystem/crm/acceptance）。
               UI（R7）：按墨刀 102_P14-项目管理 + 103/105/109/111 四态详情 + 104/106/107/108/110 弹窗改版：
               ts-page → ts-page-head → ts-stat-grid → 单张 ts-card--tabs（状态页签 → ts-filter 4 列 → 工具行 → ts-table → 分页）→ ts-tip-bar；
               详情抽屉 → el-dialog.ts-dialog--xl（根 class .crm-project-dialog），五个子弹窗 ts-dialog--md / --sm（label-position=top）。

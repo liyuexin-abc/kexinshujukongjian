@@ -62,7 +62,7 @@ public class TsClueServiceImpl implements ITsClueService {
     private static final int DANGER_DAYS = 15;
     private static final int FOLLOW_LIMIT = 30;
     private static final String BIZ = TsConstants.TodoBiz.CLUE;
-    private static final String ROUTE_CLUE = "/eco-admin/crm/clue";
+    private static final String ROUTE_CLUE = "/ecosystem/crm/clue";
     private static final Set<String> SOURCES = Set.of("PARTNER", "WEBSITE", "EXPO", "PHONE", "REFERRAL", "OTHER");
     private static final Set<String> FOLLOW_TYPES = Set.of("PHONE", "VISIT", "WECHAT", "EMAIL", "MEETING");
     private static final Set<String> ORDER_WHITELIST = Set.of("createTime", "lastFollowTime", "nextFollowTime", "budget", "clueLevel", "clueStatus");

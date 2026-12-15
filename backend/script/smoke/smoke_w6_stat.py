@@ -292,7 +292,7 @@ def main():
     ystart = date(today.year, 1, 1)
     nopp = sql(f"select count(1) from ts_opportunity where del_flag='0' and stage not in ('WON','LOST') and create_time >= '{ystart}' and create_time < '{today + timedelta(days=1)}'")
     ok('指标卡 8 项，在跟商机 = ts_opportunity 非终态本年新建', len(r['data']['metrics']) == 8 and opp and dec(opp['value']) == dec(nopp), f"{opp and opp['value']} vs {nopp}")
-    ok('在跟商机带下钻 route /eco-admin/crm/opportunity', opp['route'] == '/eco-admin/crm/opportunity' and opp['perms'] == 'ts:opportunity:list')
+    ok('在跟商机带下钻 route /ecosystem/crm/opportunity', opp['route'] == '/ecosystem/crm/opportunity' and opp['perms'] == 'ts:opportunity:list')
     r = admin.get('/trustspace/stat/overview', spaceId=1001, period='YEAR')
     nfin = sql(f"select count(1) from ts_opportunity where del_flag='0' and stage not in ('WON','LOST') and industry_code='FIN' and create_time >= '{ystart}' and create_time < '{today + timedelta(days=1)}'")
     ok('单空间 FIN 在跟商机按 industry_code 过滤', dec(metric(r['data'], 'openOpportunities')['value']) == dec(nfin))

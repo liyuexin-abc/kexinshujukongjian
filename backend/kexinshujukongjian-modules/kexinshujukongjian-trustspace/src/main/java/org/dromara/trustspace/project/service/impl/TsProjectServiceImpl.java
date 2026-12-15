@@ -81,8 +81,8 @@ public class TsProjectServiceImpl implements ITsProjectService {
     private static final int DEFAULT_PLAN_DAYS = 90;
     private static final String BIZ = TsConstants.TodoBiz.PROJECT;
     private static final String ATTACH_FIELD = "deliverable";
-    private static final String ROUTE_PROJECT = "/eco-admin/crm/project";
-    private static final String ROUTE_ACCEPT = "/eco-admin/crm/acceptance";
+    private static final String ROUTE_PROJECT = "/ecosystem/crm/project";
+    private static final String ROUTE_ACCEPT = "/ecosystem/crm/acceptance";
 
     private final TsProjectMapper projectMapper;
     private final TsProjectMemberMapper memberMapper;

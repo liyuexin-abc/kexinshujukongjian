@@ -60,7 +60,7 @@ P1_OSS_BUTTONS = [  # 一期 sys_menu 仅有 system:oss:list，二期附件上�
     (1601, '文件上传', 'system:oss:upload'),
     (1602, '文件下载', 'system:oss:download'),
 ]
-SELLER_MIN_PAGES = {2102, 2305, 2306}  # Excel #10 使能菜单项：上架管理 / 消息中心 / 任务协同（我的任务）
+SELLER_MIN_PAGES = {2102, 2305, 2306, 3002}  # Excel #10 使能菜单项：上架管理 / 消息中心 / 任务协同 + 我的任务（R12）
 
 # ----------------------------------------------------------------------------
 # 角色
@@ -307,7 +307,7 @@ page(2404, '报告中心', 2400, 'report', 'trustspace/spaceAdmin/analysis/repor
      ])
 
 # ============================ 生态管理端 ============================
-dir_menu(3000, '生态管理', 0, 'eco-admin', 'peoples', 11, ALL_STAFF)
+dir_menu(3000, '生态管理', 0, 'ecosystem', 'peoples', 11, ALL_STAFF | SELLER_LIKE)  # R12：path 与一期顶级「生态管理端」一致；卖方 / 服务商可见（挂「我的任务」）
 page(3001, '工作台', 3000, 'workbench', 'trustspace/ecoAdmin/workbench/index', 'ts:ecoWorkbench:list', 'dashboard', 1,
      ALL_STAFF, [
          (1, '查看业务核心指标', 'metrics', ALL_STAFF),
@@ -316,6 +316,10 @@ page(3001, '工作台', 3000, 'workbench', 'trustspace/ecoAdmin/workbench/index'
          (4, '批量办理待办', 'todoBatch', ADMIN_LIKE | {14}),
          (5, '进入其他端', 'crossEnd', ALL_STAFF),
      ])
+
+# R12：伙伴侧「我的任务」从旧应用静态 hidden 路由改为菜单页（ts_todo / ts_message 的 route_path = /ecosystem/task/my）；
+#      卖方 / 服务商可见（Excel #10 使能菜单项之一），内部员工隐藏（员工走 行业空间 › 生态管理 › 任务协同）。按钮权限复用 2306 的 ts:task:*。
+page(3002, '我的任务', 3000, 'task/my', 'trustspace/ecoAdmin/task/my/index', 'ts:myTask:list', 'job', 9, SELLER_LIKE, [])
 
 # ---- W4 负责：3100–3104 ----
 dir_menu(3100, '需求域', 3000, 'demand', 'clipboard', 2, ALL_STAFF)

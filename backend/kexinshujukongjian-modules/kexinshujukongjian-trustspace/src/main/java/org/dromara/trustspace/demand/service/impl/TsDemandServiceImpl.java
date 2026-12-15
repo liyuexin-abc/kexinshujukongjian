@@ -69,8 +69,8 @@ public class TsDemandServiceImpl implements ITsDemandService {
     private static final String BIZ_SHELF = TsConstants.ApproveBiz.DEMAND_SHELF;
     private static final String BIZ_DEMAND = "DEMAND";
     private static final String ATTACH_FIELD = "material";
-    private static final String ROUTE_LIBRARY = "/eco-admin/demand/library";
-    private static final String ROUTE_MARKET = "/eco-admin/demand/market";
+    private static final String ROUTE_LIBRARY = "/ecosystem/demand/library";
+    private static final String ROUTE_MARKET = "/ecosystem/demand/market";
     /** R7 与 W1 F-5 协同：审批入口并入「上架管理」/space-admin/shelf/manage（旧 /shelf/audit 由 W1 设为 redirect），perms 不变 */
     private static final String ROUTE_SHELF_AUDIT = "/space-admin/shelf/manage";
     /**

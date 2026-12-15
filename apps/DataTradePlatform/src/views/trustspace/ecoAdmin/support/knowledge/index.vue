@@ -2,7 +2,7 @@
   标题：      ecoAdmin/support/knowledge/index.vue
   功能：      P07 知识体系支撑（生态管理端 · 支撑）—— 左 9 栏目知识树 + 右列表 + 富文本编辑弹窗（Editor）+ 详情弹窗 / 详情二级页
   说明：      置顶 ≤3（后端拦截，前端超出时提示）；阅读量 = 打开详情时后端 +1；他人草稿不可见；
-              P08/P09 政策法规详情为 column=POLICY 的详情页路由 /eco-admin/support/knowledge/:id（detail.vue 页面态）。
+              P08/P09 政策法规详情为 column=POLICY 的详情页路由 /ecosystem/support/knowledge/:id（detail.vue 页面态）。
               URL ?columnCode= 预选栏目，?knowledgeId= 直开详情，?action=create 直开发布。
               【阶段 2 UI】按墨刀 _materials/ui/modao/eco/086_P07-知识体系支撑.png + 078–085 知识树切换：ts-page → ts-page-head（右「+ 发布知识」）
               → 全文检索行（ts-card 内：输入 + 搜索 ｜ 右侧提示）→ ts-two-col.knowledge-cols（左窄 ts-card 知识树 9 栏目 + 「N 篇」计数；右 ts-card 列表：

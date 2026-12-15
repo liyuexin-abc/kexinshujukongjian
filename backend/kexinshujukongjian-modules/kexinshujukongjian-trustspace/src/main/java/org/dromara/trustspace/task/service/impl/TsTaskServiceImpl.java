@@ -71,7 +71,7 @@ public class TsTaskServiceImpl implements ITsTaskService {
 
     private static final String BIZ = TsConstants.TodoBiz.TASK;
     private static final String ATTACH_FIELD = "task";
-    private static final String ROUTE_ECO_MY = "/eco-admin/task/my";
+    private static final String ROUTE_ECO_MY = "/ecosystem/task/my";
     private static final String ROUTE_SPACE_TASK = "/space-admin/eco/task";
     private static final Set<String> TASK_TYPES = Set.of("MATERIAL", "DEMAND", "PRODUCT", "RECTIFY", "OTHER");
     private static final Set<String> PRIORITIES = Set.of("HIGH", "MEDIUM", "LOW");

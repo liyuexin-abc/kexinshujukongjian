@@ -1,8 +1,8 @@
 /**
  * 标题：      adminEnd.ts
- * 功能：      管理端「端」识别工具：区分 行业空间端(/space-admin) 与 生态管理端(/eco-admin)
+ * 功能：      管理端「端」识别工具：区分 行业空间端(/space-admin) 与 生态管理端(/ecosystem)
  * 说明：      侧栏仅展示当前端菜单、顶栏「工作台」切换、面包屑根标题等均依赖本工具；
- *             与后端 sys_menu 根目录 path（space-admin / eco-admin）及 TsConstants.EndType 保持一致。
+ *             与后端 sys_menu 根目录 path（space-admin / ecosystem）及 TsConstants.EndType 保持一致。
  * 当前版本：   2.0
  * 创建信息：   AI研发 2026-12-11
  */
@@ -34,10 +34,10 @@ export const ADMIN_ENDS: AdminEndMeta[] = [
   },
   {
     code: 'ECO',
-    rootPath: '/eco-admin',
+    rootPath: '/ecosystem',
     title: '生态管理端',
     brand: '业务管理系统',
-    workbenchPath: '/eco-admin/workbench',
+    workbenchPath: '/ecosystem/workbench',
     anyPerms: ['ts:ecoWorkbench:list', 'ts:demand:list', 'ts:clue:list', 'ts:capability:list']
   }
 ];

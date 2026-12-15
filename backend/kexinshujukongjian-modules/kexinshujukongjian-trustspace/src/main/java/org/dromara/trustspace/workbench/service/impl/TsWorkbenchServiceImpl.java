@@ -93,7 +93,7 @@ public class TsWorkbenchServiceImpl implements ITsWorkbenchService {
             MetricVo.of("pendingShelf", "待处理上架申请", pendingShelf, null, "COUNT", "/space-admin/shelf/manage", "ts:shelfAudit:list"),
             MetricVo.of("orderCount", "累计订单数", cur.getOrderCount(), prev.getOrderCount(), "COUNT", null, null),
             MetricVo.of("orderAmount", "交易额（元）", cur.getOrderAmount(), prev.getOrderAmount(), "AMOUNT", null, null),
-            MetricVo.of("newDemand", "新增需求数", newDemand, prevDemand, "COUNT", "/eco-admin/demand/library", "ts:demand:list"),
+            MetricVo.of("newDemand", "新增需求数", newDemand, prevDemand, "COUNT", "/ecosystem/demand/library", "ts:demand:list"),
             MetricVo.of("partner", "入驻伙伴数", partners, null, "COUNT", "/space-admin/eco/partner", "ts:partner:list")
         ));
         vo.setTrend(fillDaily(pr.getStart(), pr.getEnd(), orderGateway.dailyStat(spaceId, pr.getStart(), pr.getEnd())));
@@ -138,15 +138,15 @@ public class TsWorkbenchServiceImpl implements ITsWorkbenchService {
         BigDecimal winRate = pct(won, won + lost);
 
         vo.setMetrics(List.of(
-            MetricVo.of("clue", "新增线索", clue, clueP, "COUNT", "/eco-admin/crm/clue", "ts:clue:list"),
-            MetricVo.of("opportunity", "新增商机", opp, oppP, "COUNT", "/eco-admin/crm/opportunity", "ts:opportunity:list"),
-            MetricVo.of("won", "赢单数", won, wonP, "COUNT", "/eco-admin/crm/opportunity?stage=WON", "ts:opportunity:list"),
-            MetricVo.of("oppAmount", "在途商机金额（元）", oppAmt, oppAmtP, "AMOUNT", "/eco-admin/crm/opportunity", "ts:opportunity:list"),
-            MetricVo.of("signAmount", "签约额（元）", signAmt, signAmtP, "AMOUNT", "/eco-admin/crm/opportunity?stage=WON", "ts:opportunity:list"),
+            MetricVo.of("clue", "新增线索", clue, clueP, "COUNT", "/ecosystem/crm/clue", "ts:clue:list"),
+            MetricVo.of("opportunity", "新增商机", opp, oppP, "COUNT", "/ecosystem/crm/opportunity", "ts:opportunity:list"),
+            MetricVo.of("won", "赢单数", won, wonP, "COUNT", "/ecosystem/crm/opportunity?stage=WON", "ts:opportunity:list"),
+            MetricVo.of("oppAmount", "在途商机金额（元）", oppAmt, oppAmtP, "AMOUNT", "/ecosystem/crm/opportunity", "ts:opportunity:list"),
+            MetricVo.of("signAmount", "签约额（元）", signAmt, signAmtP, "AMOUNT", "/ecosystem/crm/opportunity?stage=WON", "ts:opportunity:list"),
             MetricVo.of("convertRate", "线索转化率（%）", convertRate, null, "PERCENT", null, null),
             MetricVo.of("winRate", "赢单率（%）", winRate, null, "PERCENT", null, null),
-            MetricVo.of("demandUnclaimed", "待认领需求", unclaimed, null, "COUNT", "/eco-admin/demand/library?status=UNCLAIMED", "ts:demand:list"),
-            MetricVo.of("projectActive", "在途项目", projActive, null, "COUNT", "/eco-admin/crm/project", "ts:project:list")
+            MetricVo.of("demandUnclaimed", "待认领需求", unclaimed, null, "COUNT", "/ecosystem/demand/library?status=UNCLAIMED", "ts:demand:list"),
+            MetricVo.of("projectActive", "在途项目", projActive, null, "COUNT", "/ecosystem/crm/project", "ts:project:list")
         ));
 
         // 趋势：按日线索新增数 + 当日签约额

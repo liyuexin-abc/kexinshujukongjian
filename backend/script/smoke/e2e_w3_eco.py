@@ -9,7 +9,7 @@
     2. ts_admin 登录 → P14 列表看到待审核 → 审核弹窗：预览资质（留痕）→ 选初始分级 CORE → 审核通过
     3. 列表状态变「已通过」→ 详情显示伙伴编号 HB-FIN-xxxxx
     4. 回到 ts_portal：门户「我的申请」进度已通过 + unreadCount ≥ 1（审核结果 AUDIT_RESULT 站内消息）
-    5. 任务协同（第 3 轮）：ts_admin P20 创建并分派给 ACTIVE 伙伴「山西省融资担保集团」→ ts_provider /eco-admin/task/my 受理 →
+    5. 任务协同（第 3 轮）：ts_admin P20 创建并分派给 ACTIVE 伙伴「山西省融资担保集团」→ ts_provider /ecosystem/task/my 受理 →
        交付（沙箱无 MinIO，交付步骤用页面内 fetch 调 /task/deliver 带种子 ossId）→ ts_admin P20 验收通过（评分）→ 列表状态「已完成」
     6. 第 4 轮：P20「逾期扫描」→ P19 收件箱出现「任务已逾期」提醒并可打开 → P20 交付物「预览」抽屉（PDF iframe / 下载）
     7. 第 5 轮：受理人页签「查看伙伴门户主页」→ 新标签 URL 含 /space/fin/merchant 与 partnerId=
@@ -268,7 +268,7 @@ def main():
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_provider', 'admin123')
         set_space(page)
-        page.goto(a.base + '/eco-admin/task/my')
+        page.goto(a.base + '/ecosystem/task/my')
         page.wait_for_selector('.el-table', timeout=20000)
         page.wait_for_timeout(800)
         shot(page, 'my_task_list')

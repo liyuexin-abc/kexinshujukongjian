@@ -219,8 +219,8 @@ import { useSpaceStore } from '@/trustspace/store/space';
 import { useUserStore } from '@/store/modules/user';
 import { checkRole } from '@/utils/permission';
 import { fmtAmount, fmtTime, ratioClass, ratioText } from '@/trustspace/utils/format';
-import StatChart from '../cockpit/components/StatChart.vue';
-import { axisStyle as themeAxis, chartColors, wanFormatter } from '../cockpit/components/chartTheme';
+import StatChart from '@/trustspace/components/StatChart.vue';
+import { axisStyle as themeAxis, chartColors, wanFormatter } from '@/trustspace/components/chartTheme';
 
 defineOptions({ name: 'AnalysisScale' });
 

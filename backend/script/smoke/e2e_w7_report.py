@@ -294,7 +294,7 @@ def main():
 
         PHASE[0] = 'insight'
         print('== 8. 需求洞察页')
-        page.goto(a.base + '/eco-admin/demand/insight')
+        page.goto(a.base + '/ecosystem/demand/insight')
         page.wait_for_selector('.insight-page .summary-card', timeout=20000)
         page.wait_for_timeout(2500)
         assert page.locator('.page-head__title', has_text='需求洞察').count(), '未进入需求洞察页面'
@@ -313,7 +313,7 @@ def main():
 
         PHASE[0] = 'customer'
         print('== 9. P05 客户需求画像：列表 → 详情弹窗 → 查看完整联系人 → 立即刷新')
-        page.goto(a.base + '/eco-admin/demand/customer')
+        page.goto(a.base + '/ecosystem/demand/customer')
         page.wait_for_selector('.customer-page .el-table__row', timeout=20000)
         page.wait_for_timeout(1200)
         rows = page.locator('.customer-page .el-table__row')
@@ -353,7 +353,7 @@ def main():
 
         PHASE[0] = 'performance'
         print('== 10. P12 业绩分析：团队 → 渠道 Tab')
-        page.goto(a.base + '/eco-admin/crm/performance')
+        page.goto(a.base + '/ecosystem/crm/performance')
         page.wait_for_selector('.perf-page .perf-table', timeout=20000)
         page.wait_for_timeout(1500)
         page.locator('.perf-page .el-radio-button', has_text='本年').click()
@@ -371,13 +371,13 @@ def main():
 
         PHASE[0] = 'dashboard'
         print('== 11. P13 多维看板：行业维度下钻 → URL 带 industryCodes')
-        page.goto(a.base + '/eco-admin/crm/dashboard')
+        page.goto(a.base + '/ecosystem/crm/dashboard')
         page.wait_for_selector('.board-page .dim-table .el-table__row', timeout=20000)
         page.wait_for_timeout(1500)
         assert page.locator('.board-page .funnel__row').count() == 5, '漏斗非 5 级'
         shot(page, 'dashboard')
         page.locator('.board-page .dim-table .el-table__row').first.click()
-        page.wait_for_url('**/eco-admin/crm/opportunity**', timeout=10000)
+        page.wait_for_url('**/ecosystem/crm/opportunity**', timeout=10000)
         assert 'industryCodes=' in page.url and 'from=dashboard' in page.url, f'下钻 URL 缺参数：{page.url}'
         print('   下钻 →', page.url.split('?')[1])
         page.wait_for_timeout(1500)
@@ -386,7 +386,7 @@ def main():
 
         PHASE[0] = 'projectStat'
         print('== 12. P16 项目统计：下钻 + 导出 Excel 非空')
-        page.goto(a.base + '/eco-admin/crm/project-stat')
+        page.goto(a.base + '/ecosystem/crm/project-stat')
         page.wait_for_selector('.pstat-page .dim-table', timeout=20000)
         page.wait_for_timeout(1800)
         assert page.locator('.pstat-page .stat-card').count() == 4, '总览指标卡非 4 个'

@@ -167,8 +167,8 @@ import { useSpaceStore } from '@/trustspace/store/space';
 import { useUserStore } from '@/store/modules/user';
 import { checkPermi, checkRole } from '@/utils/permission';
 import { fmtAmount, ratioClass, ratioText } from '@/trustspace/utils/format';
-import StatChart from './components/StatChart.vue';
-import { axisStyle as themeAxis, chartColors, donutOption, wanFormatter } from './components/chartTheme';
+import StatChart from '@/trustspace/components/StatChart.vue';
+import { axisStyle as themeAxis, chartColors, donutOption, wanFormatter } from '@/trustspace/components/chartTheme';
 
 defineOptions({ name: 'AnalysisCockpit' });
 

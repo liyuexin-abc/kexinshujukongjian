@@ -6,6 +6,7 @@ import com.baomidou.dynamic.datasource.exception.CannotFindDataSourceException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.core.exception.ServiceException;
 import org.mybatis.spring.MyBatisSystemException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Mybatis异常处理器
+ * <p>
+ * 修改记录：2026-12-15 R12 根因为 ServiceException 时直出其 message（一期库只读拦截提示）
  *
  * @author 蚂蚁
  */
@@ -40,6 +43,11 @@ public class MybatisExceptionHandler {
         if (root instanceof NotLoginException) {
             log.error("请求地址'{}',认证失败'{}',无法访问系统资源", requestURI, root.getMessage());
             return R.fail(HttpStatus.HTTP_UNAUTHORIZED, "认证失败，无法访问系统资源");
+        }
+        // R12：一期库只读拦截（P1ReadOnlyInterceptor）抛出的 ServiceException 被 MyBatis 包装为 MyBatisSystemException，直出业务提示
+        if (root instanceof ServiceException se) {
+            log.warn("请求地址'{}', 业务异常'{}'", requestURI, se.getMessage());
+            return R.fail(se.getCode() == null ? HttpStatus.HTTP_INTERNAL_ERROR : se.getCode(), se.getMessage());
         }
         if (root instanceof CannotFindDataSourceException) {
             log.error("请求地址'{}', 未找到数据源", requestURI);

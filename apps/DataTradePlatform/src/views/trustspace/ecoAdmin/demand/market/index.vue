@@ -2,7 +2,7 @@
   标题：      ecoAdmin/demand/market/index.vue
   功能：      P03 需求超市（生态管理端 · 需求域）
   说明：      三页签：待认领（按本部门 owner_dept_id，管理员全量）/ 已认领 / 我认领的；卡片网格 + 认领（弹窗，067）/ 释放（原因必填）/ 驳回后重新发布；
-              认领成功后跳转需求库详情（/eco-admin/demand/library?demandId=）。数据来源 GET /trustspace/demand/market/list?tab=。
+              认领成功后跳转需求库详情（/ecosystem/demand/library?demandId=）。数据来源 GET /trustspace/demand/market/list?tab=。
               详情 = 超市脱敏视图（market/detail.vue，064/065）；「去跟进」进入需求库详情（library/detail.vue）。
               【阶段 2 UI】按墨刀 _materials/ui/modao/eco/064_P03-需求超市.png / 066 待认领 / 065 已认领 / 067 认领：ts-page → ts-page-head → 单张 ts-card--tabs
               （页签 → ts-filter 3 列 → 工具行「查询 重置 ｜ 卡片/表格」+ 右侧计数 → card-grid/obj-card 或 ts-table → 分页）→ 底部 ts-tip-bar 设计说明。

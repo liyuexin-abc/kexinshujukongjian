@@ -1,6 +1,6 @@
 <!--
   标题：      ecoAdmin/task/my/index.vue
-  功能：      伙伴侧「我的任务」（/eco-admin/task/my，角色 15 卖方 / 16 服务商）
+  功能：      伙伴侧「我的任务」（/ecosystem/task/my，角色 15 卖方 / 16 服务商）
   说明：      列出当前账号为受理人的任务；支持受理（ts:task:accept）、上传交付物并提交验收（ts:task:upload / ts:task:submit，版本累加）、
               转交给同伙伴其他账号或其他 ACTIVE 伙伴、查看详情 / 交付物版本 / 日志。接口 /trustspace/task/my 与动作接口。
               【R7 UI】无稿，参照 047_P20-任务协同.png 同骨架：ts-page → ts-page-head → 单张 ts-card--tabs（状态页签 + 竖排 ts-filter + 工具行 + ts-table + 分页）→ ts-tip-bar；

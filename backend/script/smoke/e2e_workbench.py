@@ -3,7 +3,7 @@
 """
 山西（太原）可信数据空间 · 二期 — 两端工作台浏览器级联调（Playwright / Chromium headless）
 用途：
-  ts_admin 登录 → /space-admin/workbench（指标卡 7 / 趋势图 / 待办 / 切周期 30D）→ /eco-admin/workbench（指标 9 / scope 标签 / 切 YEAR）
+  ts_admin 登录 → /space-admin/workbench（指标卡 7 / 趋势图 / 待办 / 切周期 30D）→ /ecosystem/workbench（指标 9 / scope 标签 / 切 YEAR）
   → ts_manager3 登录 → 空间工作台（本人空间 1003）→ 生态工作台（SELF）。
   每步截图到 shots/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 用法：python3 e2e_workbench.py [--base http://localhost:5177] [--redis-pwd trustspace123]
@@ -51,14 +51,14 @@ def main():
             page.keyboard.press('Escape'); page.wait_for_timeout(300)
 
         g.PHASE[0] = 'admin-eco-wb'
-        page.goto(a.base + '/eco-admin/workbench'); wait_cards(page, 9)
+        page.goto(a.base + '/ecosystem/workbench'); wait_cards(page, 9)
         assert page.locator('.stat-card').count() == 9, '生态工作台指标卡数'
         assert '全量数据' in page.locator('.page-head__title').inner_text(), 'scope 标签应为全量数据'
         g.shot(page, 'eco_wb_admin'); steps += 1
         page.get_by_text('本年', exact=True).click(); page.wait_for_timeout(1500); g.shot(page, 'eco_wb_year'); steps += 1
-        # 指标卡跳转：点击「待认领需求」应路由到 /eco-admin/demand/library（目标为占位页也应不报错）
+        # 指标卡跳转：点击「待认领需求」应路由到 /ecosystem/demand/library（目标为占位页也应不报错）
         page.get_by_text('待认领需求').first.click(); page.wait_for_timeout(1200)
-        assert '/eco-admin/demand' in page.url, f'指标卡跳转失败 {page.url}'
+        assert '/ecosystem/demand' in page.url, f'指标卡跳转失败 {page.url}'
         g.shot(page, 'eco_wb_jump'); steps += 1
 
         # ---- ts_manager3（纯客户经理）
@@ -70,7 +70,7 @@ def main():
         assert '医疗' in t or 'MED' in t or '物流' in t or 'LOG' in t, f'客户经理默认空间异常：{t}'
         g.shot(page, 'space_wb_mgr'); steps += 1
         g.PHASE[0] = 'mgr-eco-wb'
-        page.goto(a.base + '/eco-admin/workbench'); wait_cards(page, 9)
+        page.goto(a.base + '/ecosystem/workbench'); wait_cards(page, 9)
         assert '本人数据' in page.locator('.page-head__title').inner_text(), 'scope 应为本人数据'
         g.shot(page, 'eco_wb_mgr'); steps += 1
         br.close()

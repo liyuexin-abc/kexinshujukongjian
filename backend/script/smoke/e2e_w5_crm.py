@@ -107,7 +107,7 @@ def main():
             PHASE[0] = 'login'
             print('== 1. ts_admin 登录 → 线索管理')
             login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
-            page.goto(a.base + '/eco-admin/crm/clue')
+            page.goto(a.base + '/ecosystem/crm/clue')
             page.wait_for_selector('.el-table', timeout=20000)
             page.wait_for_timeout(1000)
             shot(page, 'clue_list')
@@ -209,7 +209,7 @@ def main():
 
             PHASE[0] = 'board-drag'
             print('== 6. 商机看板拖拽 → 需求确认')
-            page.goto(a.base + '/eco-admin/crm/opportunity?view=board')
+            page.goto(a.base + '/ecosystem/crm/opportunity?view=board')
             page.wait_for_selector('.board', timeout=20000)
             page.wait_for_timeout(1200)
             shot(page, 'opp_board')
@@ -264,7 +264,7 @@ def main():
             PHASE[0] = 'verify'
             print('== 8. F-17 默认列表不含 WON →「已赢单」页签显示 + 项目自动生成')
             page.keyboard.press('Escape')
-            page.goto(a.base + '/eco-admin/crm/opportunity')
+            page.goto(a.base + '/ecosystem/crm/opportunity')
             page.wait_for_selector('.el-table', timeout=20000)
             page.locator('.query-card input').first.fill(TAG)
             page.locator('.query-card button', has_text='查询').click()
@@ -284,7 +284,7 @@ def main():
 
             PHASE[0] = 'opp-drill'
             print('== 9. W7 下钻参数：?stageList=NEGOTIATE 打开商机列表 → 结果全为商务谈判')
-            page.goto(a.base + '/eco-admin/crm/opportunity?stageList=NEGOTIATE&industryCodes=')
+            page.goto(a.base + '/ecosystem/crm/opportunity?stageList=NEGOTIATE&industryCodes=')
             page.wait_for_selector('.el-table', timeout=20000)
             page.wait_for_timeout(1500)
             shot(page, 'opp_list_drill_negotiate')
@@ -301,7 +301,7 @@ def main():
 
             PHASE[0] = 'project-scan'
             print('== 10. 项目管理：ts_admin 点「超期扫描」→ 成功提示（同日幂等）')
-            page.goto(a.base + '/eco-admin/crm/project')
+            page.goto(a.base + '/ecosystem/crm/project')
             page.wait_for_selector('.el-table', timeout=20000)
             page.wait_for_timeout(800)
             scan_btn = page.locator('.page-head button', has_text='超期扫描')
@@ -317,7 +317,7 @@ def main():
 
             PHASE[0] = 'project-weekly'
             print('== 11. 项目管理：进入项目填周报')
-            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}&tab=weekly')
+            page.goto(a.base + f'/ecosystem/crm/project?projectId={project_id}&tab=weekly')
             pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             assert '待启动' in pdr.inner_text(), '项目初始状态不是待启动'
@@ -382,7 +382,7 @@ def main():
             page.keyboard.press('Escape')
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_leader', 'admin123')
-            page.goto(a.base + '/eco-admin/crm/acceptance')
+            page.goto(a.base + '/ecosystem/crm/acceptance')
             page.wait_for_selector('.el-table', timeout=20000)
             page.wait_for_timeout(1200)
             shot(page, 'acceptance_queue')
@@ -407,7 +407,7 @@ def main():
             print('== 15. 负责人发起结项 → ts_leader 确认结项')
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
-            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
+            page.goto(a.base + f'/ecosystem/crm/project?projectId={project_id}')
             pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             assert '已交付' in pdr.inner_text(), '负责人视角状态不是已交付'
@@ -421,7 +421,7 @@ def main():
             page.keyboard.press('Escape')
             logout(page, a.base)
             login(page, a.base, a.redis_pwd, 'ts_leader', 'admin123')
-            page.goto(a.base + f'/eco-admin/crm/acceptance?projectId={project_id}')
+            page.goto(a.base + f'/ecosystem/crm/acceptance?projectId={project_id}')
             page.wait_for_selector('.el-dialog', timeout=20000)
             page.wait_for_timeout(1000)
             cdlg3 = page.locator('.el-dialog').last
@@ -437,7 +437,7 @@ def main():
 
             PHASE[0] = 'readonly'
             print('== 16. 结项后项目详情只读')
-            page.goto(a.base + f'/eco-admin/crm/project?projectId={project_id}')
+            page.goto(a.base + f'/ecosystem/crm/project?projectId={project_id}')
             pdr = dialog_of(page, '项目编号')
             page.wait_for_timeout(1000)
             shot(page, 'project_closed_readonly')
@@ -445,7 +445,7 @@ def main():
             assert '已结项' in txt and '（只读）' in txt, '结项后未显示只读'
             assert pdr.locator('.el-dialog__footer button', has_text='编辑').count() == 0, '只读态仍显示编辑按钮'
             assert pdr.locator('.weekly-card').count() == 0, '只读态仍显示周报表单'
-            page.goto(a.base + '/eco-admin/crm/acceptance')
+            page.goto(a.base + '/ecosystem/crm/acceptance')
             page.wait_for_selector('.el-table', timeout=20000)
             page.locator('.stat-card', has_text='已结项').click()
             page.wait_for_timeout(1200)

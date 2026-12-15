@@ -148,7 +148,7 @@ import type { MetricVo, SpaceWorkbenchVo, TsTodoVo, WorkbenchPeriod } from '@/tr
 import { industryOf, pillClass, todoTypeLabel } from '@/trustspace/enums';
 import { useSpaceStore } from '@/trustspace/store/space';
 import { ADMIN_ENDS, accessibleAdminEnds } from '@/trustspace/utils/adminEnd';
-import TodoList from '@/views/trustspace/spaceAdmin/common/TodoList.vue';
+import TodoList from '@/trustspace/components/TodoList.vue';
 import { checkPermi } from '@/utils/permission';
 import { useUserStore } from '@/store/modules/user';
 import { fmtAmount, fmtTime, ratioClass, ratioText } from '@/trustspace/utils/format';

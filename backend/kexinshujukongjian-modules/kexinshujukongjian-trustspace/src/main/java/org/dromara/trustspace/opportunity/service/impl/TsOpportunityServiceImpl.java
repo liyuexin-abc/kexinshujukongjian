@@ -63,7 +63,7 @@ public class TsOpportunityServiceImpl implements ITsOpportunityService {
     private static final String ROLE_ASSIST = "ASSIST";
     private static final int MAX_MEMBERS = 5;
     private static final int BOARD_LIMIT_PER_STAGE = 100;
-    private static final String ROUTE_OPP = "/eco-admin/crm/opportunity";
+    private static final String ROUTE_OPP = "/ecosystem/crm/opportunity";
     private static final Set<String> LOSE_REASONS = Set.of("PRICE", "MISMATCH", "BUDGET_CANCEL", "COMPETITOR", "OTHER");
     private static final Set<String> ORDER_WHITELIST = Set.of("expectedAmount", "weightedAmount", "expectedSignDate", "stage", "createTime", "lastPushTime");
 

@@ -631,7 +631,7 @@ def gen_partner():
                 to_status='REJECTED', opinion='营业执照经营范围不含数据服务，请补充说明', operator_id=1001, operator_name='李明', operate_time=t + timedelta(hours=20))
         if st == 'PENDING':
             ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=SPACES[code], end_type='ECO', todo_type='PARTNER_APPLY', title=f'「{name}」入驻申请待审核',
-                biz_type='PARTNER_APPLY', biz_id=aid, biz_no=ano, route_path='/eco-admin/partner/apply', perms='ts:partnerApply:approve', assignee_type='ROLE',
+                biz_type='PARTNER_APPLY', biz_id=aid, biz_no=ano, route_path='/ecosystem/partner/apply', perms='ts:partnerApply:approve', assignee_type='ROLE',
                 assignee_id='ts_admin', submitter_id=mgr, priority='MEDIUM', status='PENDING', done_by=None, done_time=None, **audit(mgr, UDEPT[mgr], t))
 
 
@@ -690,7 +690,7 @@ def gen_message():
         t = days_ago(R.randint(0, 20))
         ins('ts_message', message_id=mid, space_id=SPACES[code] if code else None, msg_type=mt, title=title, content=content, sender_id=1001 if mt in ('NOTICE', 'PLATFORM') else None,
             sender_name='李明' if mt in ('NOTICE', 'PLATFORM') else '系统', biz_type=None, biz_id=None,
-            route_path={'TASK_REMIND': '/eco-admin/task/my', 'AUDIT_RESULT': '/space-admin/shelf/apply', 'DEMAND_MATCH': '/space-admin/demand/list'}.get(mt),
+            route_path={'TASK_REMIND': '/ecosystem/task/my', 'AUDIT_RESULT': '/space-admin/shelf/apply', 'DEMAND_MATCH': '/space-admin/demand/list'}.get(mt),
             target_type=tt, target_ids=tids, send_time=t, del_flag='0', create_by=1001, create_time=t)
         targets = [int(x) for x in tids.split(',')] if tt == 'USER' else ([u[0] for u in USERS] if tt in ('ALL', 'SPACE') else [u[0] for u in USERS if u[3] in (11, 13, 14)])
         for u in targets:
@@ -756,11 +756,11 @@ def gen_task():
                 ins('ts_task_log', log_id=IDS.next('tlog', 99000), task_id=tid, action=act, content=content, operator_id=op, operator_name=UNAME.get(op, partner[1]), operate_time=t)
             if st == 'PENDING_ACCEPTANCE':
                 ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='ECO', todo_type='TASK_ACCEPTANCE', title=f'任务「{title}」待验收', biz_type='TASK', biz_id=tid,
-                    biz_no=tno, route_path='/eco-admin/task/list', perms='ts:task:acceptance', assignee_type='USER', assignee_id=str(assigner), submitter_id=recv_uid,
+                    biz_no=tno, route_path='/ecosystem/task/list', perms='ts:task:acceptance', assignee_type='USER', assignee_id=str(assigner), submitter_id=recv_uid,
                     priority='HIGH', status='PENDING', done_by=None, done_time=None, **audit(assigner, UDEPT[assigner], sub))
             if st == 'PENDING_ACCEPT' and partner[6]:
                 ins('ts_todo', todo_id=IDS.next('todo', 50000), space_id=sp, end_type='ECO', todo_type='TASK_ACCEPT', title=f'新任务「{title}」待受理', biz_type='TASK', biz_id=tid,
-                    biz_no=tno, route_path='/eco-admin/task/my', perms='ts:task:accept', assignee_type='USER', assignee_id=str(partner[6]), submitter_id=assigner,
+                    biz_no=tno, route_path='/ecosystem/task/my', perms='ts:task:accept', assignee_type='USER', assignee_id=str(partner[6]), submitter_id=assigner,
                     priority='MEDIUM', status='PENDING', done_by=None, done_time=None, **audit(assigner, UDEPT[assigner], created))
 
 

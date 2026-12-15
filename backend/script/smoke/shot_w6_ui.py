@@ -19,7 +19,7 @@ PAGES = {
     'cockpit': ('/space-admin/analysis/cockpit', '.cockpit-page .stat-card__value'),
     'topic': ('/space-admin/analysis/topic', '.topic-page .el-table__row'),
     'scale': ('/space-admin/analysis/scale', '.scale-page .stat-card__value'),
-    'dashboard': ('/eco-admin/crm/dashboard', '.board-page .el-table__row'),
+    'dashboard': ('/ecosystem/crm/dashboard', '.board-page .el-table__row'),
 }
 
 

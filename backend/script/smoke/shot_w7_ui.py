@@ -20,10 +20,10 @@ SHOTS = os.path.join(os.path.dirname(__file__), 'shots', 'w7-ui')
 # 路由 → (截图文件名, 等待的选择器, 打开弹窗的附加动作名)
 PAGES = {
     'report': ('/space-admin/analysis/report', 'space-admin_analysis_report', '.report-page .el-table__row'),
-    'insight': ('/eco-admin/demand/insight', 'eco-admin_demand_insight', '.insight-page canvas'),
-    'customer': ('/eco-admin/demand/customer', 'eco-admin_demand_customer', '.customer-page .el-table__row'),
-    'performance': ('/eco-admin/crm/performance', 'eco-admin_crm_performance', '.perf-page .perf-table .el-table__row'),
-    'projectStat': ('/eco-admin/crm/project-stat', 'eco-admin_crm_project-stat', '.pstat-page .stat-card'),
+    'insight': ('/ecosystem/demand/insight', 'ecosystem_demand_insight', '.insight-page canvas'),
+    'customer': ('/ecosystem/demand/customer', 'ecosystem_demand_customer', '.customer-page .el-table__row'),
+    'performance': ('/ecosystem/crm/performance', 'ecosystem_crm_performance', '.perf-page .perf-table .el-table__row'),
+    'projectStat': ('/ecosystem/crm/project-stat', 'ecosystem_crm_project-stat', '.pstat-page .stat-card'),
 }
 
 

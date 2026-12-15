@@ -264,3 +264,8 @@ justauth:
       client-id: 10**********6
       client-secret: 1f7d08**********5b7**********29e
       redirect-uri: ${justauth.address}/social-callback?source=gitea
+
+# R12：沙盒 / CI 用二期后端代替一期后端时，为一期前端守卫提供占位接口 /data-trade/user/status、/companyAuthApply/needSupply（见 Phase1DevShimController）。测试 / 生产不配置
+trustspace:
+  phase1:
+    dev-shim: true

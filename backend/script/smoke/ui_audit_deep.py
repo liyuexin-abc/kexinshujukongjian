@@ -315,7 +315,7 @@ class Deep:
         self.out.append(rec)
         self.log(f"  [view@{depth}] {ctx_name} mode={m.get('modeFs')} min={m.get('minFs')} main {ms.get('sh')}/{ms.get('ch')} {ms.get('oy')} cut={len(m.get('cutContainers', []))} {','.join(flag)}")
         if depth >= 3: return
-        root = '.app-main' if '/space-admin' in self.page.url or '/eco-admin' in self.page.url else '.space-portal'
+        root = '.app-main' if '/space-admin' in self.page.url or '/ecosystem' in self.page.url else '.space-portal'
         trigs = [t for t in self.triggers(root) if not SKIP_TXT.match(t['txt']) and not SKIP_INNER.match(t['txt'])][:self.a.max_inner]
         url0 = self.page.url
         for t in trigs:
@@ -350,7 +350,7 @@ class Deep:
             self.page.goto(url); self.page.wait_for_timeout(3000)
         self.page.wait_for_timeout(1500)
         self.close_all()
-        is_admin = path.startswith(('space-admin', 'eco-admin'))
+        is_admin = path.startswith(('space-admin', 'ecosystem'))
         root = '.app-main' if is_admin else '.space-portal'
         sig0 = self.page.evaluate(MAIN_SIG_JS)
         done_keys = set()

@@ -9,7 +9,7 @@
   → ts_admin 审核通过两条 → ts_manager1 列表认领 → 详情添加跟进（ts-timeline）→ 需求匹配（分数 + 理由）→ 引用方案
   → 转为线索（F-17：默认列表排除、「已转化」页签可见、超市排除）
   → P03 需求超市：ts_manager1 只见一部待认领 → ts_manager2 认领 → ts_manager1 不可再认领 / 释放他人被拒 → ts_manager2 释放自己成功
-  → P07 知识体系：发布知识 → 置顶 → 详情页路由 /eco-admin/support/knowledge/:id → P06 能力库联系留痕。
+  → P07 知识体系：发布知识 → 置顶 → 详情页路由 /ecosystem/support/knowledge/:id → P06 能力库联系留痕。
   每步截图到 shots/w4/，收集 console error / 页面异常 / 失败请求，任一出现即判失败。
 用法：python3 e2e_w4_demand.py [--base http://localhost:5177] [--redis-pwd trustspace123]
 前置：前端 dev server(5177) 与后端(8080) 已启动；验证码通过 redis-cli 直读。
@@ -67,7 +67,7 @@ def main():
 
         def create_demand(dname, industry, dtype, desc, with_contact=False):
             """P02 录入客户需求弹窗 → 录入并进入待认领（F-12：此时未发布，仅录入人可见、不可认领）"""
-            page.goto(a.base + '/eco-admin/demand/library?action=create')
+            page.goto(a.base + '/ecosystem/demand/library?action=create')
             page.wait_for_selector('.el-dialog', timeout=20000)
             page.wait_for_timeout(800)
             dlg = page.locator('.el-dialog').last
@@ -161,7 +161,7 @@ def main():
         print('== 3. 管理员需求库可见审核中 → W1 P06 驳回（意见必填）')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_admin', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/library')
+        page.goto(a.base + '/ecosystem/demand/library')
         page.wait_for_selector('.el-table', timeout=20000)
         page.wait_for_timeout(1000)
         row = find_row(name)
@@ -176,7 +176,7 @@ def main():
         print('== 4. ts_manager1 在 P03 超市（待认领页签，创建人可见未发布需求）看到驳回原因 → 重新发布；录入第二条并发布')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/market?tab=UNCLAIMED')
+        page.goto(a.base + '/ecosystem/demand/market?tab=UNCLAIMED')
         page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
         page.wait_for_timeout(800)
         card = page.locator('.obj-card', has_text=name).first
@@ -213,7 +213,7 @@ def main():
         print('== 6. ts_manager1 列表认领（shelf ON）')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/library')
+        page.goto(a.base + '/ecosystem/demand/library')
         page.wait_for_selector('.el-table', timeout=20000)
         page.wait_for_timeout(1000)
         row = find_row(name)
@@ -306,7 +306,7 @@ def main():
 
         PHASE[0] = 'market-m1'
         print('== 10. P03 需求超市：一部只见一部待认领（第二条已上架可认领）')
-        page.goto(a.base + '/eco-admin/demand/market')
+        page.goto(a.base + '/ecosystem/demand/market')
         page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
         page.wait_for_timeout(800)
         shot(page, 'market_m1_unclaimed')
@@ -323,7 +323,7 @@ def main():
         print('== 11. ts_manager2 认领 → 跳转需求库详情')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/market')
+        page.goto(a.base + '/ecosystem/demand/market')
         page.wait_for_selector('.obj-card', timeout=20000)
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
@@ -332,7 +332,7 @@ def main():
         page.wait_for_timeout(300)
         shot(page, 'market_claim_dialog')
         page.locator('.demand-claim-dialog .el-dialog__footer button', has_text='确认认领').click()
-        page.wait_for_url(lambda u: '/eco-admin/demand/library' in u and 'demandId=' in u, timeout=15000)
+        page.wait_for_url(lambda u: '/ecosystem/demand/library' in u and 'demandId=' in u, timeout=15000)
         page.wait_for_selector('.demand-detail-dialog', timeout=10000)
         page.wait_for_timeout(800)
         shot(page, 'market_m2_claimed_detail')
@@ -344,7 +344,7 @@ def main():
         print('== 12. ts_manager1 不可再认领、释放他人被拒')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager1', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/market?tab=CLAIMED')
+        page.goto(a.base + '/ecosystem/demand/market?tab=CLAIMED')
         page.wait_for_selector('.obj-card, .empty-tip', timeout=20000)
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
@@ -365,7 +365,7 @@ def main():
         print('== 13. ts_manager2 释放自己认领成功')
         logout(page, a.base)
         login(page, a.base, a.redis_pwd, 'ts_manager2', 'admin123')
-        page.goto(a.base + '/eco-admin/demand/market?tab=MINE')
+        page.goto(a.base + '/ecosystem/demand/market?tab=MINE')
         page.wait_for_selector('.obj-card', timeout=20000)
         page.wait_for_timeout(600)
         card = page.locator('.obj-card', has_text=name2).first
@@ -375,7 +375,7 @@ def main():
         page.locator('.el-message-box button', has_text='确定').click()
         page.wait_for_timeout(1500)
         shot(page, 'market_m2_released')
-        page.goto(a.base + '/eco-admin/demand/market?tab=UNCLAIMED')
+        page.goto(a.base + '/ecosystem/demand/market?tab=UNCLAIMED')
         page.wait_for_selector('.obj-card', timeout=20000)
         page.wait_for_timeout(600)
         assert page.locator('.obj-card', has_text=name2).count(), '释放后未回到待认领'
@@ -384,7 +384,7 @@ def main():
         PHASE[0] = 'knowledge'
         print('== 14. P07 知识体系：发布 → 置顶 → 详情路由页')
         ktitle = f'E2E政策解读{suffix}'
-        page.goto(a.base + '/eco-admin/support/knowledge?action=create')
+        page.goto(a.base + '/ecosystem/support/knowledge?action=create')
         page.wait_for_selector('.el-dialog', timeout=20000)
         page.wait_for_timeout(1200)
         kd = page.locator('.el-dialog').last
@@ -429,16 +429,16 @@ def main():
         drawer = page.locator('.knowledge-detail-dialog').last
         assert 'E2E 政策正文' in drawer.inner_text(), '详情未显示正文'
         drawer.locator('button', has_text='独立页面').click()
-        page.wait_for_url(lambda u: '/eco-admin/support/knowledge/' in u, timeout=10000)
+        page.wait_for_url(lambda u: '/ecosystem/support/knowledge/' in u, timeout=10000)
         page.wait_for_timeout(1000)
         shot(page, 'knowledge_detail_page')
         body = page.inner_text('body')
         assert ktitle in body and '阅读' in body, '知识详情路由页渲染异常'
-        print('   知识详情路由页 OK:', page.url.split('/eco-admin')[1])
+        print('   知识详情路由页 OK:', page.url.split('/ecosystem')[1])
 
         PHASE[0] = 'capability'
         print('== 15. P06 能力资源库：来源页签 + 联系留痕')
-        page.goto(a.base + '/eco-admin/support/capability?capSource=')
+        page.goto(a.base + '/ecosystem/support/capability?capSource=')
         page.wait_for_selector('.table-card .el-table__row', timeout=20000)
         page.wait_for_timeout(600)
         # UI R6（墨刀 073/074 为表格）：默认表格视图，切到「卡片」后沿用 .obj-card 断言

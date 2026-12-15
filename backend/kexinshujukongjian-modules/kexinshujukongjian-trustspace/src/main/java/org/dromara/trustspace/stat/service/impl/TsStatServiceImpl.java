@@ -139,7 +139,7 @@ public class TsStatServiceImpl implements ITsStatService {
             }
             vo.setSpaceCount(1);
         }
-        String demandRoute = "/eco-admin/demand/library" + (industry == null ? "" : "?industryCodes=" + industry);
+        String demandRoute = "/ecosystem/demand/library" + (industry == null ? "" : "?industryCodes=" + industry);
         // 第 8 卡 在跟商机（台账 W6-R2-2）：stage 非终态（WON / LOST）且未删除；当期 / 上期按 create_time 落周期
         long oppCur = openOpportunities(spaceId, pr.getStart(), pr.getEnd());
         long oppPrev = openOpportunities(spaceId, ps, pe);
@@ -151,7 +151,7 @@ public class TsStatServiceImpl implements ITsStatService {
             TsStatMetricVo.of("newPartners", "新增伙伴", cur.getNewPartners(), prev.getNewPartners(), "COUNT", "/space-admin/eco/partner", "ts:partner:list"),
             TsStatMetricVo.of("newSolutions", "新增方案", cur.getNewSolutions(), prev.getNewSolutions(), "COUNT", "/space-admin/reslib/solution", "ts:solution:list"),
             TsStatMetricVo.of("visitCount", "访问量", cur.getVisitCount(), prev.getVisitCount(), "COUNT", null, null),
-            TsStatMetricVo.of("openOpportunities", "在跟商机", oppCur, oppPrev, "COUNT", "/eco-admin/crm/opportunity", "ts:opportunity:list")
+            TsStatMetricVo.of("openOpportunities", "在跟商机", oppCur, oppPrev, "COUNT", "/ecosystem/crm/opportunity", "ts:opportunity:list")
         ));
         return vo;
     }

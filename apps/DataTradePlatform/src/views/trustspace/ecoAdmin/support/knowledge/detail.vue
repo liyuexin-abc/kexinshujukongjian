@@ -1,7 +1,7 @@
 <!--
   标题：      ecoAdmin/support/knowledge/detail.vue
   功能：      知识详情（P07 弹窗态 / P08·P09 政策法规详情二级页态）
-  说明：      有 knowledgeId 属性时为弹窗（index.vue 内嵌）；作为路由页 /eco-admin/support/knowledge/:id 使用时取 route.params.id 渲染整页。
+  说明：      有 knowledgeId 属性时为弹窗（index.vue 内嵌）；作为路由页 /ecosystem/support/knowledge/:id 使用时取 route.params.id 渲染整页。
               打开即调 GET /trustspace/knowledge/{id}（后端阅读量 +1 并写 ts_visit_log KNOWLEDGE）；正文区块见 content.vue。
               【阶段 2 UI】按墨刀 087_P09-政策法规详情二级页：ts-page → ts-page-head（标题 22/600 + 元信息 13 灰 ｜ 右「< 返回知识库」「下载全文」）
               → ts-two-col（左 ts-card 正文 max-width 960 居中；右 ts-card「解读摘要」「重点条款提示」「附件 / 操作」）。弹窗态 el-drawer → ts-dialog--lg.knowledge-detail-dialog。
