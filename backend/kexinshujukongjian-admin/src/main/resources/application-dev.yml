@@ -32,6 +32,20 @@ spring:
           url: jdbc:postgresql://${TS_DB_HOST:localhost}:${TS_DB_PORT:5432}/${TS_DB_NAME:trustspace}?useUnicode=true&characterEncoding=utf8&useSSL=false&autoReconnect=true&reWriteBatchedInserts=true&stringtype=unspecified
           username: ${TS_DB_USER:trustspace}
           password: ${TS_DB_PASSWORD:trustspace123}
+        # 一期库（R12 双数据源）：二期只读。sys_user / sys_dept / sys_role / sys_menu / sys_dict_* / 用户角色关系 与 一期业务表
+        # （data_product / data_resource / trader_order / dt_* 等）均在此库；开发环境指向一期模拟库 trustspace_p1，测试 / 生产指向一期真实库。
+        # 写操作一律经一期 API（docs/13 D2）；连接级只读 + 会话级 default_transaction_read_only 双重保险。
+        p1:
+          type: ${spring.datasource.type}
+          driverClassName: org.postgresql.Driver
+          url: jdbc:postgresql://${TS_P1_DB_HOST:localhost}:${TS_P1_DB_PORT:5432}/${TS_P1_DB_NAME:trustspace_p1}?useUnicode=true&characterEncoding=utf8&useSSL=false&autoReconnect=true&stringtype=unspecified
+          username: ${TS_P1_DB_USER:trustspace}
+          password: ${TS_P1_DB_PASSWORD:trustspace123}
+          hikari:
+            read-only: true
+            connection-init-sql: set default_transaction_read_only = on
+            max-pool-size: 10
+            min-idle: 2
 #        # 从库数据源
 #        slave:
 #          lazy: true

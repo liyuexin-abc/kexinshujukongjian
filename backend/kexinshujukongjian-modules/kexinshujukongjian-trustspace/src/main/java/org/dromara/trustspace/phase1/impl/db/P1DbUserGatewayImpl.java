@@ -1,10 +1,10 @@
-package org.dromara.trustspace.phase1.impl.local;
+package org.dromara.trustspace.phase1.impl.db;
 
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.trustspace.phase1.dto.P1UserDTO;
 import org.dromara.trustspace.phase1.gateway.Phase1UserGateway;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -12,18 +12,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 一期用户适配 · 本地实现（读 RuoYi sys_user / sys_dept）
+ * 一期用户适配 · 一期库只读实现（R12：sys_user / sys_dept 已迁至一期库 p1）
  * <p>
- * 版本：v2.0.0-m0  创建：AI研发  日期：2026-12-11
+ * 版本：v2.1.0  创建：AI研发（架构师）  日期：2026-12-15
  *
  * @author 蚂蚁
  */
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "trustspace.phase1", name = "mode", havingValue = "local", matchIfMissing = true)
-public class LocalUserGatewayImpl implements Phase1UserGateway {
+public class P1DbUserGatewayImpl implements Phase1UserGateway {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final @Qualifier("p1JdbcTemplate") JdbcTemplate p1;
 
     private static final String BASE = "select u.user_id, u.user_name, u.nick_name, u.phonenumber, u.dept_id, d.dept_name "
         + "from sys_user u left join sys_dept d on d.dept_id = u.dept_id where u.del_flag = '0' and u.status = '0' ";
@@ -44,13 +43,13 @@ public class LocalUserGatewayImpl implements Phase1UserGateway {
             args.add(deptId);
         }
         sql.append("order by u.user_id limit 50");
-        return jdbcTemplate.query(sql.toString(), (rs, i) -> map(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+        return p1.query(sql.toString(), (rs, i) -> map(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
             rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6)), args.toArray());
     }
 
     @Override
     public P1UserDTO getById(Long userId) {
-        List<P1UserDTO> list = jdbcTemplate.query(BASE + "and u.user_id = ?", (rs, i) -> map(rs.getLong(1), rs.getString(2), rs.getString(3),
+        List<P1UserDTO> list = p1.query(BASE + "and u.user_id = ?", (rs, i) -> map(rs.getLong(1), rs.getString(2), rs.getString(3),
             rs.getString(4), rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6)), userId);
         return list.isEmpty() ? null : list.get(0);
     }
@@ -60,7 +59,7 @@ public class LocalUserGatewayImpl implements Phase1UserGateway {
         return getById(userId) != null;
     }
 
-    private P1UserDTO map(Long id, String userName, String nick, String phone, Long deptId, String deptName) {
+    private static P1UserDTO map(Long id, String userName, String nick, String phone, Long deptId, String deptName) {
         P1UserDTO d = new P1UserDTO();
         d.setUserId(id);
         d.setUserName(userName);

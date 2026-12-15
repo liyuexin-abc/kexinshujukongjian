@@ -186,8 +186,23 @@ api-decrypt:
 # 可信数据空间二期自定义配置
 trustspace:
   phase1:
-    # 一期数据接入模式：local 读取本库 ts_p1_* 镜像表 / remote 调用一期接口（二期暂未实现）
-    mode: local
+    # Gateway 实现切换（R12 过渡期）：local = 读本库 ts_p1_* 镜像（种子迁移完成前默认）；p1 = 读一期库（API 优先、p1 只读兜底）。R12 收口后删除 local 与 ts_p1_*
+    gateway: ${TS_P1_GATEWAY:local}
+    # 一期数据接入（R12，docs/13 D1/D2）
+    #   db：一期库只读数据源 p1（开发 = 模拟库 trustspace_p1；测试 / 生产 = 一期真实库）—— 查询兜底
+    #   api：一期后端 HTTP 接口（优先；读写皆可）。enabled=true 时查询先走 API，失败 / 未配置回退 p1；写操作只走 API
+    api:
+      enabled: ${TS_P1_API_ENABLED:false}
+      base-url: ${TS_P1_API_BASE:http://localhost:8081}
+      # 调用一期接口时透传当前请求的 Authorization / clientid（与一期共用登录态）
+      client-id: ${TS_P1_CLIENT_ID:e5cd7e4891bf95d1d19206ce24a7b32e}
+      connect-timeout-ms: 3000
+      read-timeout-ms: 8000
+    auth:
+      # 登录态复用模式（docs/13 D1）：
+      #   shared：与一期共用 Redis + sa-token 配置（token-name / jwt-secret-key / client-id 一致），二期直接读一期写入的会话（默认）
+      #   remote：二期收到未知 token 时调用一期 GET /user/getInfo 校验并在本地建立同 token 会话（不共 Redis 时使用）
+      mode: ${TS_P1_AUTH_MODE:shared}
   report:
     # 报告文件存储：local 写 ./logs/report/（dev / CI，沙盒无 MinIO）/ oss 经 ISysOssService 上传并落 ts_report.oss_id（prod 必须 oss）
     store: ${TS_REPORT_STORE:local}

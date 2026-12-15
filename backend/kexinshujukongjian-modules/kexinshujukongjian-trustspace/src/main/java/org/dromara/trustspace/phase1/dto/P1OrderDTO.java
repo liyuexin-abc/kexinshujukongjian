@@ -1,8 +1,6 @@
 package org.dromara.trustspace.phase1.dto;
 
-import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
-import org.dromara.trustspace.phase1.domain.TsP1Order;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -17,7 +15,6 @@ import java.util.Date;
  * @author 蚂蚁
  */
 @Data
-@AutoMapper(target = TsP1Order.class)
 public class P1OrderDTO implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;

@@ -35,6 +35,18 @@ spring:
           url: jdbc:postgresql://${TS_DB_HOST:localhost}:${TS_DB_PORT:5432}/${TS_DB_NAME:trustspace}?useUnicode=true&characterEncoding=utf8&useSSL=false&autoReconnect=true&reWriteBatchedInserts=true&stringtype=unspecified
           username: ${TS_DB_USER:trustspace}
           password: ${TS_DB_PASSWORD:trustspace123}
+        # 一期库（R12 双数据源，只读；写操作一律经一期 API）—— 请按环境填写一期库连接
+        p1:
+          type: ${spring.datasource.type}
+          driverClassName: ${TS_P1_DB_DRIVER:org.postgresql.Driver}
+          url: ${TS_P1_DB_URL:jdbc:postgresql://localhost:5432/trustspace_p1?useUnicode=true&characterEncoding=utf8&useSSL=false&stringtype=unspecified}
+          username: ${TS_P1_DB_USER:trustspace}
+          password: ${TS_P1_DB_PASSWORD:trustspace123}
+          hikari:
+            read-only: true
+            connection-init-sql: set default_transaction_read_only = on
+            max-pool-size: 10
+            min-idle: 2
 #        # 从库数据源
 #        slave:
 #          lazy: true
