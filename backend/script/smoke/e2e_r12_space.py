@@ -9,7 +9,7 @@
     2. 运营中心 /space-admin/space/operation-center（切换空间后概览卡刷新）
     3. 上架管理 /space-admin/shelf/manage（发起上架 → 候选弹窗打开 / 关闭；在架行 → 下架弹窗打开 / 关闭）
     4. 门户配置 /space-admin/space/portal-config
-    5. 经营分析 /space-admin/analysis/cockpit
+    5. 经营分析 /space-admin/analysis/cockpit；5b. 顶条消息铃铛 → /space-admin/eco/message
   另对 5 个二级目录（space / shelf / reslib / eco / analysis）各进入 1 页断言 SpaceShell 空间切换器均可用。
   每步截图到 shots/r12_space/，收集 console error / 页面异常 / 失败请求（/dev-api/ 与 /ts-api/），任一出现即判失败。只读链路，无脏数据，可重复运行。
 前置：pnpm dev:platform(5174) 与后端(8080) 已启动；项目库已导入 04_menu_role.sql（WB 的一期库菜单合入前过渡）；验证码经 redis-cli 直读。
@@ -19,14 +19,18 @@
 """
 import argparse
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e2e_golden_sample import ERRORS, PHASE, login  # noqa: E402
+from e2e_golden_sample import ERRORS, PHASE  # noqa: E402
 import e2e_golden_sample as golden  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots', 'r12_space')
+# 一期外壳（不可改）在沙盒无一期后端时的已知噪音：Navbar StationMessageCenter 调一期 /data-trade/message/unread-count，
+# 二期 dev shim 未提供 → console.error('[未读消息数获取失败]')。与迁入页面无关，白名单忽略；shim 补齐后可删（已报架构师）。
+IGNORE_PATTERNS = ['favicon', '[未读消息数获取失败]']
 ROOT = '/space-admin'
 # 5 个二级目录各取 1 页：验收「SpaceShell 在 5 个二级目录下均正常切换空间」
 SHELL_PAGES = [
@@ -36,6 +40,37 @@ SHELL_PAGES = [
     ('eco', '/eco/partner', '伙伴档案'),
     ('analysis', '/analysis/cockpit', '生态经营总览'),
 ]
+
+
+def login(page, base, redis_pwd, user, pwd):
+    """一期 Platform 登录页（账号 / 手机双页签，手机页签输入隐藏）：按 placeholder 定位，验证码经 redis-cli 直读；
+    golden 的 login 按序号填 input，在 Platform 上会错位（第 2 轮实测）。"""
+    holder = {}
+
+    def on_resp(resp):
+        if '/auth/code' in resp.url and resp.status == 200:
+            try:
+                holder['uuid'] = resp.json()['data']['uuid']
+            except Exception:
+                pass
+    page.on('response', on_resp)
+    page.goto(base + '/login')
+    page.wait_for_selector('.login-form', timeout=20000)
+    for _ in range(40):
+        if holder.get('uuid'):
+            break
+        page.wait_for_timeout(250)
+    assert holder.get('uuid'), '未拿到验证码 uuid'
+    code = subprocess.run(['redis-cli', '-a', redis_pwd, '--no-auth-warning', 'get', f"global:captcha_codes:{holder['uuid']}"],
+                          capture_output=True, text=True).stdout.strip().strip('"')
+    form = page.locator('.login-form')
+    form.locator('input[placeholder="请输入您的账号"]').fill(user)
+    form.locator('input[placeholder="请输入您的密码"]').fill(pwd)
+    form.locator('input[placeholder="请输入验证码"]:visible').fill(code)
+    shot(page, f'login_{user}')
+    form.locator('button', has_text='登录').first.click()
+    page.wait_for_url(lambda u: '/login' not in u, timeout=20000)
+    page.wait_for_timeout(1000)
 
 
 def shot(page, name):
@@ -148,6 +183,14 @@ def main():
         page.wait_for_timeout(1500)
         shot(page, 'cockpit')
 
+        PHASE[0] = 'msg-bell'
+        print('== 5b. SpaceShell 未读消息入口 → 消息中心')
+        page.locator('.ts-space-bar__msg').click()
+        page.wait_for_url(lambda u: u.endswith(ROOT + '/eco/message'), timeout=10000)
+        page.wait_for_selector('.ts-space-bar', timeout=10000)
+        page.wait_for_timeout(800)
+        shot(page, 'msg_center_via_bell')
+
         PHASE[0] = 'shell-5dirs'
         print('== 6. 5 个二级目录 SpaceShell 切换')
         for tag, path, title in SHELL_PAGES:
@@ -157,7 +200,10 @@ def main():
 
         browser.close()
 
-    real = [e for e in ERRORS if 'favicon' not in e]
+    real = [e for e in ERRORS if not any(k in e for k in IGNORE_PATTERNS)]
+    ignored = len(ERRORS) - len(real)
+    if ignored:
+        print(f'（已忽略一期外壳已知噪音 {ignored} 条：{IGNORE_PATTERNS[1:]}）')
     print(f'\n步骤 {golden.STEP}，异常 {len(real)}，截图目录 {SHOTS}')
     for e in real:
         print('  ', e)

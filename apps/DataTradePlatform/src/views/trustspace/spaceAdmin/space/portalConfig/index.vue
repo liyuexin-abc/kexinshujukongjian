@@ -196,6 +196,7 @@ import type { TsShelfItemVo } from '@/trustspace/api/shelf/types';
 import { listPublishedSolutions } from '@/trustspace/api/reslib';
 import type { TsSolutionVo } from '@/trustspace/api/reslib/types';
 import { listSpaceNews } from '@/trustspace/api/space/news';
+import { openPortal as openPortalPage, portalBase } from '@/trustspace/utils/portalUrl';
 import type { TsSpaceNewsVo } from '@/trustspace/api/space/news';
 import type { PortalColumn, TsPortalConfigVo } from '@/trustspace/api/portalConfig/types';
 import { INDUSTRIES, SpaceStatus, pillClass } from '@/trustspace/enums';
@@ -218,7 +219,7 @@ const { ts_partner_level, ts_space_status } = toRefs<any>(proxy?.useDict('ts_par
 const dictLabel = (dict: DictDataOption[] | undefined, v?: string | null) => dict?.find((o) => o.value === v)?.label ?? v ?? '—';
 const levelClass = (l?: string) => (l === 'STRATEGIC' ? 'ts-tag--danger' : l === 'CORE' ? 'ts-tag--warning' : 'ts-tag--grey');
 const tab = ref('banner');
-const origin = window.location.origin;
+const origin = portalBase();
 
 const spaceStore = useSpaceStore();
 const space = computed(() => spaceStore.currentSpace);
@@ -395,7 +396,7 @@ const publish = async () => {
 /** U-07 / D-5：按栏目独立预览（栏目 code 与门户子路由同名：home / trade / demand / merchant / news / about / join） */
 const previewColumn = (column: string) => {
   const code = (cfg.value?.spaceCode || spaceStore.currentSpace?.spaceCode || '').toLowerCase();
-  if (code) window.open(`/space/${code}/${column || 'home'}?preview=1`, '_blank');
+  if (code) openPortalPage(`/space/${code}/${column || 'home'}?preview=1`);
 };
 const preview = () => previewColumn('home');
 const switchSpace = (id: string) => spaceStore.setCurrentSpace(id);

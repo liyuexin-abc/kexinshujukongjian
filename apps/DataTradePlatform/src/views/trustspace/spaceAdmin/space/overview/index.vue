@@ -169,6 +169,7 @@
 import '@/trustspace/styles/index.scss';
 import { listSpace, getSpace, toggleSpace, exportSpace } from '@/trustspace/api/space';
 import type { TsSpaceQuery, TsSpaceVo } from '@/trustspace/api/space/types';
+import { openPortal as openPortalPage } from '@/trustspace/utils/portalUrl';
 import { INDUSTRIES, SpaceStatus, industryOf, pillClass } from '@/trustspace/enums';
 import { usePageList, useConfirmAction } from '@/trustspace/hooks';
 import { parseTime } from '@/utils/ruoyi';
@@ -216,7 +217,7 @@ const openDetail = async (row: TsSpaceVo) => {
 
 const openPortal = (row: TsSpaceVo) => {
   const url = row.portalUrl || `/space/${row.spaceCode.toLowerCase()}/home`;
-  window.open(import.meta.env.VITE_APP_CONTEXT_PATH.replace(/\/$/, '') + url, '_blank');
+  openPortalPage(url);
 };
 const goPortalConfig = (row: TsSpaceVo) => router.push({ path: '/space-admin/space/portal-config', query: { spaceId: String(row.spaceId) } });
 const goApply = () => router.push({ path: '/space-admin/space/apply', query: { action: 'create' } });
