@@ -9,10 +9,11 @@
    一期数据查询 优先一期 API（清单 docs/14-一期API清单.md，862 条）→ 无接口才用 p1 只读 SQL；**写操作必须走一期 API**，绝不写 p1。
 ③ 架构师已落地的地基（直接复用，不要重做）：
    - 后端 trustspace/phase1/{config/Phase1Properties, config/Phase1DataSourceConfig（p1JdbcTemplate）, config/P1ReadOnlyInterceptor, client/Phase1ApiClient, impl/db/P1SqlSupport, impl/db/P1DbProductGatewayImpl, impl/api/P1ApiProductReader}；
-     开关 trustspace.phase1.gateway=local|p1（默认 local，读旧 ts_p1_*；p1 = 一期库）、trustspace.phase1.api.enabled / base-url、trustspace.phase1.auth.mode=shared|remote。
+     配置 trustspace.phase1.api.enabled / base-url（一期 API 优先，false 时只走 p1 只读 SQL）、trustspace.phase1.auth.mode=shared|remote。**没有 gateway 开关、没有 local 实现、没有 ts_p1_* 表**（8082508 起）。
    - 前端 apps/DataTradePlatform|DataTradePortal/src/trustspace/{request.ts（baseURL=VITE_APP_BASE_API_TS=/ts-api）, api/**, store/{space,tsMessage}.ts, hooks/**, enums/**, utils/**, components/**, styles/index.scss}；Portal 另有 trustspace/{layout/**, routes.ts}。
      .env.development 已加 VITE_APP_BASE_API_TS + VITE_APP_TS_PROXY_TARGET(8080) + VITE_APP_PROXY_TARGET(8080，沙盒无一期后端时用二期后端代替一期提供 登录/getRouters/字典)。
-   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql}；本地库名 trustspace_p1。
+   - 一期模拟库：backend/script/sql/phase1/{gen_phase1_schema.py, 01_phase1_schema.sql, 02_phase1_sys_menu.sql, 03_migrate_sys_from_p2.sh}；本地库名 trustspace_p1。
+   - 登录 / getInfo / getRouters / 字典 / 用户 / 角色 已全部读 p1（system 模块 9 个 Mapper @DS("p1")），项目库里已无 sys_user / sys_dept / sys_role / sys_menu / sys_dict_* / sys_user_role / sys_role_menu / sys_role_dept；对这些表的任何写操作会被 P1ReadOnlyInterceptor 拒绝（系统管理页新增用户 / 角色 / 字典均不可用，属预期）。
    - 菜单生成器 gen_menu_dict.py 的 component 已改为 trustspace/spaceAdmin/**、trustspace/ecoAdmin/**，顶级名已改「行业空间」「生态管理」。
 
 【第一步：读懂再动手】按顺序读完再开始：
@@ -25,13 +26,9 @@
 - 每次 push 前重跑生成器：cd backend/script/sql/trustspace && python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py，生成物一起提交。
 
 【环境启动（R12 版）】
-sudo service postgresql start && sudo service redis-server start
-# 项目库
-cd /home/user/webapp/backend/script/sql && PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f postgres/postgres_ry_vue_5.X.sql
-cd trustspace && for f in 01_schema_core 02_schema_eco 03_schema_biz 04_menu_role 05_dict 06_seed; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -v ON_ERROR_STOP=1 -q -f $f.sql; done
-for f in modules/*.sql; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace -q -f $f; done
-# 一期模拟库（不存在则：PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d postgres -c "create database trustspace_p1"）
-cd ../phase1 && for f in 01_phase1_schema 02_phase1_sys_menu; do PGPASSWORD=trustspace123 psql -h localhost -U trustspace -d trustspace_p1 -v ON_ERROR_STOP=1 -q -f $f.sql; done
+sudo service postgresql start && sudo service redis-server start   # 沙盒若缺 postgresql / redis-server / maven 先 apt 安装；Redis 需 requirepass trustspace123（redis-cli config set requirepass trustspace123 或写入 redis.conf）；PG 用户 trustspace / trustspace123
+# 两套库一键重建（会 drop 重建项目库 trustspace、重置一期模拟库 trustspace_p1，并把 9 张 sys_* 从项目库迁入 p1 后删除）；后端未启动时执行
+bash /home/user/webapp/backend/script/sql/bootstrap_dev.sh
 # 后端
 cd /home/user/webapp/backend && mvn -B -q -DskipTests package -pl kexinshujukongjian-admin -am && mkdir -p logs && (setsid -f java -Xms512m -Xmx1g -jar kexinshujukongjian-admin/target/kexinshujukongjian-admin.jar --spring.profiles.active=dev > logs/boot.log 2>&1 < /dev/null)
 # 前端（按包）：cd /home/user/webapp && pnpm install && pnpm dev:platform（5174）或 pnpm dev:portal（5176）；用 GetServiceUrl 取预览地址给用户。旧应用 pnpm dev:website（5177）仅供对照，不再开发。
@@ -66,7 +63,7 @@ PR：链接
 2. 新建 views/trustspace/spaceAdmin/SpaceShell.vue：二级目录壳（WB 菜单 component 指向它）：顶部一条 ts-space-bar（当前空间徽标 SpaceBadge + el-dropdown 切换空间（useSpaceStore.mySpaces / setCurrentSpace）+ 未读消息入口（useTsMessageStore，跳 eco/message）），下方 <router-view>。原二期 Navbar / Sidebar 里的空间切换与消息铃铛功能全部由此壳承接（一期 Navbar 不可改）。
 3. 二期依赖一期框架件的差异处理：原 SXDataTradeWebsite 改过的公共件（Breadcrumb/DictTag/FileUpload/TagsView/AppMain/settings 等）在 Platform 内一律用一期原件；页面若依赖二期改动（如 DictTag 新增 prop、FileUpload 返回格式），在 src/trustspace/components/ 下复制一份带 Ts 前缀的组件（TsDictTag / TsFileUpload）并改页面引用，不改一期组件。
 4. 字典：页面 useDict 走一期（Platform 自带，调 VITE_APP_BASE_API/system/dict/data/type/*）；沙盒 VITE_APP_PROXY_TARGET 指向二期后端 8080，二期后端项目库仍有 ts_* 字典（05_dict.sql），可直接用。
-5. 菜单：等 WB 的 04_phase1_menu_role.sql 合入前，本地先把 04_menu_role.sql（component 已是 trustspace/spaceAdmin/**）导入项目库，用 ts_admin 登录 Platform（5174）即可看到菜单并进入页面。
+5. 菜单：bootstrap_dev.sh 已把过渡版 04_menu_role.sql（component 已是 trustspace/spaceAdmin/**）导入一期模拟库 p1，ts_admin 登录 Platform（5174）即可看到「行业空间」「生态管理」并进入页面（WB 合入后换成长 ID 版，页面无感）。一期业务数据（产品 / 资源 / 订单）在 WA 交付种子前为空，页面出现空态属预期，不要造数据。
 6. 启动：pnpm dev:platform → GetServiceUrl(5174)。登录 ts_admin/admin123（走 8080 二期后端的 /auth/login，同框架）。逐页点通 P01–P13 全部页面与弹窗。
 7. E2E：e2e_r12_space.py = 复制 e2e_w1_shelf.py 结构，base 改 5174，登录后走「空间列表 → 运营中心 → 上架管理（候选弹窗 / 下架弹窗）→ 门户配置 → 经营分析」；控制台 / 请求异常 0；截图目录 backend/script/smoke/shots/r12_space/。
 8. 回报附：迁移文件清单、改动的 src/trustspace/** 文件（供 WD 同步）、一期原有文件 vue-tsc 既有错误清单（不修）。

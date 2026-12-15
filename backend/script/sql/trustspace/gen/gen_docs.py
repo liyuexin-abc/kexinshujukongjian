@@ -9,7 +9,9 @@
   docs/06-接口契约总表.md ← 扫描 kexinshujukongjian-trustspace 下 *Controller.java 的 @RequestMapping/@XxxMapping/@SaCheckPermission
 重新生成：python3 gen/gen_docs.py（修改菜单/字典/DDL/Controller 后必须重跑并一并提交）
 
-版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+版本：v2.1.0-r12   创建：AI研发   日期：2026-12-11
+修改记录：
+  2026-12-15 R12 WB：docs/04 增加「一期库 ID」列（= gen_menu_dict.p1_menu_id）与一期库交付说明；角色表增加一期库 role_id
 """
 import os, re, sys, importlib.util
 
@@ -32,17 +34,22 @@ def gen_perm():
     menus = gmd.MENUS
     by_id = {m['id']: m for m in menus}
     lines = ['# 04 权限矩阵（菜单 / 按钮 × 角色）', '', HEAD]
-    lines.append('## 角色')
-    lines.append('| role_id | 角色 | role_key | 数据范围 | 说明 |')
-    lines.append('| --- | --- | --- | --- | --- |')
+    lines.append('## 交付方式（R12 起）')
+    lines.append(f'- 菜单 / 按钮 / 角色 / 字典以 **一期库交付脚本** `backend/script/sql/phase1/04_phase1_menu_role.sql`、`05_phase1_dict.sql` 为准（开发期导入模拟库 `trustspace_p1`）；`trustspace/04_menu_role.sql`、`05_dict.sql` 仅供 CI / 过渡。')
+    lines.append(f'- 一期库 menu_id = `{gmd.P1_MENU_BASE}` + 二期短 ID（可逆，`remark=p2MenuId=<短 ID>`）；顶级「生态管理」复用一期「生态管理端」`{gmd.P1_ECO_ROOT_ID}`（path `ecosystem`），其下一期原有「需求库」保留；一期库 dict_id / dict_code = `{gmd.P1_DICT_BASE}` + 短 ID。')
+    lines.append(f'- 行业空间下五个二级目录在一期库的 component = `{gmd.P1_SPACE_SHELL}`（空间切换壳，WC 提供）；生态管理下二级目录留空（ParentView）。')
+    lines.append(f'- 卖方 / 服务商在一期库按 Excel #10「使能菜单项」收敛为最小菜单集：' + '、'.join(by_id[p]["name"] for p in sorted(gmd.SELLER_MIN_PAGES)) + '（及其祖先目录、页面下位图含本角色的按钮）；下表 ✓ 为项目库位图，一期库实际授权以 04_phase1 脚本为准。')
+    lines.append('\n## 角色')
+    lines.append('| role_id | 一期库 role_id | 角色 | role_key | 数据范围 | 说明 |')
+    lines.append('| --- | --- | --- | --- | --- | --- |')
     scope = {'1': '全部', '2': '自定义', '3': '本部门', '4': '本部门及以下', '5': '仅本人'}
     for rid, name, key, sort, ds, remark in roles:
-        lines.append(f'| {rid} | {name} | `{key}` | {scope.get(ds, ds)} | {remark} |')
-    lines.append('\n超级管理员 `superadmin`（role_id=1）拥有全部菜单与权限，不在矩阵中列出。')
+        lines.append(f'| {rid} | {gmd.p1_role_id(rid)} | {name} | `{key}` | {scope.get(ds, ds)} | {remark} |')
+    lines.append(f'\n超级管理员 `superadmin`（role_id=1）拥有全部菜单与权限，不在矩阵中列出。一期库 role_id 默认保持 11~17（脚本开头 DO 守卫）；若被一期占用，`P1_ROLE_ID_MODE=offset python3 gen/gen_menu_dict.py` 改为 `{gmd.P1_ROLE_BASE}` + 11~17。')
     lines.append('\n## 菜单与按钮权限')
     lines.append('✓ = 该角色默认拥有；权限字符为 `@SaCheckPermission` / `v-hasPermi` 使用值。')
-    hdr = '| ID | 菜单 / 按钮 | 路由 / 组件 | 权限字符 | ' + ' | '.join(r[1] for r in roles) + ' |'
-    sep = '| --- | --- | --- | --- | ' + ' | '.join('---' for _ in roles) + ' |'
+    hdr = '| ID | 一期库 ID | 菜单 / 按钮 | 路由 / 组件 | 权限字符 | ' + ' | '.join(r[1] for r in roles) + ' |'
+    sep = '| --- | --- | --- | --- | --- | ' + ' | '.join('---' for _ in roles) + ' |'
 
     def path_of(m):
         p = []
@@ -63,12 +70,14 @@ def gen_perm():
         comp = f"`{m['component']}`" if m.get('component') else (path_of(m) if m['type'] == 'M' else '')
         if m['type'] == 'C':
             comp = f"{path_of(m)}<br>`{m['component']}`"
+        if m['type'] == 'M' and m['parent'] == 2000:
+            comp += f"<br>一期库 component `{gmd.P1_SPACE_SHELL}`"
         perms = f"`{m['perms']}`" if m.get('perms') else ''
         marks = ' | '.join('✓' if r[0] in m['roles'] else '' for r in roles)
-        return f"| {m['id']} | {label} | {comp} | {perms} | {marks} |"
+        return f"| {m['id']} | {gmd.p1_menu_id(m['id'])} | {label} | {comp} | {perms} | {marks} |"
 
     for root in [m for m in menus if m['parent'] == 0]:
-        lines.append(f"\n### {root['name']}（ID {root['id']}，根路径 `/{root['path']}`）\n")
+        lines.append(f"\n### {root['name']}（ID {root['id']} / 一期库 {gmd.p1_menu_id(root['id'])}，根路径 `/{root['path'] if root['id'] != gmd.P1_ECO_ROOT_SHORT else 'ecosystem'}`）\n")
         lines.append(hdr)
         lines.append(sep)
 
@@ -83,7 +92,7 @@ def gen_perm():
     lines.append('\n## 追加规则（Worker 必读）')
     lines.append('1. 只允许在 `gen_menu_dict.py` 对应页面的 `buttons` 列表末尾追加 `(seq, 名称, 后缀, 角色集合)`，seq 递增、不得复用；')
     lines.append('2. 新页面只能在本模块 ID 段内新增（见生成器头注释），路由 `path` 与前端 `router/modules` 保持一致；')
-    lines.append('3. 修改后执行 `python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py`，并重新执行 `04_menu_role.sql`；')
+    lines.append('3. 修改后执行 `python3 gen/gen_menu_dict.py && python3 gen/gen_docs.py`，并重新导入 `phase1/04_phase1_menu_role.sql`（一期模拟库 `trustspace_p1`；CI / 过渡期项目库另执行 `04_menu_role.sql`）；')
     lines.append('4. 后端 `@SaCheckPermission("ts:<page>:<action>")` 与前端 `v-hasPermi` 必须使用本表中的字符，禁止自造。')
     open(os.path.join(DOCS, '04-权限矩阵.md'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     return len(menus)

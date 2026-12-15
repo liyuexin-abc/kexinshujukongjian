@@ -5,7 +5,16 @@
 
 用途：
   统一维护三端菜单树、按钮权限字符、8 个系统角色及其默认权限矩阵、全部业务字典，
-  一键生成 04_menu_role.sql 与 05_dict.sql（PostgreSQL / KingbaseES 兼容）。
+  同一份 MENUS / DICTS 源一次产出两套 SQL（PostgreSQL / KingbaseES 兼容）：
+    ① 项目库输出（CI / 过渡用）：trustspace/04_menu_role.sql、trustspace/05_dict.sql  —— 短 ID 2000~3999 / 11~17 / 2001~
+    ② 一期库交付输出（R12 起以此为准）：phase1/04_phase1_menu_role.sql、phase1/05_phase1_dict.sql
+       - 菜单 / 按钮 ID = P1_MENU_BASE(2130300000000000000) + 短 ID（可逆对账）；顶级「生态管理」复用一期已有
+         menu_id 2129884137703661570（path ecosystem / remark 保留，仅 update 名称 / 图标 / 顺序）；
+       - 角色 role_id 默认保持 11~17（SQL 内含 DO 守卫：被一期占用即报错中止）；环境变量 P1_ROLE_ID_MODE=offset
+         时改为 P1_ROLE_BASE(2130400000000000000) + 11~17；
+       - 字典 dict_id / dict_code = P1_DICT_BASE(2130500000000000000) + 短 ID；
+       - 全部 delete-then-insert，范围只限二期 ID 段与 7 个 ts_* 角色，不触碰一期原有行（sys_user_role 也不删）；
+       - ts_seller / ts_service_provider 在一期库按 Excel #10「使能菜单项」收敛为最小菜单集（上架 + 我的任务 + 消息）。
   Worker 新增按钮权限时：只允许在本文件对应模块的 BUTTONS 列表追加，再重新生成；禁止手改 SQL。
 
 菜单 ID 分段（预留，禁止跨段）：
@@ -23,12 +32,35 @@
 角色 ID：11 管理员 / 12 操作员 / 13 客户经理 / 14 部门负责人 / 15 卖方 / 16 服务商 / 17 用户端
 （超级管理员沿用 RuoYi role_id=1 superadmin，拥有全部菜单，无需写 sys_role_menu）
 
-版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11
+版本：v2.1.0-r12   创建：AI研发   日期：2026-12-11
+修改记录：
+  2026-12-15 R12 WB：新增一期库交付输出（phase1/04、05），项目库输出降级为 CI / 过渡用；新增字典 ts_source_channel
 """
 import os
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), '..')
+P1_OUT_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'phase1')
 NOW = "'2026-12-11 00:00:00'"
+P1_NOW = "'2026-12-15 00:00:00'"
+
+# ----------------------------------------------------------------------------
+# 一期库交付常量（R12 WB）
+# ----------------------------------------------------------------------------
+P1_MENU_BASE = 2130300000000000000     # 一期库菜单 / 按钮 ID 偏移（一期雪花 ID 已用段 2120~2130226…，本段 2130300… 不碰撞）
+P1_ROLE_BASE = 2130400000000000000     # P1_ROLE_ID_MODE=offset 时的角色 ID 偏移
+P1_DICT_BASE = 2130500000000000000     # 一期库 dict_id / dict_code 偏移
+P1_ECO_ROOT_ID = 2129884137703661570   # 一期已有顶级「生态管理端」(path ecosystem)，复用为二期顶级「生态管理」
+P1_ECO_ROOT_SHORT = 3000               # 对应二期短 ID
+P1_ECO_CHILD_ORDER_OFFSET = 10         # 生态管理根下二期二级目录 order 后移，排在一期原有「需求库」(order 2) 之后
+P1_SPACE_SHELL = 'trustspace/spaceAdmin/SpaceShell'   # 行业空间下五个二级目录的壳组件（WC 提供）
+P1_ROOT_ICON = {2000: 'workbenchOperation', 3000: 'fuwushang'}  # 一期前端 svg 图标集（assets/icons/svg）里实际存在的图标
+P1_ROOT_ORDER = {2000: 1, 3000: 2}
+P1_OSS_BUTTONS = [  # 一期 sys_menu 仅有 system:oss:list，二期附件上传所需三个按钮权限挂到一期「文件管理」菜单下（parent 由 perms 反查）
+    (1600, '文件查询', 'system:oss:query'),
+    (1601, '文件上传', 'system:oss:upload'),
+    (1602, '文件下载', 'system:oss:download'),
+]
+SELLER_MIN_PAGES = {2102, 2305, 2306}  # Excel #10 使能菜单项：上架管理 / 消息中心 / 任务协同（我的任务）
 
 # ----------------------------------------------------------------------------
 # 角色
@@ -505,6 +537,10 @@ DICTS = [
     ('ts_off_reason', '下架原因', [('EXPIRED', '合约到期', 'info'), ('QUALITY', '质量 / 合规问题', 'danger'),
                                   ('UPGRADE', '升级替换', 'primary'), ('BIZ_ADJUST', '业务调整', 'warning'),
                                   ('OTHER', '其他', 'default')]),
+    # R12 WB（2026-12-15）：Excel #2 / #25「来源渠道」——门户入驻申请与线索登记共用；ts_follow_type（#23）已存在不再新增
+    ('ts_source_channel', '来源渠道', [('PORTAL', '门户自主', 'primary'), ('INVEST', '招商拓展', 'success'), ('PARTNER', '伙伴推荐', 'success'),
+                                      ('EXPO', '展会活动', 'warning'), ('PHONE', '电话拜访', ''), ('REFERRAL', '老客户转介绍', ''),
+                                      ('GOV', '政府 / 园区推荐', 'info'), ('OTHER', '其他', '')]),
 ]
 
 
@@ -519,7 +555,9 @@ def gen_menu_role():
         "-- =====================================================================",
         "-- 山西（太原）可信数据空间 · 二期  —  菜单 / 按钮权限 / 角色 / 角色菜单（PG / 金仓兼容）",
         "-- 文件：04_menu_role.sql  ※ 由 gen/gen_menu_dict.py 生成，禁止手改",
-        "-- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11",
+        "-- 版本：v2.1.0-r12   创建：AI研发   日期：2026-12-11   修改：2026-12-15 R12 WB",
+        "-- 说明：R12 起菜单 / 角色以 phase1/04_phase1_menu_role.sql（一期库交付）为准；本文件仅供 CI / 过渡期项目库使用，",
+        "--       项目库 sys_* 重叠表迁出后（phase1/03_migrate_sys_from_p2.sh）不再执行。",
         "-- =====================================================================",
         "",
         "delete from sys_role_menu where menu_id between 2000 and 3999 or menu_id between 200000 and 399999;",
@@ -567,7 +605,8 @@ def gen_dict():
         "-- =====================================================================",
         "-- 山西（太原）可信数据空间 · 二期  —  业务字典（PG / 金仓兼容）",
         "-- 文件：05_dict.sql  ※ 由 gen/gen_menu_dict.py 生成，禁止手改",
-        "-- 版本：v2.0.0-m0   创建：AI研发   日期：2026-12-11",
+        "-- 版本：v2.1.0-r12   创建：AI研发   日期：2026-12-11   修改：2026-12-15 R12 WB",
+        "-- 说明：R12 起字典以 phase1/05_phase1_dict.sql（一期库交付）为准；本文件仅供 CI / 过渡期项目库使用。",
         "-- =====================================================================",
         "",
         "delete from sys_dict_data where dict_type like 'ts_%';",
@@ -595,6 +634,235 @@ def gen_dict():
     print('05_dict.sql: types=%d' % len(DICTS))
 
 
+# ----------------------------------------------------------------------------
+# 一期库交付输出（R12 WB）
+# ----------------------------------------------------------------------------
+ROLE_ID_MODE = os.environ.get('P1_ROLE_ID_MODE', 'keep')   # keep：role_id 11~17；offset：P1_ROLE_BASE + 11~17
+P1_MENU_LO = P1_MENU_BASE + 1000          # 二期在一期库的菜单 ID 段 [LO, HI]：覆盖 1600~1602 / 2000~3999 / 200000~399999
+P1_MENU_HI = P1_MENU_BASE + 999999
+
+
+def p1_menu_id(short_id):
+    """二期短 ID → 一期库 menu_id（顶级「生态管理」复用一期已有 ID，其余 = 偏移 + 短 ID，可逆）"""
+    if short_id == P1_ECO_ROOT_SHORT:
+        return P1_ECO_ROOT_ID
+    return P1_MENU_BASE + short_id if short_id else 0
+
+
+def p1_role_id(rid):
+    return P1_ROLE_BASE + rid if ROLE_ID_MODE == 'offset' else rid
+
+
+def p1_menu_rows():
+    """把 MENUS 投影成一期库行：ID 偏移、生态管理根复用、二级目录壳组件、生态管理下 order 后移、根图标"""
+    rows = []
+    for m in MENUS:
+        if m['id'] == P1_ECO_ROOT_SHORT:
+            continue  # 复用一期行，走 update
+        r = dict(m)
+        r['p1_id'] = p1_menu_id(m['id'])
+        r['p1_parent'] = p1_menu_id(m['parent'])
+        r['p1_order'] = m['order'] + (P1_ECO_CHILD_ORDER_OFFSET if m['parent'] == P1_ECO_ROOT_SHORT else 0)
+        if m['parent'] == 0:
+            r['p1_order'] = P1_ROOT_ORDER.get(m['id'], m['order'])
+        r['p1_icon'] = P1_ROOT_ICON.get(m['id'], m['icon'])
+        comp = m['component']
+        if m['type'] == 'M' and m['parent'] == 2000:
+            comp = P1_SPACE_SHELL          # 行业空间下五个二级目录：空间切换壳 + router-view（WC 提供）
+        elif m['type'] == 'M' and m['parent'] == P1_ECO_ROOT_SHORT:
+            comp = None                    # 生态管理下二级目录：RuoYi 默认 ParentView
+        r['p1_component'] = comp
+        rows.append(r)
+    return rows
+
+
+def _menu_ancestors(by_id, mid):
+    out = []
+    cur = by_id.get(mid)
+    while cur and cur['parent']:
+        out.append(cur['parent'])
+        cur = by_id.get(cur['parent'])
+    return out
+
+
+def p1_role_menu_pairs():
+    """一期库 sys_role_menu：(role_id 短, menu_id 短) 集合。
+    管理员 / 操作员 / 客户经理 / 部门负责人 / 用户端：按 MENUS 的 roles 位图；
+    卖方 / 服务商：按 Excel #10「伙伴档案-账号权限-使能菜单项」收敛为最小菜单集（上架管理 + 任务协同(我的任务) + 消息中心）
+    = SELLER_MIN_PAGES 及其祖先目录 + 该页面下位图含本角色的按钮；全部角色另授 system:oss:query/upload/download。"""
+    by_id = {m['id']: m for m in MENUS}
+    pairs = set()
+    for m in MENUS:
+        for rid in m['roles']:
+            if rid in SELLER_LIKE:
+                continue
+            pairs.add((rid, m['id']))
+    for rid in SELLER_LIKE:
+        for pid in SELLER_MIN_PAGES:
+            pairs.add((rid, pid))
+            for anc in _menu_ancestors(by_id, pid):
+                pairs.add((rid, anc))
+            for b in MENUS:
+                if b['type'] == 'F' and b['parent'] == pid and rid in b['roles']:
+                    pairs.add((rid, b['id']))
+    for rid, *_ in ROLES:
+        for bid, _n, _p in P1_OSS_BUTTONS:
+            pairs.add((rid, bid))
+    return sorted(pairs)
+
+
+def gen_p1_menu_role():
+    role_ids = [p1_role_id(r[0]) for r in ROLES]
+    role_keys = ', '.join(q(r[2]) for r in ROLES)
+    role_id_list = ', '.join(str(x) for x in role_ids)
+    rows = p1_menu_rows()
+    lines = [
+        "-- =====================================================================",
+        "-- 山西（太原）可信数据空间 · 二期  —  一期库交付：菜单 / 按钮权限 / 角色 / 角色菜单（PG / 金仓兼容）",
+        "-- 文件：phase1/04_phase1_menu_role.sql  ※ 由 trustspace/gen/gen_menu_dict.py 生成，禁止手改",
+        "-- 版本：v2.1.0-r12   创建：AI研发（R12 WB）   日期：2026-12-15",
+        "-- 说明：",
+        f"--   1) 执行对象：一期库（开发期为模拟库 trustspace_p1）。全部 delete-then-insert，可重复执行；",
+        f"--   2) 二期菜单 / 按钮 menu_id = {P1_MENU_BASE} + 二期短 ID（如 2011 → {P1_MENU_BASE + 2011}），remark 'p2MenuId=<短 ID>' 便于对账；",
+        f"--      删除范围严格限定 [{P1_MENU_LO}, {P1_MENU_HI}]，不触碰一期原有任何行；",
+        f"--   3) 顶级「生态管理」复用一期已有 menu_id {P1_ECO_ROOT_ID}（path ecosystem，remark 保留），仅更新名称 / 图标 / 顺序；",
+        "--      其下一期原有「需求库」(requirementPool) 保留，二期二级目录 order 排在其后；",
+        f"--   4) 顶级「行业空间」新建 menu_id {p1_menu_id(2000)}（path space-admin）；行业空间下二级目录 component = {P1_SPACE_SHELL}，",
+        "--      生态管理下二级目录 component 留空（RuoYi ParentView）；",
+        f"--   5) sys_role：7 个 ts_* 角色，role_id {'= ' + str(P1_ROLE_BASE) + ' + 11~17（P1_ROLE_ID_MODE=offset）' if ROLE_ID_MODE == 'offset' else '保持 11~17（开头 DO 块守卫：若被一期非 ts_* 角色占用则报错中止，请改用 P1_ROLE_ID_MODE=offset 重新生成）'}；",
+        "--      sys_user_role 不删不改（一期用户-角色关系由一期维护）；sys_role_menu 仅清理 7 个角色与二期菜单段；",
+        "--   6) 卖方 / 服务商在一期库按 Excel #10「使能菜单项」收敛为最小菜单集（上架管理 + 任务协同 + 消息中心）；",
+        "--   7) 一期 sys_menu 仅有 system:oss:list，二期附件上传所需 system:oss:query/upload/download 三个按钮挂到一期「文件管理」下；",
+        "--   8) 执行后需清理一期 Redis 缓存（sys_dict:* / 登录态菜单缓存）或重新登录，GET /system/menu/getRouters 方可见新菜单。",
+        "-- =====================================================================",
+        "",
+        "-- ---------------- 0. 守卫：角色 ID 段 ----------------",
+    ]
+    if ROLE_ID_MODE != 'offset':
+        lines += [
+            "do $$",
+            "begin",
+            f"  if exists (select 1 from sys_role where role_id between 11 and 17 and role_key not in ({role_keys})) then",
+            "    raise exception 'R12 WB: sys_role role_id 11~17 已被一期非 ts_* 角色占用，请设置 P1_ROLE_ID_MODE=offset 重新生成本脚本';",
+            "  end if;",
+            "end $$;",
+        ]
+    else:
+        lines.append("-- （offset 模式：角色 ID 不与一期短 ID 碰撞，无需守卫）")
+    lines += [
+        "",
+        "-- ---------------- 1. 清理（仅二期 ID 段与 7 个 ts_* 角色） ----------------",
+        f"delete from sys_role_menu where menu_id between {P1_MENU_LO} and {P1_MENU_HI};",
+        f"delete from sys_role_menu where role_id in ({role_id_list});",
+        f"delete from sys_menu where menu_id between {P1_MENU_LO} and {P1_MENU_HI};",
+        f"delete from sys_role where role_id in ({role_id_list});",
+        "",
+        "-- ---------------- 2. 顶级「生态管理」：复用一期「生态管理端」行 ----------------",
+        "insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, "
+        "create_dept, create_by, create_time, update_by, update_time, remark)",
+        f"select {P1_ECO_ROOT_ID}, '生态管理', 0, {P1_ROOT_ORDER[3000]}, 'ecosystem', '', null, '1', '1', 'M', '0', '0', null, {q(P1_ROOT_ICON[3000])}, null, 0, {P1_NOW}, 0, {P1_NOW}, 'p2MenuId=3000'",
+        f"where not exists (select 1 from sys_menu where menu_id = {P1_ECO_ROOT_ID});  -- 一期库缺该行时兜底，正常不触发",
+        f"update sys_menu set menu_name = '生态管理', icon = {q(P1_ROOT_ICON[3000])}, order_num = {P1_ROOT_ORDER[3000]}, status = '0', visible = '0', update_by = 0, update_time = {P1_NOW} "
+        f"where menu_id = {P1_ECO_ROOT_ID};",
+        "",
+        "-- ---------------- 3. 二期菜单 / 按钮 ----------------",
+    ]
+    for r in rows:
+        lines.append(
+            "insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, "
+            "menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) values "
+            f"({r['p1_id']}, {q(r['name'])}, {r['p1_parent']}, {r['p1_order']}, {q(r['path'])}, {q(r['p1_component'])}, null, '1', '0', "
+            f"'{r['type']}', '{r.get('visible', '0')}', '0', {q(r['perms'])}, {q(r['p1_icon'])}, null, 0, {P1_NOW}, null, null, {q('p2MenuId=' + str(r['id']))});"
+        )
+    lines += ["", "-- ---------------- 4. 附件按钮权限：挂到一期「文件管理」(perms system:oss:list) 下 ----------------"]
+    for bid, bname, perm in P1_OSS_BUTTONS:
+        lines.append(
+            "insert into sys_menu (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, "
+            "menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark) "
+            f"select {p1_menu_id(bid)}, {q(bname)}, coalesce((select min(menu_id) from sys_menu where perms = 'system:oss:list' and menu_type = 'C'), 0), {bid - 1599}, '', null, null, '1', '0', "
+            f"'F', '0', '0', {q(perm)}, '#', null, 0, {P1_NOW}, null, null, {q('p2MenuId=' + str(bid))} "
+            f"where not exists (select 1 from sys_menu where perms = {q(perm)});  -- 一期已有同权限字符按钮则跳过"
+        )
+    lines += ["", "-- ---------------- 5. 角色 ----------------"]
+    for rid, name, key, sort, scope, remark in ROLES:
+        lines.append(
+            "insert into sys_role (role_id, tenant_id, role_name, role_key, role_sort, data_scope, menu_check_strictly, dept_check_strictly, "
+            "status, del_flag, create_dept, create_by, create_time, update_by, update_time, remark) values "
+            f"({p1_role_id(rid)}, '000000', {q(name)}, {q(key)}, {sort}, '{scope}', true, true, '0', '0', null, 0, {P1_NOW}, null, null, {q('[二期] ' + remark)});"
+        )
+    lines += ["", "-- ---------------- 6. 角色-菜单（见 docs/04-权限矩阵.md；卖方 / 服务商为最小菜单集） ----------------"]
+    pairs = p1_role_menu_pairs()
+    for rid, mid in pairs:
+        if mid in (b[0] for b in P1_OSS_BUTTONS):
+            perm = next(b[2] for b in P1_OSS_BUTTONS if b[0] == mid)
+            # 一期若已有同权限字符按钮（第 4 节跳过插入），则授权指向一期那一行
+            lines.append(f"insert into sys_role_menu (role_id, menu_id) select {p1_role_id(rid)}, min(menu_id) from sys_menu where perms = {q(perm)} "
+                         f"having min(menu_id) is not null;")
+        else:
+            lines.append(f"insert into sys_role_menu (role_id, menu_id) values ({p1_role_id(rid)}, {p1_menu_id(mid)});")
+    lines.append("")
+    os.makedirs(P1_OUT_DIR, exist_ok=True)
+    with open(os.path.join(P1_OUT_DIR, '04_phase1_menu_role.sql'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+    print('phase1/04_phase1_menu_role.sql: menus=%d(+eco root reuse) oss_btn=%d roles=%d role_menu=%d' % (len(rows), len(P1_OSS_BUTTONS), len(ROLES), len(pairs)))
+
+
+def p1_dict_rows():
+    """DICTS → [(dict_id, dict_type, dict_name, [(dict_code, sort, label, value, css)])]，ID = P1_DICT_BASE + 项目库短 ID"""
+    out = []
+    type_id = 2000
+    code = 200000
+    for dtype, dname, items in DICTS:
+        type_id += 1
+        data = []
+        for i, (val, label, css) in enumerate(items, 1):
+            code += 1
+            data.append((P1_DICT_BASE + code, i, label, val, css))
+        out.append((P1_DICT_BASE + type_id, dtype, dname, data))
+    return out
+
+
+def gen_p1_dict():
+    rows = p1_dict_rows()
+    types = ', '.join(q(r[1]) for r in rows)
+    lines = [
+        "-- =====================================================================",
+        "-- 山西（太原）可信数据空间 · 二期  —  一期库交付：业务字典 sys_dict_type / sys_dict_data（PG / 金仓兼容）",
+        "-- 文件：phase1/05_phase1_dict.sql  ※ 由 trustspace/gen/gen_menu_dict.py 生成，禁止手改",
+        "-- 版本：v2.1.0-r12   创建：AI研发（R12 WB）   日期：2026-12-15",
+        "-- 说明：",
+        f"--   1) 执行对象：一期库（开发期为模拟库 trustspace_p1）。dict_id = {P1_DICT_BASE} + 2001~ / dict_code = {P1_DICT_BASE} + 200001~；",
+        "--   2) 删除范围：仅二期 ID 段 + 二期 ts_* 字典类型；一期原有字典不受影响；",
+        "--   3) 前端一律经一期 useDict → GET /system/dict/data/type/{dictType}（或 /app/common/dict/data/type/{dictType}）读取；",
+        "--      执行后需清理一期 Redis 缓存 sys_dict:* 方可生效；",
+        f"--   4) 含 Excel 补充字典：ts_source_channel（来源渠道，#2/#25）、ts_follow_type（跟进方式，#23）等共 {len(rows)} 类。",
+        "-- =====================================================================",
+        "",
+        f"delete from sys_dict_data where dict_code between {P1_DICT_BASE + 200000} and {P1_DICT_BASE + 299999} or dict_type in ({types});",
+        f"delete from sys_dict_type where dict_id between {P1_DICT_BASE + 2000} and {P1_DICT_BASE + 2999} or dict_type in ({types});",
+        "",
+    ]
+    n = 0
+    for did, dtype, dname, data in rows:
+        lines.append(
+            "insert into sys_dict_type (dict_id, tenant_id, dict_name, dict_type, create_dept, create_by, create_time, update_by, update_time, remark) values "
+            f"({did}, '000000', {q(dname)}, {q(dtype)}, null, 0, {P1_NOW}, null, null, {q('[二期] ' + dname + '列表')});"
+        )
+        for code, i, label, val, css in data:
+            n += 1
+            lines.append(
+                "insert into sys_dict_data (dict_code, tenant_id, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, "
+                "create_dept, create_by, create_time, update_by, update_time, remark) values "
+                f"({code}, '000000', {i}, {q(label)}, {q(val)}, {q(dtype)}, '', {q(css or 'default')}, 'N', null, 0, {P1_NOW}, null, null, '');"
+            )
+        lines.append("")
+    with open(os.path.join(P1_OUT_DIR, '05_phase1_dict.sql'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+    print('phase1/05_phase1_dict.sql: types=%d data=%d' % (len(rows), n))
+
+
 if __name__ == '__main__':
     gen_menu_role()
     gen_dict()
+    gen_p1_menu_role()
+    gen_p1_dict()
